@@ -176,7 +176,8 @@ const shot04 = (f: number): ShotRender => {
         char: "harold",
         pose: "doorway",
         expr: speaking(abs, 4.71, 7.58) ? "talk" : "smile",
-        position: [-0.5, 0.6, 0.02],
+        // Steps forward from behind the door as it swings open.
+        position: [-0.27, 0.6, -0.65 + 0.79 * open],
         frame: f,
         facing: 0,
         talking: speaking(abs, 4.71, 6.6) || speaking(abs, 6.75, 7.58),
@@ -200,7 +201,7 @@ const shot05 = (f: number): ShotRender => {
   return {
     scene: nightStreet(232 + f, 1),
     cast: [
-      { char: "harold", pose: "doorway", expr: f > 20 ? "sad" : "smile", position: [-0.5, 0.6, 0.02], frame: f, facing: 0 },
+      { char: "harold", pose: "doorway", expr: f > 20 ? "sad" : "smile", position: [-0.27, 0.6, 0.14], frame: f, facing: 0 },
       {
         char: "jake",
         pose: leaving ? "walk" : "shakeHead",
