@@ -1,6 +1,5 @@
 import { Audio } from "@remotion/media";
 import { ThreeCanvas } from "@remotion/three";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import React from "react";
 import {
   AbsoluteFill,
@@ -10,8 +9,10 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { BloomPass } from "./Bloom";
 import { CameraRig, CamKey, V3 } from "./camera";
 import {
+  Carry,
   Character,
   CharId,
   drawLetter,
@@ -26,7 +27,6 @@ import { Subtitles } from "./Subtitles";
 import { FPS, TOTAL_FRAMES } from "./timing";
 import { LIVING, LivingRoom, PizzaShop, setTint, SHOP, Street, STREET } from "./world";
 
-const add = (a: V3 | readonly number[], d: V3): V3 => [a[0] + d[0], a[1] + d[1], a[2] + d[2]];
 const mix = (a: V3, b: V3, t: number): V3 => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
@@ -47,6 +47,7 @@ type Cast = {
   frame: number;
   facing?: 1 | -1 | 0;
   talking?: boolean;
+  carry?: Carry;
 };
 
 type ShotRender = {
@@ -69,6 +70,7 @@ const ShotCanvas: React.FC<{ r: ShotRender; f: number }> = ({ r, f }) => {
       width={width}
       height={height}
       gl={{ antialias: true }}
+      shadows
       camera={{ fov: 40, position: [0, 1.6, 6] }}
     >
       <CameraRig keys={r.cam} frame={f} kicks={r.kicks} creep={r.creep} />
@@ -83,17 +85,11 @@ const ShotCanvas: React.FC<{ r: ShotRender; f: number }> = ({ r, f }) => {
           frame={c.frame}
           facing={c.facing}
           talking={c.talking}
+          carry={c.carry ?? null}
           tint={r.tint}
         />
       ))}
-      <EffectComposer multisampling={4}>
-        <Bloom
-          intensity={r.bloom ?? 0.55}
-          luminanceThreshold={0.82}
-          luminanceSmoothing={0.2}
-          mipmapBlur
-        />
-      </EffectComposer>
+      <BloomPass intensity={r.bloom ?? 0.55} width={width} height={height} />
     </ThreeCanvas>
   );
 };
@@ -105,41 +101,50 @@ const S = STREET as Record<string, V3>;
 const L = LIVING as Record<string, V3>;
 const P = SHOP as Record<string, V3>;
 
+const nightStreet = (abs: number, doorOpen = 0) => (
+  <Street variant="nightRain" frame={abs} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={doorOpen} />
+);
+const grayStreet = (abs: number) => (
+  <Street variant="dayGray" frame={abs} porchLight={false} forSale scooter={null} doorOpen={0} />
+);
+
 const shot01 = (f: number): ShotRender => {
-  // Wide night street. Jake leaves the parked scooter and walks up the path.
-  const t = ramp(f, 4, 42);
+  // Wide night street. Jake walks from the parked scooter up the path.
+  const t = ramp(f, 0, 42);
   return {
-    scene: <Street variant="nightRain" frame={f} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={0} />,
+    scene: nightStreet(f),
     cast: [
       {
         char: "jake",
-        pose: "holdBox",
+        pose: "walk",
         expr: "neutral",
-        position: mix(add(S.sidewalk, [1.2, 0, 0.6]), add(S.yardPath, [0.3, 0, 0.8]), t),
+        position: mix([1.4, 0.03, 6.9], [0.35, 0, 4.7], t),
         frame: f,
         facing: -1,
+        carry: "box",
       },
     ],
     cam: [
-      { f: 0, pos: add(S.yardPath, [3.6, 3.4, 13]), look: add(S.haroldDoor, [0.6, 0.6, 2]), fov: 44 },
-      { f: 42, pos: add(S.yardPath, [3.0, 2.9, 11.2]), look: add(S.haroldDoor, [0.4, 0.4, 2]), fov: 42 },
+      { f: 0, pos: [2.8, 2.7, 17.5], look: [0.6, 2.3, 2], fov: 50 },
+      { f: 42, pos: [2.3, 2.4, 15.2], look: [0.5, 2.2, 2], fov: 48 },
     ],
     tint: setTint("street", "nightRain"),
   };
 };
 
+// Ground height along the path / steps / porch (z from yard to porch).
+const stepY = (z: number) => (z > 2.95 ? 0 : z < 1.9 ? 0.6 : (0.6 * (2.95 - z)) / 1.05);
+
 const shot02 = (f: number): ShotRender => {
-  // Low side tracking: Jake walks up the porch steps.
-  const t = ramp(f, 0, 44);
-  const start = add(S.yardPath, [0, 0, 0.4]);
-  const end = add(S.porchTop, [0.25, 0, 0.5]);
-  const p = mix(start, end, t);
+  // Low side tracking: Jake carries the box up the porch steps.
+  const z = 4.5 + (1.35 - 4.5) * ramp(f, 0, 46);
+  const p: V3 = [0.2, stepY(z), z];
   return {
-    scene: <Street variant="nightRain" frame={42 + f} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={0} />,
-    cast: [{ char: "jake", pose: "walk", expr: "neutral", position: p, frame: f, facing: 1 }],
+    scene: nightStreet(42 + f),
+    cast: [{ char: "jake", pose: "walk", expr: "neutral", position: p, frame: f, facing: 1, carry: "box" }],
     cam: [
-      { f: 0, pos: add(start, [3.4, 0.7, -0.6]), look: add(start, [0, 1.05, -0.6]), fov: 38 },
-      { f: 48, pos: add(end, [3.1, 0.75, 0.6]), look: add(end, [0, 1.1, 0]), fov: 38 },
+      { f: 0, pos: [4.1, 1.0, 4.9], look: [0.2, 1.15, 4.2], fov: 46 },
+      { f: 48, pos: [3.9, 1.35, 2.2], look: [0.2, 1.6, 1.3], fov: 44 },
     ],
     tint: setTint("street", "nightRain"),
   };
@@ -147,13 +152,13 @@ const shot02 = (f: number): ShotRender => {
 
 const shot03 = (f: number): ShotRender => {
   // At the door: Jake knocks (knocks at 3.85 s and 4.15 s).
-  const jake = add(S.porchTop, [0.35, 0, 0.35]);
+  const jake: V3 = [0.3, 0.6, 1.3];
   return {
-    scene: <Street variant="nightRain" frame={90 + f} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={0} />,
-    cast: [{ char: "jake", pose: f >= 18 ? "knock" : "holdBox", expr: "neutral", position: jake, frame: f - 18, facing: 1 }],
+    scene: nightStreet(90 + f),
+    cast: [{ char: "jake", pose: f >= 14 ? "knock" : "holdBox", expr: "neutral", position: jake, frame: f - 14, facing: 1 }],
     cam: [
-      { f: 0, pos: add(jake, [2.3, 0.95, 1.9]), look: add(jake, [-0.7, 1.2, -0.5]), fov: 40 },
-      { f: 50, pos: add(jake, [1.9, 0.9, 1.55]), look: add(jake, [-0.7, 1.2, -0.5]), fov: 38 },
+      { f: 0, pos: [3.2, 2.0, 4.6], look: [0.1, 1.55, 0.5], fov: 44 },
+      { f: 50, pos: [2.9, 1.95, 4.2], look: [0.1, 1.55, 0.5], fov: 43 },
     ],
     kicks: [sec(3.85) - 90, sec(4.15) - 90],
     tint: setTint("street", "nightRain"),
@@ -164,48 +169,52 @@ const shot04 = (f: number): ShotRender => {
   // Door opens (4.70 s), Harold welcomes; push past him to the TWO plates.
   const abs = 140 + f;
   const open = ramp(abs, sec(4.68), sec(5.15));
-  const harold = add(S.haroldDoor, [-0.42, 0, 0.35]);
-  const jake = add(S.porchTop, [0.85, 0, 0.55]);
   return {
-    scene: <Street variant="nightRain" frame={abs} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={open} />,
+    scene: nightStreet(abs, open),
     cast: [
       {
         char: "harold",
         pose: "doorway",
         expr: speaking(abs, 4.71, 7.58) ? "talk" : "smile",
-        position: harold,
+        position: [-0.5, 0.6, 0.02],
         frame: f,
-        facing: 1,
+        facing: 0,
         talking: speaking(abs, 4.71, 6.6) || speaking(abs, 6.75, 7.58),
       },
-      { char: "jake", pose: "holdBox", expr: "smile", position: jake, frame: f, facing: -1 },
+      { char: "jake", pose: "holdBox", expr: "smile", position: [1.05, 0.6, 1.25], frame: f, facing: -1 },
     ],
     cam: [
-      { f: 0, pos: add(S.haroldDoor, [0.45, 1.55, 3.0]), look: add(S.haroldDoor, [0.05, 1.35, 0]), fov: 40 },
-      { f: 56, pos: add(S.haroldDoor, [0.35, 1.5, 2.6]), look: add(S.haroldDoor, [0.05, 1.3, 0]), fov: 38 },
-      { f: 86, pos: add(S.haroldDoor, [0.25, 1.35, 0.9]), look: add(S.haroldDoor, [0.2, 0.75, -2.2]), fov: 40 },
+      { f: 0, pos: [0.35, 1.85, 3.6], look: [-0.25, 1.5, -0.4], fov: 46 },
+      { f: 58, pos: [0.3, 1.8, 3.0], look: [-0.25, 1.5, -0.4], fov: 45 },
+      { f: 90, pos: [0.2, 1.75, 0.35], look: [0.3, 1.3, -3.3], fov: 48 },
     ],
-    tint: setTint("street", "nightRain"),
+    tint: setTint("street", "porch"),
   };
 };
 
 const shot05 = (f: number): ShotRender => {
-  // Week 1: Jake politely says no and walks off.
-  const harold = add(S.haroldDoor, [-0.42, 0, 0.35]);
-  const jakeStart = add(S.porchTop, [0.55, 0, 0.5]);
+  // Week 1: Jake politely says no and heads back down the steps.
   const leaving = f > 24;
-  const jp = leaving ? mix(jakeStart, add(jakeStart, [2.4, -0.6, 1.2]), ramp(f, 24, 50)) : jakeStart;
+  const z = leaving ? 1.45 + (3.6 - 1.45) * ramp(f, 24, 56) : 1.45;
+  const x = leaving ? 0.55 - 0.2 * ramp(f, 24, 56) : 0.55;
   return {
-    scene: <Street variant="nightRain" frame={232 + f} porchLight scooter={{ x: S.scooterStop[0], headlight: true }} doorOpen={1} />,
+    scene: nightStreet(232 + f, 1),
     cast: [
-      { char: "harold", pose: "doorway", expr: f > 18 ? "sad" : "smile", position: harold, frame: f, facing: 1 },
-      { char: "jake", pose: leaving ? "walk" : "shakeHead", expr: "smile", position: jp, frame: leaving ? f - 24 : f, facing: leaving ? 1 : -1 },
+      { char: "harold", pose: "doorway", expr: f > 20 ? "sad" : "smile", position: [-0.5, 0.6, 0.02], frame: f, facing: 0 },
+      {
+        char: "jake",
+        pose: leaving ? "walk" : "shakeHead",
+        expr: "smile",
+        position: [x, stepY(z), z],
+        frame: leaving ? f - 24 : f,
+        facing: leaving ? 1 : -1,
+      },
     ],
     cam: [
-      { f: 0, pos: add(S.porchTop, [1.1, 1.25, 4.6]), look: add(S.porchTop, [0.15, 1.2, -0.2]), fov: 36 },
-      { f: 50, pos: add(S.porchTop, [1.5, 1.2, 4.3]), look: add(S.porchTop, [0.5, 1.15, -0.2]), fov: 35 },
+      { f: 0, pos: [1.3, 1.9, 6.0], look: [0.0, 1.55, 0.6], fov: 44 },
+      { f: 58, pos: [1.6, 1.85, 5.5], look: [0.3, 1.45, 1.2], fov: 43 },
     ],
-    tint: setTint("street", "nightRain"),
+    tint: setTint("street", "porch"),
   };
 };
 
@@ -217,30 +226,31 @@ const living = (
   phoneOffHook = false,
 ) => <LivingRoom variant={variant} season={season} frame={abs} slicesLeft={slicesLeft} phoneOffHook={phoneOffHook} />;
 
+// In the living room Harold sits screen-left (x -0.85), Jake screen-right (x +0.85).
 const shot06 = (f: number): ShotRender => ({
-  // "Then he stayed for one slice." Wide two-shot at the table.
+  // "Then he stayed for one slice." Two-shot at the table.
   scene: living("warm", "rain", 282 + f, 7),
   cast: [
-    { char: "jake", pose: "sitEat", expr: f > 30 ? "smile" : "neutral", position: L.jakeSeat, frame: f, facing: 1 },
-    { char: "harold", pose: "sitTalk", expr: "smile", position: L.haroldSeat, frame: f, facing: -1, talking: f > 8 && f < 40 },
+    { char: "jake", pose: "sitEat", expr: f > 30 ? "smile" : "neutral", position: L.jakeSeat, frame: f, facing: -1 },
+    { char: "harold", pose: "sitTalk", expr: "smile", position: L.haroldSeat, frame: f, facing: 1, talking: f > 8 && f < 40 },
   ],
   cam: [
-    { f: 0, pos: add(L.table, [0, 0.62, 3.7]), look: add(L.table, [0, 0.25, 0]), fov: 38 },
-    { f: 58, pos: add(L.table, [0, 0.58, 3.25]), look: add(L.table, [0, 0.25, 0]), fov: 37 },
+    { f: 0, pos: [0, 1.55, 5.4], look: [0, 1.1, -0.8], fov: 48 },
+    { f: 58, pos: [0, 1.5, 4.9], look: [0, 1.1, -0.8], fov: 47 },
   ],
   tint: setTint("living", "warm"),
 });
 
 const shot07 = (f: number): ShotRender => ({
-  // "Then two." Jake grins, takes another slice. Snow outside.
+  // "Then two." Jake grins and takes another slice. Snow outside.
   scene: living("warm", "snow", 340 + f, 5),
   cast: [
-    { char: "jake", pose: "sitEat", expr: "laugh", position: L.jakeSeat, frame: f, facing: 1 },
-    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: -1 },
+    { char: "jake", pose: "sitEat", expr: "laugh", position: L.jakeSeat, frame: f, facing: -1 },
+    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: 1 },
   ],
   cam: [
-    { f: 0, pos: add(L.jakeSeat, [0.55, 0.85, 2.0]), look: add(L.jakeSeat, [0.25, 0.85, 0]), fov: 34 },
-    { f: 22, pos: add(L.jakeSeat, [0.5, 0.85, 1.8]), look: add(L.jakeSeat, [0.25, 0.85, 0]), fov: 33 },
+    { f: 0, pos: [0.3, 1.25, 2.5], look: [0.7, 1.05, -0.2], fov: 42 },
+    { f: 22, pos: [0.33, 1.25, 2.3], look: [0.7, 1.05, -0.2], fov: 41 },
   ],
   creep: 0.004,
   tint: setTint("living", "warm"),
@@ -250,12 +260,11 @@ const shot08 = (f: number): ShotRender => ({
   // Harold tells war stories, holding the old army photo.
   scene: living("warm", "snow", 362 + f, 4),
   cast: [
-    { char: "harold", pose: "sitHoldPhoto", expr: "talk", position: L.haroldSeat, frame: f, facing: -1, talking: true },
-    { char: "jake", pose: "sitListen", expr: "smile", position: L.jakeSeat, frame: f, facing: 1 },
+    { char: "harold", pose: "sitHoldPhoto", expr: "talk", position: L.haroldSeat, frame: f, facing: 1, talking: true },
   ],
   cam: [
-    { f: 0, pos: add(L.haroldSeat, [-0.7, 0.95, 1.75]), look: add(L.haroldSeat, [-0.15, 0.9, 0]), fov: 34 },
-    { f: 51, pos: add(L.haroldSeat, [-0.6, 0.92, 1.5]), look: add(L.haroldSeat, [-0.15, 0.92, 0]), fov: 33 },
+    { f: 0, pos: [-0.3, 1.25, 2.4], look: [-0.75, 1.05, -0.2], fov: 42 },
+    { f: 23, pos: [-0.33, 1.25, 2.2], look: [-0.75, 1.05, -0.2], fov: 41 },
   ],
   tint: setTint("living", "warm"),
 });
@@ -264,11 +273,11 @@ const shot09 = (f: number): ShotRender => ({
   // "...about his wife, Margaret." Tender close-up.
   scene: living("warm", "spring", 413 + f, 3),
   cast: [
-    { char: "harold", pose: "sitHoldPhoto", expr: "tender", position: L.haroldSeat, frame: f, facing: -1, talking: f < 25 },
+    { char: "harold", pose: "sitHoldPhoto", expr: "tender", position: L.haroldSeat, frame: f, facing: 1, talking: f < 25 },
   ],
   cam: [
-    { f: 0, pos: add(L.haroldSeat, [-0.55, 1.0, 1.25]), look: add(L.haroldSeat, [-0.1, 0.98, 0]), fov: 32 },
-    { f: 40, pos: add(L.haroldSeat, [-0.5, 1.0, 1.05]), look: add(L.haroldSeat, [-0.1, 0.98, 0]), fov: 31 },
+    { f: 0, pos: [-0.4, 1.2, 1.9], look: [-0.8, 1.1, -0.1], fov: 40 },
+    { f: 40, pos: [-0.45, 1.2, 1.65], look: [-0.8, 1.1, -0.1], fov: 39 },
   ],
   tint: setTint("living", "warm"),
 });
@@ -277,12 +286,12 @@ const shot10 = (f: number): ShotRender => ({
   // Both laughing, spring sun in the window.
   scene: living("warm", "spring", 478 + f, 2),
   cast: [
-    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: 1 },
-    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: -1 },
+    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: -1 },
+    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: 1 },
   ],
   cam: [
-    { f: 0, pos: add(L.table, [0.2, 0.7, 3.0]), look: add(L.table, [0, 0.3, 0]), fov: 38 },
-    { f: 22, pos: add(L.table, [0.1, 0.72, 3.4]), look: add(L.table, [0, 0.3, 0]), fov: 38 },
+    { f: 0, pos: [0.2, 1.45, 4.9], look: [0, 1.1, -0.6], fov: 48 },
+    { f: 22, pos: [0.15, 1.5, 5.3], look: [0, 1.1, -0.6], fov: 48 },
   ],
   tint: setTint("living", "warm"),
 });
@@ -304,45 +313,44 @@ const shot11 = (f: number): ShotRender => {
       },
     ],
     cam: [
-      { f: 0, pos: add(P.jakeStand, [1.4, 1.45, 3.4]), look: add(P.jakeStand, [-0.4, 1.4, -0.8]), fov: 40 },
-      { f: 50, pos: add(P.jakeStand, [1.1, 1.5, 2.6]), look: add(P.jakeStand, [-0.25, 1.45, -0.6]), fov: 38 },
-      { f: 90, pos: add(P.jakeStand, [0.55, 1.5, 1.7]), look: add(P.jakeStand, [0, 1.48, 0]), fov: 34 },
+      { f: 0, pos: [2.0, 1.75, 4.6], look: [0.8, 1.85, -2], fov: 50 },
+      { f: 45, pos: [2.0, 1.9, 3.9], look: [0.9, 2.0, -2.2], fov: 48 },
+      { f: 90, pos: [2.5, 1.7, 2.9], look: [1.9, 1.5, 0.3], fov: 40 },
     ],
-    tint: setTint("shop", "default"),
+    tint: setTint("shop", abs > sec(18.4) ? "gray" : "default"),
   };
 };
 
 const shot12 = (f: number): ShotRender => {
-  // Gray day. FOR SALE. Neighbour hands Jake the envelope.
+  // Gray day. FOR SALE. The neighbour hands Jake the envelope.
   const abs = 590 + f;
-  const runT = ramp(f, 0, 16);
-  const jakeStop = add(S.yardPath, [0.6, 0, 0.6]);
-  const jakePos = f < 16 ? mix(add(S.sidewalk, [-4, 0, 0.4]), jakeStop, runT) : jakeStop;
+  const running = f < 18;
+  const jakePos: V3 = running ? mix([-5.5, 0.03, 6.4], [-0.05, 0, 4.75], ramp(f, 0, 18)) : [-0.05, 0, 4.75];
   return {
-    scene: <Street variant="dayGray" frame={abs} porchLight={false} forSale scooter={null} doorOpen={0} />,
+    scene: grayStreet(abs),
     cast: [
       {
         char: "jake",
-        pose: f < 16 ? "run" : f > 52 ? "holdEnvelope" : "stand",
-        expr: f < 16 ? "surprised" : "sad",
+        pose: running ? "run" : f > 58 ? "holdEnvelope" : "stand",
+        expr: running ? "surprised" : "sad",
         position: jakePos,
         frame: f,
-        facing: 1,
+        facing: running ? 1 : -1,
       },
       {
         char: "neighbor",
-        pose: f > 40 ? "holdEnvelope" : "stand",
+        pose: f > 44 ? "holdEnvelope" : "stand",
         expr: "sad",
         position: S.neighborStand,
-        frame: f,
-        facing: -1,
+        frame: f - 44,
+        facing: 1,
         talking: speaking(abs, 20.11, 21.2) || speaking(abs, 21.35, 22.26),
       },
     ],
     cam: [
-      { f: 0, pos: add(S.yardPath, [1.6, 1.8, 7.2]), look: add(S.yardPath, [0.4, 1.1, -1.2]), fov: 44 },
-      { f: 40, pos: add(S.yardPath, [1.4, 1.6, 5.6]), look: add(S.yardPath, [0.6, 1.2, -0.4]), fov: 40 },
-      { f: 90, pos: add(S.yardPath, [1.3, 1.5, 3.9]), look: add(S.yardPath, [0.9, 1.25, 0.2]), fov: 36 },
+      { f: 0, pos: [-2.4, 1.8, 12.5], look: [-0.6, 1.6, 3], fov: 46 },
+      { f: 45, pos: [-1.4, 1.65, 10.2], look: [-0.6, 1.4, 4.2], fov: 46 },
+      { f: 90, pos: [-0.6, 1.55, 8.5], look: [-0.6, 1.3, 4.4], fov: 44 },
     ],
     tint: setTint("street", "dayGray"),
   };
@@ -350,11 +358,11 @@ const shot12 = (f: number): ShotRender => {
 
 const shot13 = (f: number): ShotRender => ({
   // Jake on the porch steps opens the letter.
-  scene: <Street variant="dayGray" frame={680 + f} porchLight={false} forSale scooter={null} doorOpen={0} />,
+  scene: grayStreet(680 + f),
   cast: [{ char: "jake", pose: "sitStepsRead", expr: "sad", position: S.stepSit, frame: f, facing: 0 }],
   cam: [
-    { f: 0, pos: add(S.stepSit, [0.9, 0.95, 2.6]), look: add(S.stepSit, [0, 0.8, 0]), fov: 36 },
-    { f: 30, pos: add(S.stepSit, [0.7, 0.92, 2.1]), look: add(S.stepSit, [0, 0.8, 0]), fov: 35 },
+    { f: 0, pos: [0.75, 1.05, 4.7], look: [0, 0.9, 2.36], fov: 42 },
+    { f: 22, pos: [0.65, 1.03, 4.4], look: [0, 0.9, 2.36], fov: 41 },
   ],
   tint: setTint("street", "dayGray"),
 });
@@ -363,12 +371,12 @@ const shot14 = (f: number): ShotRender => ({
   // FLASHBACK: Harold sneakily picks the pepperoni off his slice.
   scene: living("golden", "golden", 750 + f, 4),
   cast: [
-    { char: "harold", pose: "sitPickPepperoni", expr: "sly", position: L.haroldSeat, frame: f, facing: -1 },
-    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: 1 },
+    { char: "harold", pose: "sitPickPepperoni", expr: "sly", position: L.haroldSeat, frame: f, facing: 1 },
+    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: -1 },
   ],
   cam: [
-    { f: 0, pos: add(L.haroldSeat, [-0.75, 0.95, 1.7]), look: add(L.haroldSeat, [-0.2, 0.85, 0]), fov: 34 },
-    { f: 50, pos: add(L.haroldSeat, [-0.65, 0.92, 1.45]), look: add(L.haroldSeat, [-0.2, 0.85, 0]), fov: 33 },
+    { f: 0, pos: [-0.25, 1.3, 3.0], look: [-0.55, 1.05, -0.3], fov: 44 },
+    { f: 50, pos: [-0.3, 1.28, 2.6], look: [-0.6, 1.05, -0.3], fov: 43 },
   ],
   tint: setTint("living", "golden"),
 });
@@ -378,10 +386,10 @@ const shot15 = (f: number): ShotRender => ({
   scene: living("dim", "rain", 800 + f, 0),
   cast: [{ char: "harold", pose: "standWindow", expr: "sad", position: L.windowStand, frame: f, facing: 0 }],
   cam: [
-    { f: 0, pos: add(L.table, [-1.4, 1.05, 3.6]), look: add(L.windowStand, [0, 1.15, 0]), fov: 38 },
-    { f: 100, pos: add(L.table, [-1.0, 1.15, 2.6]), look: add(L.windowStand, [0, 1.25, 0]), fov: 36 },
+    { f: 0, pos: [1.7, 1.5, 3.6], look: [0.35, 1.3, -2.4], fov: 48 },
+    { f: 100, pos: [1.25, 1.45, 2.5], look: [0.4, 1.3, -2.4], fov: 46 },
   ],
-  creep: 0.0015,
+  creep: 0.0012,
   tint: setTint("living", "dim"),
   bloom: 0.4,
 });
@@ -403,8 +411,8 @@ const shot16 = (f: number): ShotRender => {
       },
     ],
     cam: [
-      { f: 0, pos: add(L.phoneStand, [-0.9, 1.25, 2.1]), look: add(L.phoneStand, [0, 1.2, 0]), fov: 36 },
-      { f: 110, pos: add(L.phoneStand, [-0.7, 1.3, 1.6]), look: add(L.phoneStand, [0, 1.3, 0]), fov: 34 },
+      { f: 0, pos: [-0.75, 1.5, 1.4], look: [-2.3, 1.2, -1.3], fov: 44 },
+      { f: 110, pos: [-1.05, 1.45, 0.75], look: [-2.3, 1.25, -1.3], fov: 42 },
     ],
     kicks: [sec(33.3) - 900],
     tint: setTint("living", "warm"),
@@ -413,13 +421,13 @@ const shot16 = (f: number): ShotRender => {
 
 const shot17 = (f: number): ShotRender => ({
   // Jake on the steps, crying. "Thank you for 156 Fridays."
-  scene: <Street variant="dayGray" frame={1010 + f} porchLight={false} forSale scooter={null} doorOpen={0} />,
+  scene: grayStreet(1010 + f),
   cast: [{ char: "jake", pose: "sitStepsCry", expr: "cry", position: S.stepSit, frame: f, facing: 0 }],
   cam: [
-    { f: 0, pos: add(S.stepSit, [0.35, 0.95, 1.75]), look: add(S.stepSit, [0, 0.95, 0]), fov: 34 },
-    { f: 90, pos: add(S.stepSit, [0.25, 0.97, 1.3]), look: add(S.stepSit, [0, 0.97, 0]), fov: 32 },
+    { f: 0, pos: [0.35, 1.08, 4.9], look: [0, 1.0, 2.36], fov: 40 },
+    { f: 90, pos: [0.28, 1.05, 4.4], look: [0, 1.0, 2.36], fov: 39 },
   ],
-  creep: 0.0015,
+  creep: 0.0012,
   tint: setTint("street", "dayGray"),
 });
 
@@ -427,12 +435,12 @@ const shot18 = (f: number): ShotRender => ({
   // Golden memory: both laughing, slow pull out.
   scene: living("golden", "golden", 1100 + f, 6),
   cast: [
-    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: 1 },
-    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: -1 },
+    { char: "jake", pose: "sitLaugh", expr: "laugh", position: L.jakeSeat, frame: f, facing: -1 },
+    { char: "harold", pose: "sitLaugh", expr: "laugh", position: L.haroldSeat, frame: f, facing: 1 },
   ],
   cam: [
-    { f: 0, pos: add(L.table, [0, 0.55, 2.3]), look: add(L.table, [0, 0.3, 0]), fov: 38 },
-    { f: 65, pos: add(L.table, [0, 0.8, 4.0]), look: add(L.table, [0, 0.35, 0]), fov: 38 },
+    { f: 0, pos: [0, 1.3, 2.9], look: [0, 1.05, -0.5], fov: 48 },
+    { f: 65, pos: [0, 1.55, 4.9], look: [0, 1.1, -0.5], fov: 48 },
   ],
   creep: 0,
   tint: setTint("living", "golden"),
@@ -443,20 +451,36 @@ const shot19 = (f: number): ShotRender => {
   // Next Friday: two pizzas, a new door, a new friend.
   const abs = 1165 + f;
   const open = ramp(abs, sec(39.85), sec(40.35));
-  const jake = add(S.greenPorchTop, [0.6, 0, 0.55]);
+  const knocking = abs >= 1167 && abs < 1197;
   return {
     scene: <Street variant="nightClear" frame={abs} porchLight={false} scooter={null} greenDoorOpen={open} />,
     cast: [
-      { char: "jake", pose: abs >= sec(39.2) && abs < sec(39.75) ? "knock" : "holdTwoBoxes", expr: "smile", position: jake, frame: abs - sec(39.2), facing: -1 },
+      {
+        char: "jake",
+        pose: knocking ? "knock" : "holdTwoBoxes",
+        expr: "smile",
+        position: [14.55, 0.45, 1.45],
+        frame: abs - 1167,
+        facing: -1,
+      },
       ...(open > 0.3
-        ? [{ char: "oldwoman" as CharId, pose: "doorway" as Pose, expr: (abs > sec(40.8) ? "smile" : "surprised") as Expr, position: add(S.greenDoor, [-0.3, 0, 0.35]), frame: f, facing: 1 as const }]
+        ? [
+            {
+              char: "oldwoman" as CharId,
+              pose: "doorway" as Pose,
+              expr: (abs > sec(40.8) ? "smile" : "surprised") as Expr,
+              position: [13.62, 0.45, 0.02] as V3,
+              frame: f,
+              facing: 0 as const,
+            },
+          ]
         : []),
     ],
     cam: [
-      { f: 0, pos: add(S.greenPorchTop, [1.4, 1.4, 4.4]), look: add(S.greenPorchTop, [0.2, 1.3, -0.3]), fov: 38 },
-      { f: 110, pos: add(S.greenPorchTop, [1.0, 1.45, 3.4]), look: add(S.greenPorchTop, [0.15, 1.35, -0.3]), fov: 36 },
+      { f: 0, pos: [16.2, 2.1, 9.6], look: [14.1, 1.55, 0.6], fov: 44 },
+      { f: 110, pos: [15.6, 1.9, 7.0], look: [14.1, 1.55, 0.6], fov: 40 },
     ],
-    tint: setTint("street", "nightClear"),
+    tint: setTint("street", "porch"),
   };
 };
 

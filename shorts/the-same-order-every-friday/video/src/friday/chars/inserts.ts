@@ -27,10 +27,11 @@ const layoutLetter = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   const glyphs: Glyph[] = [];
   let idx = 0;
   const place = (line: string, x0: number) => {
-    let x = x0;
-    for (const ch of line) {
-      glyphs.push({ ch, x, y, i: idx++ });
-      x += ctx.measureText(ch).width * 1.02;
+    const chars = Array.from(line);
+    for (let k = 0; k < chars.length; k++) {
+      // cumulative prefix width keeps the font's kerning (no gaps after "f")
+      const x = x0 + ctx.measureText(chars.slice(0, k).join("")).width * 1.02;
+      glyphs.push({ ch: chars[k], x, y, i: idx++ });
     }
   };
   LETTER_PARAGRAPHS.forEach((para, pi) => {
@@ -603,8 +604,15 @@ export function drawPhotoWar(ctx: CanvasRenderingContext2D, w: number, h: number
   // ears
   for (const s of [-1, 1]) shape(ctx, ell(cx + s * hW * 0.5, hY + 2 * u, 3.4 * u, 5 * u), "#f1c8a6", ink);
   shape(ctx, bean(cx, hY, hW), "#f1c8a6", ink);
-  // hair sides
-  blob(ctx, [[cx - 15 * u, hY - 7 * u, 4.5 * u], [cx + 15 * u, hY - 7 * u, 4.5 * u]], "#3a271d", ink);
+  // short hair at the temples, under the cap
+  for (const s of [-1, 1]) {
+    const hp = new Path2D();
+    hp.moveTo(cx + s * 16.5 * u, hY - 12 * u);
+    hp.quadraticCurveTo(cx + s * 17.5 * u, hY - 4 * u, cx + s * 15.5 * u, hY - 2 * u);
+    hp.lineTo(cx + s * 13 * u, hY - 9 * u);
+    hp.closePath();
+    shape(ctx, hp, "#3a271d", ink * 0.6);
+  }
   // garrison cap, tilted
   ctx.save();
   ctx.translate(cx + 2 * u, hY - 13 * u);
@@ -641,8 +649,8 @@ export function drawPhotoWar(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.lineWidth = hW * 0.03;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(ex - s * hW * 0.06, ey - 0.18 * H);
-    ctx.lineTo(ex + s * hW * 0.08, ey - 0.2 * H);
+    ctx.moveTo(ex - s * hW * 0.06, ey - 0.2 * H);
+    ctx.quadraticCurveTo(ex + s * hW * 0.01, ey - 0.23 * H, ex + s * hW * 0.08, ey - 0.19 * H);
     ctx.stroke();
   }
   ctx.lineWidth = hW * 0.018;

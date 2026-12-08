@@ -24,7 +24,7 @@ export const EndCard: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          top: 1150,
+          top: 1080,
           left: 80,
           right: 80,
           textAlign: "center",
@@ -33,7 +33,9 @@ export const EndCard: React.FC = () => {
           fontSize: 92,
           lineHeight: 1.12,
           color: "white",
-          WebkitTextStroke: "18px #14101a",
+          textTransform: "uppercase",
+          WebkitTextStroke: "22px #14101a",
+          textShadow: "0 8px 0 rgba(10,6,14,0.55)",
           paintOrder: "stroke fill",
           opacity: a,
           translate: `0px ${(1 - a) * 40}px`,
@@ -44,13 +46,13 @@ export const EndCard: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          top: 1440,
+          top: 1490,
           left: 80,
           right: 80,
           textAlign: "center",
           fontFamily: "Nunito",
-          fontWeight: 900,
-          fontSize: 54,
+          fontWeight: 1000,
+          fontSize: 60,
           color: "#FFD84A",
           WebkitTextStroke: "12px #14101a",
           paintOrder: "stroke fill",

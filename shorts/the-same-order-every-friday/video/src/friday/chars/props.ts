@@ -224,20 +224,24 @@ export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, fra
       return;
     case "receiver": {
       // ivory handset along the cheek, curly cord falling to the side table
-      const ivory = "#efe2c4";
+      const ivory = "#3a3542";
       c.save();
       c.translate(x, y);
       c.rotate(rot);
-      const L = M(0.2);
+      const L = M(0.25);
       const hs = new Path2D();
-      hs.moveTo(-6, -L * 0.42);
-      hs.quadraticCurveTo(-10, 0, -6, L * 0.42);
-      hs.lineTo(6, L * 0.42);
-      hs.quadraticCurveTo(2, 0, 6, -L * 0.42);
+      hs.moveTo(-9, -L * 0.42);
+      hs.quadraticCurveTo(-15, 0, -9, L * 0.42);
+      hs.lineTo(9, L * 0.42);
+      hs.quadraticCurveTo(3, 0, 9, -L * 0.42);
       hs.closePath();
-      pen.shape(hs, ivory, { shade: shadeOf(ivory), sh: 3, ink: 4.2 });
-      pen.shape(ellipse(-4, -L * 0.45, 12, 9, 0.2), ivory, { shade: shadeOf(ivory), sh: 3, ink: 4.2 });
-      pen.shape(ellipse(-4, L * 0.45, 12, 9, -0.2), ivory, { shade: shadeOf(ivory), sh: 3, ink: 4.2 });
+      const hi = "#6c6478";
+      pen.shape(hs, ivory, { ink: 4.6 });
+      pen.line([[-8, -L * 0.3], [-10, 0], [-8, L * 0.3]], 3, hi, true);
+      pen.shape(ellipse(-6, -L * 0.46, 17, 12, 0.2), ivory, { ink: 4.6 });
+      pen.shape(ellipse(-6, L * 0.46, 17, 12, -0.2), ivory, { ink: 4.6 });
+      pen.quad([-16, -L * 0.5], [-8, -L * 0.56], [2, -L * 0.52], 3, hi);
+      pen.quad([-16, L * 0.42], [-8, L * 0.38], [2, L * 0.42], 3, hi);
       // cord
       const start: Pt = [-2, L * 0.52];
       const pts: Pt[] = [];
@@ -249,8 +253,8 @@ export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, fra
         const a = k * Math.PI * 2 * 11;
         pts.push([bx + Math.cos(a) * 7, by + Math.sin(a) * 4]);
       }
-      pen.line(pts, 4.4, INK);
-      pen.line(pts, 2, mix(ivory, "#b9a98a", 0.5));
+      pen.line(pts, 4.6, INK);
+      pen.line(pts, 2, hi);
       c.restore();
       return;
     }

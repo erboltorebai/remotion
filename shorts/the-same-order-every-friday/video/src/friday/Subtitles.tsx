@@ -29,8 +29,11 @@ const CAPTIONS: Caption[] = (() => {
     cur.push(w);
     const punct = /[.,!?…]$/.test(w.w);
     const gap = next ? next.s - w.e : 99;
+    // Avoid a one-word orphan: let a 4-word caption take the phrase's last word.
+    const nextEndsPhrase = next && /[.,!?…]$/.test(next.w) && next.s - w.e < 0.35;
     if (
-      cur.length >= 4 ||
+      (cur.length >= 4 && !(cur.length === 4 && nextEndsPhrase && !punct)) ||
+      cur.length >= 5 ||
       (punct && cur.length >= 2) ||
       (punct && gap > 0.35) ||
       gap > 0.5

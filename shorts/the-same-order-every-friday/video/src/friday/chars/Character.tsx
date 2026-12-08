@@ -21,6 +21,7 @@ export type CharacterProps = {
   mirror?: boolean; // mirror a facing=0 pose (e.g. welcoming hand on the other side)
   shadow?: boolean; // contact shadow (default true)
   shadowOpacity?: number; // default 0.38
+  frontOffset?: number; // metres the card is pushed toward the camera (default 0.26 for seated poses with facing=0, so knees clear the seat; else 0)
 };
 
 let shadowTex: THREE.Texture | null = null;
@@ -60,6 +61,7 @@ export const Character: React.FC<CharacterProps> = ({
   mirror = false,
   shadow = true,
   shadowOpacity = 0.38,
+  frontOffset,
 }) => {
   const canvas = useMemo(() => {
     const c = document.createElement("canvas");
@@ -137,6 +139,9 @@ export const Character: React.FC<CharacterProps> = ({
   );
   shadowMat.opacity = shadowOpacity;
 
+  const seated = SEATED_POSES.includes(pose);
+  const offRef = useRef(0);
+  offRef.current = frontOffset ?? (seated && facing === 0 ? 0.26 : 0);
   const meshRef = useRef<THREE.Mesh>(null);
   // Billboard around Y: computed per render pass from the camera actually in
   // use, so it is a pure function of the scene state (no useFrame).
@@ -153,6 +158,11 @@ export const Character: React.FC<CharacterProps> = ({
       s.setFromMatrixScale(pm);
       c.setFromMatrixPosition(camera.matrixWorld);
       const yaw = Math.atan2(c.x - p.x, c.z - p.z);
+      const off = offRef.current * s.x;
+      if (off !== 0) {
+        p.x += Math.sin(yaw) * off;
+        p.z += Math.cos(yaw) * off;
+      }
       q.setFromAxisAngle(Y_AXIS, yaw);
       mesh.matrixWorld.compose(p, q, s);
     };
@@ -168,7 +178,6 @@ export const Character: React.FC<CharacterProps> = ({
     [texture, material, geom, shadowMat],
   );
 
-  const seated = SEATED_POSES.includes(pose);
   const fwd = facing === 0 ? 0 : facing;
   return (
     <group position={position} scale={scale}>

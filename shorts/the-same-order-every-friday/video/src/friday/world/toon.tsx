@@ -1,6 +1,12 @@
 // Shared toon toolkit for the world sets: seeded PRNG, toon materials, inverted-hull
 // ink outlines (constant pixel width), cached geometries and tiny mesh helpers.
-import React, { useMemo } from "react";
+import React, {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+} from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
 export type V3 = [number, number, number];
@@ -44,7 +50,12 @@ const toonCache = new Map<string, THREE.MeshToonMaterial>();
 export function toon(
   color: string,
   map: THREE.Texture | null = null,
-  extra: { emissive?: string; emissiveIntensity?: number; side?: THREE.Side; key?: string } = {},
+  extra: {
+    emissive?: string;
+    emissiveIntensity?: number;
+    side?: THREE.Side;
+    key?: string;
+  } = {},
 ): THREE.MeshToonMaterial {
   const key = `${color}|${map ? map.uuid : "-"}|${extra.emissive ?? ""}|${extra.emissiveIntensity ?? ""}|${extra.side ?? 0}|${extra.key ?? ""}`;
   let m = toonCache.get(key);
@@ -70,7 +81,13 @@ export function glow(
   color: string,
   k = 1,
   map: THREE.Texture | null = null,
-  opts: { transparent?: boolean; additive?: boolean; opacity?: number; fog?: boolean; side?: THREE.Side } = {},
+  opts: {
+    transparent?: boolean;
+    additive?: boolean;
+    opacity?: number;
+    fog?: boolean;
+    side?: THREE.Side;
+  } = {},
 ): THREE.MeshBasicMaterial {
   const key = `${color}|${k}|${map ? map.uuid : "-"}|${opts.transparent ? 1 : 0}|${opts.additive ? 1 : 0}|${opts.opacity ?? 1}|${opts.fog ?? true}|${opts.side ?? 0}`;
   let m = glowCache.get(key);
@@ -80,7 +97,8 @@ export function glow(
       color: c,
       map: map ?? null,
       toneMapped: false,
-      transparent: !!opts.transparent || !!opts.additive || (opts.opacity ?? 1) < 1,
+      transparent:
+        !!opts.transparent || !!opts.additive || (opts.opacity ?? 1) < 1,
       opacity: opts.opacity ?? 1,
       blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       depthWrite: !(opts.additive || opts.transparent),
@@ -99,7 +117,11 @@ const inkCache = new Map<number, THREE.MeshBasicMaterial>();
 export function inkMat(px = 3): THREE.MeshBasicMaterial {
   let m = inkCache.get(px);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide, fog: true });
+    m = new THREE.MeshBasicMaterial({
+      color: INK_COLOR,
+      side: THREE.BackSide,
+      fog: true,
+    });
     const uniforms = { uInkPx: { value: px } };
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uInkPx = uniforms.uInkPx;
@@ -185,7 +207,17 @@ function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   return g;
 }
 
-export type GeoName = "box" | "cyl" | "cyl8" | "sphere" | "cone" | "cone8" | "plane" | "ico" | "disc" | "torus";
+export type GeoName =
+  | "box"
+  | "cyl"
+  | "cyl8"
+  | "sphere"
+  | "cone"
+  | "cone8"
+  | "plane"
+  | "ico"
+  | "disc"
+  | "torus";
 export function geo(name: GeoName): THREE.BufferGeometry {
   switch (name) {
     case "box":
@@ -241,13 +273,18 @@ export function planeUV(w: number, h: number): THREE.BufferGeometry {
   return cached(key, () => {
     const g = new THREE.PlaneGeometry(w, h);
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
     return g;
   });
 }
 
 /** Triangular gable prism: base width w, height h, thickness t (front face at z=0, extruding -Z). */
-export function gableGeo(w: number, h: number, t: number): THREE.BufferGeometry {
+export function gableGeo(
+  w: number,
+  h: number,
+  t: number,
+): THREE.BufferGeometry {
   const key = `gable${w}_${h}_${t}`;
   return cached(key, () => {
     const s = new THREE.Shape();
@@ -262,9 +299,22 @@ export function gableGeo(w: number, h: number, t: number): THREE.BufferGeometry 
 }
 
 /** Pizza wedge (slice i of 8) radius r, thickness t. Top cap UVs are shared across wedges. */
-export function wedgeGeo(i: number, r: number, t: number): THREE.BufferGeometry {
+export function wedgeGeo(
+  i: number,
+  r: number,
+  t: number,
+): THREE.BufferGeometry {
   return cached(`wedge${i}_${r}_${t}`, () => {
-    const g = new THREE.CylinderGeometry(r, r, t, 6, 1, false, (i * Math.PI * 2) / 8, (Math.PI * 2) / 8);
+    const g = new THREE.CylinderGeometry(
+      r,
+      r,
+      t,
+      6,
+      1,
+      false,
+      (i * Math.PI * 2) / 8,
+      (Math.PI * 2) / 8,
+    );
     return g;
   });
 }
@@ -274,6 +324,12 @@ export function customGeo(key: string, make: () => THREE.BufferGeometry) {
 }
 
 // ---------------------------------------------------------------- mesh helpers
+/** Wrap far-away groups in <NoCast> so they skip the shadow pass (perf). */
+const CastCtx = createContext(true);
+export const NoCast: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => <CastCtx.Provider value={false}>{children}</CastCtx.Provider>;
+
 type MProps = {
   g?: GeoName | THREE.BufferGeometry;
   p?: V3;
@@ -298,15 +354,17 @@ export const M: React.FC<MProps> = ({
   c = "#ffffff",
   mat,
   ink = true,
-  cast = true,
+  cast,
   recv = true,
   children,
   renderOrder,
   visible = true,
 }) => {
+  const castDefault = useContext(CastCtx);
   const geometry = typeof g === "string" ? geo(g) : g;
   const material = mat ?? toon(c);
-  const scale: V3 | undefined = s === undefined ? undefined : typeof s === "number" ? [s, s, s] : s;
+  const scale: V3 | undefined =
+    s === undefined ? undefined : typeof s === "number" ? [s, s, s] : s;
   return (
     <mesh
       geometry={geometry}
@@ -314,12 +372,17 @@ export const M: React.FC<MProps> = ({
       position={p}
       rotation={r}
       scale={scale}
-      castShadow={cast}
+      castShadow={cast ?? castDefault}
       receiveShadow={recv}
       renderOrder={renderOrder}
       visible={visible}
     >
-      {ink ? <mesh geometry={geometry} material={inkMat(typeof ink === "number" ? ink : 3)} /> : null}
+      {ink ? (
+        <mesh
+          geometry={geometry}
+          material={inkMat(typeof ink === "number" ? ink : 3)}
+        />
+      ) : null}
       {children}
     </mesh>
   );
@@ -334,12 +397,20 @@ export const Inst: React.FC<{
   mat?: THREE.Material;
   ink?: boolean | number;
   cast?: boolean;
-}> = ({ g = "box", items, c = "#ffffff", mat, ink = true, cast = true }) => {
+}> = ({ g = "box", items, c = "#ffffff", mat, ink = true, cast: castProp }) => {
+  const castDefault = useContext(CastCtx);
+  const cast = castProp ?? castDefault;
   const geometry = geo(g);
   const material = mat ?? toon(c);
   const { body, hull } = useMemo(() => {
     const b = new THREE.InstancedMesh(geometry, material, items.length);
-    const h = ink ? new THREE.InstancedMesh(geometry, inkMat(typeof ink === "number" ? ink : 3), items.length) : null;
+    const h = ink
+      ? new THREE.InstancedMesh(
+          geometry,
+          inkMat(typeof ink === "number" ? ink : 3),
+          items.length,
+        )
+      : null;
     const o = new THREE.Object3D();
     items.forEach((it, i) => {
       o.position.set(...it.p);
@@ -372,4 +443,64 @@ export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const smooth = (x: number) => {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);
+};
+
+/** Makes sure the renderer's shadow map is on (if the host canvas lacks the `shadows` prop). */
+export const EnableShadows: React.FC = () => {
+  const gl = useThree((s) => s.gl);
+  useLayoutEffect(() => {
+    if (!gl.shadowMap.enabled) {
+      gl.shadowMap.enabled = true;
+      gl.shadowMap.type = THREE.PCFSoftShadowMap;
+      gl.shadowMap.needsUpdate = true;
+    }
+  }, [gl]);
+  return null;
+};
+
+/** Spot light whose target lives in the scene graph (so its direction is honoured). */
+export const Spot: React.FC<{
+  p: V3;
+  target: V3;
+  color: string;
+  intensity: number;
+  distance: number;
+  angle: number;
+  penumbra: number;
+  decay: number;
+  shadow?: boolean;
+}> = ({
+  p,
+  target,
+  color,
+  intensity,
+  distance,
+  angle,
+  penumbra,
+  decay,
+  shadow = false,
+}) => {
+  const light = useMemo(() => {
+    const l = new THREE.SpotLight(
+      color,
+      intensity,
+      distance,
+      angle,
+      penumbra,
+      decay,
+    );
+    l.castShadow = shadow;
+    if (shadow) {
+      l.shadow.mapSize.set(1024, 1024);
+      l.shadow.bias = -0.0008;
+      l.shadow.camera.near = 0.2;
+    }
+    return l;
+  }, [color, intensity, distance, angle, penumbra, decay, shadow]);
+  return (
+    <>
+      <primitive object={light} position={p} />
+      <primitive object={light.target} position={target} />
+    </>
+  );
 };

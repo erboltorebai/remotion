@@ -14,6 +14,8 @@ const TINTS: Record<string, string> = {
 };
 
 export function setTint(set: SetName, variant?: string): string {
-  const v = variant ?? (set === "street" ? "nightRain" : set === "living" ? "warm" : "default");
+  const v =
+    variant ??
+    (set === "street" ? "nightRain" : set === "living" ? "warm" : "default");
   return TINTS[`${set}:${v}`] ?? "#ffffff";
 }

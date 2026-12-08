@@ -170,7 +170,7 @@ const talkOpen = (frame: number, seed: number) => {
 };
 
 // ---------------------------------------------------------------- faces
-type EyeT = "dot" | "big" | "happy" | "squeeze" | "half" | "downcast";
+type EyeT = "dot" | "big" | "happy" | "squeeze" | "half" | "downcast" | "soft";
 type MouthT =
   | "line"
   | "smile"
@@ -199,7 +199,7 @@ const FACES: Record<Expr, FaceDef> = {
   cry: { eyes: "squeeze", bl: [-0.09, 0.05, -0.015], mouth: "cry", tears: true },
   talk: { eyes: "dot", bl: [-0.025, -0.01, 0.025], mouth: "talk" },
   sly: { eyes: "half", bl: [-0.07, -0.085, 0.04], br: [0.025, 0.0, 0.0], mouth: "smirk", gaze: [-0.035, 0] },
-  tender: { eyes: "half", bl: [-0.05, 0.015, 0.01], mouth: "softSmile", gaze: [0, 0.03] },
+  tender: { eyes: "soft", bl: [-0.055, 0.01, 0.02], mouth: "softSmile" },
 };
 
 const MOUTH = "#5b1d2b";
@@ -302,10 +302,25 @@ const drawHead = (a: HeadArgs) => {
 
   // ---- head shape
   const bean = beanPath(W, H, back ? -ft * 0.5 : ft);
-  pen.shape(bean, sp.skin, { shade: skinSh, sh: W * 0.07, ink: ink * 1.1 });
+  const headSkin = back ? mix(sp.skin, skinSh, 0.35) : sp.skin;
+  pen.shape(bean, headSkin, { shade: shadeOf(headSkin), sh: W * 0.09, ink: ink * 1.1 });
 
   if (back) {
     drawBackHair(a);
+    // collar at the nape (cardigan + shirt) so the fringe never reads as a beard
+    const shirt = new Path2D();
+    shirt.moveTo(-0.24 * W, 0.6 * H);
+    shirt.quadraticCurveTo(-0.22 * W, 0.38 * H, 0, 0.37 * H);
+    shirt.quadraticCurveTo(0.22 * W, 0.38 * H, 0.24 * W, 0.6 * H);
+    shirt.closePath();
+    pen.shape(shirt, ch === "harold" ? "#f2e8d2" : mix(sp.top, "#ffffff", 0.3), { ink, heavy: 0.6 });
+    const col = new Path2D();
+    col.moveTo(-0.3 * W, 0.66 * H);
+    col.quadraticCurveTo(-0.27 * W, 0.47 * H, 0, 0.46 * H);
+    col.quadraticCurveTo(0.27 * W, 0.47 * H, 0.3 * W, 0.66 * H);
+    col.quadraticCurveTo(0, 0.6 * H, -0.3 * W, 0.66 * H);
+    col.closePath();
+    pen.shape(col, sp.top, { shade: shadeOf(sp.top), sh: 4, ink });
     return;
   }
 
@@ -339,7 +354,7 @@ const drawHead = (a: HeadArgs) => {
       ctx.save();
       ctx.lineCap = "round";
       ctx.strokeStyle = rgba(TEAR, 0.8);
-      ctx.lineWidth = 0.05 * W;
+      ctx.lineWidth = 0.062 * W;
       ctx.beginPath();
       ctx.moveTo(sx, top);
       ctx.quadraticCurveTo(sx + side * 0.04 * W, (top + bot) / 2, sx + side * 0.03 * W, bot);
@@ -352,7 +367,12 @@ const drawHead = (a: HeadArgs) => {
       ctx.stroke();
       ctx.restore();
       // pooled tear on the lower lid
-      pen.shape(ellipse(ex, eY + 0.045 * H, 0.06 * W, 0.022 * H), rgba(TEAR, 0.95), { ink: 2.6, heavy: 0.4 });
+      const pool = new Path2D();
+      pool.moveTo(ex - 0.07 * W, eY + 0.04 * H);
+      pool.quadraticCurveTo(ex, eY + 0.12 * H, ex + 0.07 * W, eY + 0.04 * H);
+      pool.quadraticCurveTo(ex, eY + 0.075 * H, ex - 0.07 * W, eY + 0.04 * H);
+      pool.closePath();
+      pen.shape(pool, TEAR, { ink: 2.6, heavy: 0.3 });
       // falling drops
       for (let k = 0; k < 2; k++) {
         const ph = (((frame + k * 11 + (side > 0 ? 5 : 0)) % 22) + 22) % 22 / 22;
@@ -439,13 +459,14 @@ const drawHead = (a: HeadArgs) => {
   }
 
   // ---- brows (over glasses)
-  const browY = eY - 0.175 * H;
+  const browY = eY - (ch === "jake" ? 0.15 : 0.175) * H;
   for (const [ex, side] of eyes) {
     const b = side < 0 ? def.bl : def.br ?? def.bl;
     const isFar = side === s && at > 0.3;
     const wf = isFar ? 0.85 : 1;
-    const inner: Pt = [ex - side * 0.06 * W * wf, browY + b[0] * H];
-    const outer: Pt = [ex + side * 0.075 * W * wf, browY + b[1] * H];
+    const bk = ch === "jake" ? 0.7 : 1; // cap brim: keep Jake's brows below it
+    const inner: Pt = [ex - side * 0.06 * W * wf, browY + b[0] * H * bk];
+    const outer: Pt = [ex + side * 0.075 * W * wf, browY + b[1] * H * bk];
     const ctl: Pt = [(inner[0] + outer[0]) / 2, (inner[1] + outer[1]) / 2 - b[2] * H - 0.012 * H];
     if (ch === "harold" || ch === "oldwoman") {
       const th = ch === "harold" ? 0.05 * H : 0.026 * H;
@@ -494,8 +515,13 @@ const drawEye = (
     case "happy":
       pen.quad([x - 1.45 * r, y + 0.55 * r], [x, y - 1.55 * r], [x + 1.45 * r, y + 0.55 * r], 0.58 * r);
       return;
+    case "soft":
+      // gently closed, content eyes (warm memory)
+      pen.quad([x - 1.4 * r, y + 0.35 * r], [x, y - 0.75 * r], [x + 1.4 * r, y + 0.35 * r], 0.5 * r);
+      pen.quad([x + side * 1.1 * r, y + 0.25 * r], [x + side * 1.5 * r, y + 0.35 * r], [x + side * 1.7 * r, y + 0.15 * r], 0.3 * r);
+      return;
     case "squeeze":
-      pen.quad([x - side * 1.5 * r, y - 0.55 * r], [x + side * 0.1 * r, y + 0.95 * r], [x + side * 1.55 * r, y + 0.15 * r], 0.62 * r);
+      pen.quad([x - side * 1.6 * r, y - 0.7 * r], [x + side * 0.1 * r, y + 1.05 * r], [x + side * 1.65 * r, y + 0.1 * r], 0.8 * r);
       pen.quad([x - side * 1.2 * r, y - 1.05 * r], [x + side * 0.2 * r, y - 0.55 * r], [x + side * 1.3 * r, y - 0.35 * r], 0.3 * r, rgba(INK, 0.55));
       return;
     case "half":
@@ -503,7 +529,7 @@ const drawEye = (
       const dy = type === "downcast" ? 0.35 * r : 0.25 * r;
       pen.dot(x + gz[0], y + gz[1] + dy, r);
       // lid: skin over the top of the dot, then the lid line
-      const slope = type === "downcast" ? -side * 0.5 * r : 0.15 * r * side;
+      const slope = type === "downcast" ? side * 0.5 * r : 0.15 * r * side;
       const ly = y + (type === "half" ? 0.05 * r : -0.25 * r) + gz[1] * 0.5;
       const lid = poly([
         [x - 1.7 * r, ly - slope - 2.2 * r],
@@ -650,7 +676,9 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
       tuft(-s * (0.44 - 0.05 * at) * W, -s, 1.6);
       tuft(s * 0.44 * W, s, 0.6);
     }
-    // cap dome
+    // cap dome (sits a little high so the brows stay readable)
+    pen.ctx.save();
+    pen.ctx.translate(0, -0.035 * H);
     const red = sp.top;
     const redSh = shadeOf(red);
     const dome = new Path2D();
@@ -691,6 +719,7 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
       b.closePath();
       pen.shape(b, mix(red, "#7a1c1c", 0.25), { ink });
     }
+    pen.ctx.restore();
   } else if (ch === "harold") {
     const tuft = (x: number, dir: number, k: number) => {
       pen.blob(
@@ -756,20 +785,24 @@ const drawBackHair = (a: HeadArgs) => {
   const s = ft >= 0 ? 1 : -1;
   const at = Math.abs(ft);
   if (ch === "harold") {
+    // horseshoe fringe at ear level, bald dome above
     const circ: [number, number, number][] = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      const x = (-0.46 + 0.92 * t) * W;
-      const y = (-0.08 + Math.sin(Math.PI * t) * 0.2) * H;
-      circ.push([x, y, 0.085 * W]);
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI * (i / 12);
+      circ.push([-Math.cos(a) * 0.45 * W, -0.1 * H + Math.sin(a) * 0.26 * H, (0.07 + 0.012 * Math.sin(a * 3)) * W]);
     }
     pen.blob(circ, hair, { shade: hairSh, sh: 4, ink });
-    // glasses temples running to the face side
-    pen.line([[-0.44 * W, -0.02 * H], [-0.5 * W, -0.04 * H]], 0.016 * W);
-    pen.line([[0.44 * W, -0.02 * H], [0.52 * W, -0.04 * H]], 0.016 * W);
+    for (let i = 0; i < 5; i++) {
+      const x = (-0.24 + 0.12 * i) * W;
+      pen.quad([x, 0.08 * H], [x + 0.03 * W, 0.14 * H], [x + 0.01 * W, 0.19 * H], 2, rgba(INK, 0.35));
+    }
+    // glasses temples over the ears
+    pen.line([[-0.5 * W, -0.04 * H], [-0.4 * W, -0.06 * H]], 0.016 * W);
+    pen.line([[0.5 * W, -0.04 * H], [0.4 * W, -0.06 * H]], 0.016 * W);
     if (at > 0.25) {
-      // a peek of the moustache and nose past the cheek
-      pen.blob([[s * 0.5 * W, 0.24 * H, 0.06 * W], [s * 0.44 * W, 0.22 * H, 0.06 * W]], hair, { ink });
+      // a peek of the moustache and glasses rim past the cheek
+      pen.blob([[s * 0.52 * W, 0.2 * H, 0.055 * W], [s * 0.47 * W, 0.22 * H, 0.05 * W]], hair, { ink });
+      pen.line([[s * 0.47 * W, -0.12 * H], [s * 0.54 * W, -0.02 * H]], 0.02 * W);
     }
   } else if (ch === "jake") {
     const cap = new Path2D();
@@ -861,18 +894,20 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
     const sgn = rig.caneArm === "n" ? -1 : 1;
     const hand: Pt = side
       ? rig.back
-        ? [0.42, 1.25]
+        ? [0.6, 1.24]
         : [0.46 + rig.hip[0], 1.24]
       : [sgn * 0.62 + rig.hip[0], 1.22];
-    const arm: ArmR = { hand, pref: side ? [-0.4, -1] : [sgn, -0.6], behind: false };
+    const arm: ArmR = { hand, pref: side && !rig.back ? [-0.4, -1] : [rig.back ? 1 : sgn, -0.6], behind: false };
     if (rig.caneArm === "n") rig.armN = arm;
     else rig.armF = arm;
     cane = { hand, tip: [hand[0] + (side ? 0.07 : sgn * 0.04), 0] };
   }
 
   const X = (q: Pt): Pt => [CENTER_X + q[0] * hh, SOLE_Y - q[1] * hh];
-  const L = rig.lean;
-  const ax: Pt = [Math.sin(L), Math.cos(L)];
+  // front view: lean foreshortens the torso instead of tilting it sideways
+  const L = side ? rig.lean : 0;
+  const fk = side ? 1 : Math.cos(rig.lean);
+  const ax: Pt = [Math.sin(L) * fk, Math.cos(L) * fk];
   const ux: Pt = [Math.cos(L), -Math.sin(L)];
   const T = (u: number, v: number): Pt => [
     rig.hip[0] + ux[0] * u + ax[0] * v,
@@ -880,11 +915,12 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
   ];
   const TX = (u: number, v: number) => X(T(u, v));
 
-  const hs = sp.sh * (1 - 0.18 * t);
-  const hb = sp.hb * (1 - 0.18 * t);
-  const shK = 1 - 0.72 * t;
-  const SN = T(-(hs - 0.1) * shK - 0.02 * t, 0.86);
-  const SF = T((hs - 0.1) * shK - 0.02 * t, 0.86);
+  const hs = sp.sh * (1 - 0.3 * t);
+  const hb = sp.hb * (1 - 0.3 * t);
+  // front view: shoulders sit on the torso outline (the round tube cap reads as
+  // a shoulder); side view: inside the torso so arms can swing across it
+  const SN = side && !rig.back ? T(-(hs - 0.06) * 0.62, 0.86) : T(-(hs - 0.05), 0.84);
+  const SF = side && !rig.back ? T((hs - 0.1) * 0.35, 0.86) : T(hs - 0.05, 0.84);
   const HN = T(-0.15 * (1 - 0.7 * t), 0.04);
   const HF = T(0.15 * (1 - 0.7 * t), 0.04);
   const armW = sp.armW * W;
@@ -893,7 +929,12 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
 
   const armPts = (sh: Pt, a: ArmR, sgn: number): Pt[] => {
     const pref: Pt = a.pref ?? (side ? [-0.5, -1] : [sgn, -0.6]);
-    const el = a.elbow ?? ik(sh, a.hand, 0.5, 0.48, pref);
+    let el = a.elbow ?? ik(sh, a.hand, 0.5, 0.48, pref);
+    if (!a.elbow && !side && a.hand[1] < sh[1]) {
+      // front holds: keep elbows dropped instead of flaring out sideways
+      const ang = Math.atan2(Math.abs(el[0] - sh[0]), sh[1] - el[1]);
+      if (ang > 0.75) el = [sh[0] + sgn * Math.sin(0.55) * 0.5, sh[1] - Math.cos(0.55) * 0.5];
+    }
     return [X(sh), X(el), X(a.hand)];
   };
   const drawArmTube = (sh: Pt, a: ArmR, sgn: number) => {
@@ -908,8 +949,19 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
   const drawLeg = (hip: Pt, l: LegR, sgn: number) => {
     const ankle: Pt = [l.foot[0], l.foot[1] + 0.085];
     const pref: Pt = side ? [1, 0.12] : [sgn * 0.35, 0.1];
-    const knee = l.knee ?? ik(hip, ankle, 0.68, 0.62, pref);
-    pen.tube([X(hip), X(knee), X(ankle)], legW, sp.legs);
+    // front view standing legs stay straight (a lifted foot reads as foreshortening)
+    const knee =
+      l.knee ?? (!side && !rig.seated ? lerpPt(hip, ankle, 0.52) : ik(hip, ankle, 0.68, 0.62, pref));
+    if (rig.seated && !side) {
+      // front-seated: thigh comes toward camera -> short fat tube + knee cap
+      pen.tube([X(knee), X(ankle)], legW, sp.legs);
+      const k = X(knee);
+      const h0 = X([hip[0] * 0.7 + knee[0] * 0.3, hip[1] - 0.02]);
+      pen.tube([h0, k], legW * 2.5, sp.legs);
+      pen.shape(ellipse(k[0], k[1], legW * 1.6, legW * 1.35), sp.legs, { shade: shadeOf(sp.legs), sh: 4, ink: 4.6 });
+    } else {
+      pen.tube([X(hip), X(knee), X(ankle)], legW, sp.legs);
+    }
     // shoe
     const f = X(l.foot);
     const shoeC = sp.shoes;
@@ -958,8 +1010,12 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
     drawArmTube(SN, rig.armN, -1);
     drawHand(rig.armN);
   }
-  drawLeg(HF, rig.legF, 1);
-  drawLeg(HN, rig.legN, -1);
+  // front-seated legs come toward the camera: draw them over the torso hem
+  const legsLate = !!rig.seated && !side && !sp.skirt;
+  if (!legsLate) {
+    drawLeg(HF, rig.legF, 1);
+    drawLeg(HN, rig.legN, -1);
+  }
 
   // skirt
   if (sp.skirt) {
@@ -1035,6 +1091,11 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams) => {
   }
   pen.shape(torso, sp.top, { shade: shadeOf(sp.top), sh: 0.085 * hh, ink: 5.6 });
   drawTorsoDetails(pen, p.char, sp, TX, hs, hb, t, !!rig.back, hh, torso);
+
+  if (legsLate) {
+    drawLeg(HF, rig.legF, 1);
+    drawLeg(HN, rig.legN, -1);
+  }
 
   // cane (behind the hand, in front of the body)
   if (cane) {

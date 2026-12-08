@@ -69,9 +69,9 @@ export const LIVING: Anchors = {
  */
 export const SHOP: Anchors = {
   counter: [0, 1.05, -1.0],
-  jakeStand: [1.55, 0, 0.35],
+  jakeStand: [2.05, 0, 0.3],
   clock: [0.2, 2.55, -3.12],
-  screen: [1.55, 1.42, -0.95],
+  screen: [1.3, 1.44, -0.98],
   oven: [-2.4, 1.2, -2.6],
-  neon: [2.6, 2.6, -3.1],
+  neon: [0.2, 3.38, -3.14],
 };

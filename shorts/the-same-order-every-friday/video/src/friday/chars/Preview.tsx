@@ -6,7 +6,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Character } from "./Character";
 import { drawLetter, drawPhotoMargaret, drawPhotoWar } from "./inserts";
-import { DESIGN_W, RES, drawCharacter } from "./toon";
+import { DESIGN_W, PPM, RES, SPECS, drawCharacter } from "./toon";
 import type { Carry, CharId, Expr, PhotoKind, Pose } from "./types";
 import { ALL_EXPRS } from "./types";
 
@@ -41,7 +41,7 @@ type C = {
 type Card = { chars: C[]; cam?: { pos: V3; look: V3; fov: number }; table?: number | null; label: string };
 
 const WIDE = { pos: [0, 1.0, 9.6] as V3, look: [0, 0.92, 0] as V3, fov: 36 };
-const PAIR = { pos: [0, 1.05, 4.6] as V3, look: [0, 0.9, 0] as V3, fov: 36 };
+const PAIR = { pos: [0, 1.0, 6.2] as V3, look: [0, 0.85, 0] as V3, fov: 36 };
 
 const CARDS: Card[] = [
   {
@@ -180,17 +180,17 @@ const CARDS: Card[] = [
   },
   {
     label: "CU jake crying",
-    cam: { pos: [0, 1.25, 1.6], look: [0, 1.15, 0], fov: 36 },
+    cam: { pos: [0, 1.2, 2.3], look: [0, 1.0, 0], fov: 36 },
     chars: [{ char: "jake", pose: "sitStepsCry", expr: "cry", facing: 0, x: 0, chair: true }],
   },
   {
     label: "CU harold tender photo",
-    cam: { pos: [0.3, 1.2, 1.7], look: [0.1, 1.0, 0], fov: 36 },
+    cam: { pos: [0.3, 1.15, 2.4], look: [0.1, 0.95, 0], fov: 36 },
     chars: [{ char: "harold", pose: "sitHoldPhoto", expr: "tender", facing: 0, x: 0, chair: true }],
   },
   {
     label: "CU harold war photo",
-    cam: { pos: [0.2, 1.15, 1.7], look: [0.05, 1.0, 0], fov: 36 },
+    cam: { pos: [-0.2, 1.1, 2.1], look: [-0.15, 0.95, 0], fov: 36 },
     chars: [{ char: "harold", pose: "sitHoldPhoto", expr: "talk", facing: -1, x: 0, chair: true, photo: "war", talking: true }],
   },
 ];
@@ -200,12 +200,12 @@ const CARDS_END = CARDS.length * CARD_LEN;
 const SHEET_LEN = 20;
 
 const Chair: React.FC<{ x: number; z: number; facing: number }> = ({ x, z, facing }) => (
-  <group position={[x, 0, z]}>
+  <group position={[x, 0, z]} rotation={[0, facing === 0 ? -Math.PI / 2 : facing > 0 ? 0 : Math.PI, 0]}>
     <mesh position={[0, 0.45, 0]}>
       <boxGeometry args={[0.44, 0.04, 0.44]} />
       <meshStandardMaterial color="#8a5a3a" />
     </mesh>
-    <mesh position={[-facing * 0.21, 0.72, 0]}>
+    <mesh position={[-0.21, 0.72, 0]}>
       <boxGeometry args={[0.04, 0.5, 0.44]} />
       <meshStandardMaterial color="#7a4e32" />
     </mesh>
@@ -243,9 +243,9 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
       ) : null}
       {card.chars.map((c, i) =>
         c.chair && c.pose !== "sitSteps" && c.pose !== "sitStepsRead" && c.pose !== "sitStepsCry" ? (
-          <Chair key={`ch${i}`} x={c.x} z={(c.z ?? 0) - (c.facing === 0 ? 0.08 : 0)} facing={c.facing === 0 ? 0 : c.facing} />
+          <Chair key={`ch${i}`} x={c.x} z={c.z ?? 0} facing={c.facing === 0 ? 0 : c.facing} />
         ) : c.chair ? (
-          <mesh key={`st${i}`} position={[c.x, 0.235, (c.z ?? 0) - 0.15]}>
+          <mesh key={`st${i}`} position={[c.x, 0.235, (c.z ?? 0) - 0.25]}>
             <boxGeometry args={[0.7, 0.47, 0.4]} />
             <meshStandardMaterial color="#9aa3ad" />
           </mesh>
@@ -332,9 +332,8 @@ const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1 }> = ({ char, facin
               });
               ctx.setTransform(1, 0, 0, 1, 0, 0);
               // crop the head (design y ~ 90..420)
-              const sx = (300 - 175) * RES;
-              const sy = (char === "oldwoman" ? 150 : char === "jake" ? 70 : 110) * RES;
-              ctx.drawImage(off, sx, sy, 350 * RES, 350 * RES, 0, 0, cell, cell);
+              const top = 975 - SPECS[char].height * PPM - 40;
+              ctx.drawImage(off, (300 - 190) * RES, top * RES, 380 * RES, 380 * RES, 0, 0, cell, cell);
             }}
           />
           <div style={{ fontFamily: "Inter", fontSize: 34, textAlign: "center", color: "#3a2a30" }}>{e}</div>

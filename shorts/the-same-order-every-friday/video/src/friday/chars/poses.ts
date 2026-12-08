@@ -92,14 +92,15 @@ export const HIP_Y = 1.38;
 export const TORSO_LEN = 1.02;
 
 // Shoulder-line centre for a hip and lean
-export const shoulderOf = (hip: Pt, lean: number): Pt => [
-  hip[0] + Math.sin(lean) * TORSO_LEN * 0.9,
+// In front view (side=false) a forward lean foreshortens instead of tilting.
+export const shoulderOf = (hip: Pt, lean: number, side = true): Pt => [
+  hip[0] + (side ? Math.sin(lean) : 0) * TORSO_LEN * 0.9,
   hip[1] + Math.cos(lean) * TORSO_LEN * 0.9,
 ];
 // Approximate head centre (same formula as the renderer)
-export const headOf = (rig: { hip: Pt; lean: number; head: { off: Pt } }): Pt => {
+export const headOf = (rig: { hip: Pt; lean: number; turn: number; head: { off: Pt } }): Pt => {
   const n: Pt = [
-    rig.hip[0] + Math.sin(rig.lean) * TORSO_LEN,
+    rig.hip[0] + (rig.turn > 0 ? Math.sin(rig.lean) : 0) * TORSO_LEN,
     rig.hip[1] + Math.cos(rig.lean) * TORSO_LEN,
   ];
   return [n[0] + rig.head.off[0], n[1] + 0.44 + rig.head.off[1]];
@@ -116,23 +117,23 @@ const standLegs = (c: PoseCtx): { legN: LegR; legF: LegR } =>
 const restArms = (c: PoseCtx, S: Pt): { armN: ArmR; armF: ArmR } =>
   c.side
     ? {
-        armN: { hand: add(S, [-0.12, -0.98]) },
-        armF: { hand: add(S, [0.1, -0.98]), behind: true },
+        armN: { hand: add(S, [-0.2, -0.95]) },
+        armF: { hand: add(S, [0.12, -0.98]), behind: true },
       }
     : {
-        armN: { hand: add(S, [-0.5, -0.92]) },
-        armF: { hand: add(S, [0.5, -0.92]) },
+        armN: { hand: add(S, [-0.46, -1.0]) },
+        armF: { hand: add(S, [0.46, -1.0]) },
       };
 
 const base = (c: PoseCtx, hipY = HIP_Y, lean = 0): Rig => {
   const hip: Pt = [0, hipY];
   const L = lean + c.hunch;
-  const S = shoulderOf(hip, L);
+  const S = shoulderOf(hip, L, c.side);
   return {
     turn: c.t,
     hip,
     lean: L,
-    head: { tilt: 0, off: [c.hunch * 0.9, -c.hunch * 0.5] },
+    head: { tilt: 0, off: c.side ? [c.hunch * 0.9, -c.hunch * 0.5] : [0, -c.hunch * 0.9] },
     ...restArms(c, S),
     ...standLegs(c),
     props: [],
@@ -140,7 +141,7 @@ const base = (c: PoseCtx, hipY = HIP_Y, lean = 0): Rig => {
   };
 };
 
-const S_ = (r: Rig) => shoulderOf(r.hip, r.lean);
+const S_ = (r: Rig) => shoulderOf(r.hip, r.lean, r.turn > 0);
 
 // Hold props in front of the body (carry overlay)
 const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
@@ -172,19 +173,19 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
 const seatedBase = (c: PoseCtx, lean = 0.04): Rig => {
   const hip: Pt = [0, c.seatY + 0.06];
   const L = lean + c.hunch * 0.6;
-  const S = shoulderOf(hip, L);
+  const S = shoulderOf(hip, L, c.side);
   const r: Rig = {
     turn: c.t,
     hip,
     lean: L,
-    head: { tilt: 0, off: [c.hunch * 0.6, -c.hunch * 0.3] },
+    head: { tilt: 0, off: c.side ? [c.hunch * 0.6, -c.hunch * 0.3] : [0, -c.hunch * 0.6] },
     ...restArms(c, S),
     legN: c.side
       ? { knee: [0.6, c.seatY + 0.02], foot: [0.68, 0] }
-      : { knee: [-0.24, c.seatY - 0.04], foot: [-0.27, 0], front: true },
+      : { knee: [-0.22, c.seatY - 0.1], foot: [-0.25, 0], front: true },
     legF: c.side
       ? { knee: [0.66, c.seatY + 0.04], foot: [0.76, 0] }
-      : { knee: [0.24, c.seatY - 0.04], foot: [0.27, 0], front: true },
+      : { knee: [0.22, c.seatY - 0.1], foot: [0.25, 0], front: true },
     props: [],
     seated: true,
   };
@@ -235,8 +236,8 @@ const P: Record<Pose, PoseFn> = {
       r.hip = [0.025 * Math.sin(TAU * p), r.hip[1]];
       const S2 = S_(r);
       const sw = Math.sin(TAU * p);
-      r.armN = { hand: add(S2, [-0.5, -0.9 + 0.07 * sw]) };
-      r.armF = { hand: add(S2, [0.5, -0.9 - 0.07 * sw]) };
+      r.armN = { hand: add(S2, [-0.46, -0.99 + 0.06 * sw]) };
+      r.armF = { hand: add(S2, [0.46, -0.99 - 0.06 * sw]) };
     }
     r.caneArm = "f";
     applyCarry(r, c, c.carry);
@@ -275,7 +276,7 @@ const P: Record<Pose, PoseFn> = {
       const hand: Pt = add(el, [Math.sin(b) * 0.46, -Math.cos(b) * 0.46]);
       return c.side
         ? { hand, elbow: el, behind: sign > 0 }
-        : { hand: add(S, [sign * 0.42, -0.55 + 0.12 * Math.sin(a)]), pref: [sign, -1] };
+        : { hand: add(S, [sign * 0.3, -0.52 + 0.16 * Math.sin(a)]), pref: [sign * 0.6, -1] };
     };
     const sw = Math.cos(TAU * p);
     r.armN = armAt(-0.9 * sw, -1);
@@ -338,7 +339,7 @@ const P: Record<Pose, PoseFn> = {
     if (c.side) {
       r.armN = { hand: add(S, [0.34 + wave, -0.32]), pref: [-0.2, -1], open: true };
     } else {
-      r.armF = { hand: add(S, [0.36 + wave, -0.22]), pref: [1, -1], open: true };
+      r.armF = { hand: add(S, [0.3 + wave, -0.4]), pref: [0.4, -1], open: true };
     }
     r.caneArm = c.side ? "f" : "n";
     applyCarry(r, c, c.carry);
@@ -410,7 +411,7 @@ const P: Record<Pose, PoseFn> = {
     const S = S_(r);
     const p = cyc(c.f, 48) * 48;
     const H = headOf(r);
-    const mouth: Pt = c.side ? add(H, [0.42, -0.24]) : add(H, [0.06, -0.3]);
+    const mouth: Pt = c.side ? add(H, [0.33, -0.44]) : add(H, [-0.1, -0.5]);
     const low: Pt = c.side ? [tableX(c) * 0.9, tableY(c) + 0.18] : add(S, [-0.25, -0.62]);
     const mid: Pt = c.side ? add(S, [0.4, -0.4]) : add(S, [-0.25, -0.42]);
     let hand: Pt;
@@ -425,11 +426,11 @@ const P: Record<Pose, PoseFn> = {
     if (c.side) {
       r.armN = { hand, pref: [-0.4, -1] };
       r.armF = { hand: [tableX(c), tableY(c) + 0.04], behind: true };
-      r.props.push({ kind: "slice", at: add(hand, [0.06, 0.06]), rot: -2.2, data: bitten });
+      r.props.push({ kind: "slice", at: add(hand, [0.02, 0.03]), rot: -2.45, data: bitten });
     } else {
-      r.armN = { hand, pref: [-1, -0.5] };
-      r.armF = { hand: add(S, [0.42, -0.78]), pref: [1, -0.5] };
-      r.props.push({ kind: "slice", at: add(hand, [0.06, 0.08]), rot: -1.5, data: bitten });
+      r.armN = { hand, pref: [-0.45, -1] };
+      r.armF = { hand: add(S, [0.42, -0.78]), pref: [0.45, -1] };
+      r.props.push({ kind: "slice", at: add(hand, [0.02, 0.04]), rot: -1.25, data: bitten });
     }
     return r;
   },
@@ -452,10 +453,10 @@ const P: Record<Pose, PoseFn> = {
     } else {
       r.armN = {
         hand: add(S, [-0.42 - 0.08 * Math.sin(TAU * p), -0.5 + 0.14 * Math.sin(TAU * 2 * p + 1)]),
-        pref: [-1, -0.6],
+        pref: [-0.45, -1],
         open: true,
       };
-      r.armF = { hand: add(S, [0.4, -0.8 + 0.06 * Math.sin(TAU * p + 2)]), pref: [1, -0.5] };
+      r.armF = { hand: add(S, [0.4, -0.8 + 0.06 * Math.sin(TAU * p + 2)]), pref: [0.45, -1] };
     }
     return r;
   },
@@ -472,8 +473,8 @@ const P: Record<Pose, PoseFn> = {
       r.armN = { hand: add(S, [0.18, -0.72]), pref: [-0.5, -1] };
       r.armF = { hand: [tableX(c) - 0.04, tableY(c) + 0.06 + 0.12 * bounce], behind: true };
     } else {
-      r.armN = { hand: add(S, [-0.1, -0.72]), pref: [-1, -0.6] };
-      r.armF = { hand: add(S, [0.5, -0.5 + 0.12 * bounce]), pref: [1, -0.5], open: true };
+      r.armN = { hand: add(S, [-0.1, -0.72]), pref: [-0.45, -1] };
+      r.armF = { hand: add(S, [0.5, -0.5 + 0.12 * bounce]), pref: [0.45, -1], open: true };
     }
     return r;
   },
@@ -506,8 +507,8 @@ const P: Record<Pose, PoseFn> = {
       r.props.push({ kind, at: C, rot: 0.1 });
     } else {
       const C = add(S, [0.02, -0.4 + breathe]);
-      r.armN = { hand: add(C, [-0.22, -0.14]), pref: [-1, -0.6] };
-      r.armF = { hand: add(C, [0.22, -0.14]), pref: [1, -0.6] };
+      r.armN = { hand: add(C, [-0.22, -0.14]), pref: [-0.45, -1] };
+      r.armF = { hand: add(C, [0.22, -0.14]), pref: [0.45, -1] };
       r.props.push({ kind, at: C, rot: -0.06 });
     }
     r.head.tilt = 0.08;
@@ -535,8 +536,8 @@ const P: Record<Pose, PoseFn> = {
       r.armF = { hand, pref: [-0.2, -1], behind: false };
       r.props.push({ kind: "slice", at: slice, rot: 0.15, data: 10 + missing, layer: "back" });
     } else {
-      r.armN = { hand: add(slice, [-0.14, 0]), pref: [-1, -0.5] };
-      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = { hand: add(slice, [-0.14, 0]), pref: [-0.45, -1] };
+      r.armF = { hand, pref: [0.45, -1] };
       r.props.push({ kind: "slice", at: slice, rot: 0.3, data: 10 + missing, layer: "back" });
     }
     if (p >= 15 && p < 34) r.props.push({ kind: "pepperoni", at: add(hand, [0.02, 0.04]), layer: "front" });
@@ -548,10 +549,13 @@ const P: Record<Pose, PoseFn> = {
   standWindow: (c) => {
     const r = base(c, HIP_Y - 0.02, 0.04);
     r.back = true;
+    r.turn = c.side ? 0.3 : 0;
     r.breath = Math.sin((TAU * c.f) / 110) * 0.014;
-    const S = S_(r);
-    r.armF = { hand: add(S, [-0.02, -0.82]), pref: [0.3, -1] }; // hand on the small of the back
-    r.caneArm = "n";
+    r.legN = { foot: [-0.14, 0] };
+    r.legF = { foot: [0.14, 0] };
+    // one hand resting on the small of the back, the other on the cane
+    r.armN = { hand: [0.05, 1.5], pref: [-1, -0.3] };
+    r.caneArm = "f";
     r.head.tilt = 0.08;
     r.head.off = add(r.head.off, [0, -0.03]);
     return r;
@@ -562,14 +566,14 @@ const P: Record<Pose, PoseFn> = {
     const H = headOf(r);
     r.head.tilt = c.side ? -0.06 : -0.08;
     if (c.side) {
-      const hand = add(H, [-0.32, -0.12]);
+      const hand = add(H, [-0.36, -0.14]);
       r.armN = { hand, pref: [-0.4, -1] };
-      r.props.push({ kind: "receiver", at: add(H, [-0.28, -0.08]), rot: 0.35, layer: "mid" });
+      r.props.push({ kind: "receiver", at: add(H, [-0.34, -0.12]), rot: 0.42, layer: "mid" });
       r.caneArm = "f";
     } else {
-      const hand = add(H, [-0.5, -0.12]);
+      const hand = add(H, [-0.44, -0.16]);
       r.armN = { hand, pref: [-1, -1] };
-      r.props.push({ kind: "receiver", at: add(H, [-0.46, -0.06]), rot: 0.2, layer: "mid" });
+      r.props.push({ kind: "receiver", at: add(H, [-0.42, -0.12]), rot: 0.38, layer: "mid" });
       r.caneArm = "f";
     }
     r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
@@ -583,8 +587,8 @@ const P: Record<Pose, PoseFn> = {
       r.armN = { hand: add(r.legN.knee as Pt, [0.08, 0.02]), pref: [-0.2, -1] };
       r.armF = { hand: add(r.legF.knee as Pt, [0.12, 0.0]), behind: true };
     } else {
-      r.legN = { knee: [-0.22, c.seatY + 0.02], foot: [-0.24, 0], front: true };
-      r.legF = { knee: [0.22, c.seatY + 0.02], foot: [0.24, 0], front: true };
+      r.legN = { knee: [-0.22, c.seatY - 0.06], foot: [-0.25, 0], front: true };
+      r.legF = { knee: [0.22, c.seatY - 0.06], foot: [0.25, 0], front: true };
       r.armN = { hand: [-0.04, c.seatY + 0.1], pref: [-1, -0.2] };
       r.armF = { hand: [0.04, c.seatY + 0.1], pref: [1, -0.2] };
     }
@@ -605,11 +609,11 @@ const P: Record<Pose, PoseFn> = {
       r.armF = { hand: add(C, [0.08, -0.22]), behind: true };
       r.props.push({ kind: "letterOpen", at: C, rot: 0.25 });
     } else {
-      r.legN = { knee: [-0.22, c.seatY + 0.02], foot: [-0.24, 0], front: true };
-      r.legF = { knee: [0.22, c.seatY + 0.02], foot: [0.24, 0], front: true };
+      r.legN = { knee: [-0.22, c.seatY - 0.06], foot: [-0.25, 0], front: true };
+      r.legF = { knee: [0.22, c.seatY - 0.06], foot: [0.25, 0], front: true };
       const C = add(S, [0, -0.52 + br]);
-      r.armN = { hand: add(C, [-0.24, -0.12]), pref: [-1, -0.5] };
-      r.armF = { hand: add(C, [0.24, -0.12]), pref: [1, -0.5] };
+      r.armN = { hand: add(C, [-0.24, -0.12]), pref: [-0.45, -1] };
+      r.armF = { hand: add(C, [0.24, -0.12]), pref: [0.45, -1] };
       r.props.push({ kind: "letterOpen", at: C, rot: 0 });
     }
     r.head.tilt = 0.14;
@@ -630,11 +634,11 @@ const P: Record<Pose, PoseFn> = {
       r.armF = { hand: add(C, [0.08, -0.1]), behind: true };
       r.props.push({ kind: "letterOpen", at: C, rot: 0.5, s: 0.95 });
     } else {
-      r.legN = { knee: [-0.22, c.seatY + 0.02], foot: [-0.24, 0], front: true };
-      r.legF = { knee: [0.22, c.seatY + 0.02], foot: [0.24, 0], front: true };
+      r.legN = { knee: [-0.22, c.seatY - 0.06], foot: [-0.25, 0], front: true };
+      r.legF = { knee: [0.22, c.seatY - 0.06], foot: [0.25, 0], front: true };
       const C = add(S, [0.04, -0.6 + 0.03 * sob]);
-      r.armN = { hand: add(C, [-0.2, 0.0]), pref: [-1, -0.6] };
-      r.armF = { hand: add(C, [0.22, 0.04]), pref: [1, -0.6] };
+      r.armN = { hand: add(C, [-0.2, 0.0]), pref: [-0.45, -1] };
+      r.armF = { hand: add(C, [0.22, 0.04]), pref: [0.45, -1] };
       r.props.push({ kind: "letterOpen", at: C, rot: -0.12, s: 0.95 });
     }
     r.head.tilt = 0.04 + 0.04 * sob;
