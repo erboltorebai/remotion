@@ -144,7 +144,7 @@ const shot02 = (f: number): ShotRender => {
     cast: [{ char: "jake", pose: "walk", expr: "neutral", position: p, frame: f, facing: 1, carry: "box" }],
     cam: [
       { f: 0, pos: [4.1, 1.0, 4.9], look: [0.2, 1.15, 4.2], fov: 46 },
-      { f: 48, pos: [3.9, 1.35, 2.2], look: [0.2, 1.6, 1.3], fov: 44 },
+      { f: 48, pos: [3.7, 1.45, 3.5], look: [0.2, 1.55, 1.35], fov: 44 },
     ],
     tint: setTint("street", "nightRain"),
   };
@@ -195,8 +195,8 @@ const shot04 = (f: number): ShotRender => {
 const shot05 = (f: number): ShotRender => {
   // Week 1: Jake politely says no and heads back down the steps.
   const leaving = f > 24;
-  const z = leaving ? 1.45 + (3.6 - 1.45) * ramp(f, 24, 56) : 1.45;
-  const x = leaving ? 0.55 - 0.2 * ramp(f, 24, 56) : 0.55;
+  const z = leaving ? 1.45 + (2.9 - 1.45) * ramp(f, 24, 58) : 1.45;
+  const x = leaving ? 0.55 + 0.25 * ramp(f, 24, 58) : 0.55;
   return {
     scene: nightStreet(232 + f, 1),
     cast: [
@@ -386,8 +386,8 @@ const shot15 = (f: number): ShotRender => ({
   scene: living("dim", "rain", 800 + f, 0),
   cast: [{ char: "harold", pose: "standWindow", expr: "sad", position: L.windowStand, frame: f, facing: 0 }],
   cam: [
-    { f: 0, pos: [1.7, 1.5, 3.6], look: [0.35, 1.3, -2.4], fov: 48 },
-    { f: 100, pos: [1.25, 1.45, 2.5], look: [0.4, 1.3, -2.4], fov: 46 },
+    { f: 0, pos: [1.35, 1.45, 2.4], look: [0.45, 1.25, -2.4], fov: 46 },
+    { f: 100, pos: [1.0, 1.4, 1.3], look: [0.5, 1.2, -2.4], fov: 44 },
   ],
   creep: 0.0012,
   tint: setTint("living", "dim"),
@@ -477,8 +477,8 @@ const shot19 = (f: number): ShotRender => {
         : []),
     ],
     cam: [
-      { f: 0, pos: [16.2, 2.1, 9.6], look: [14.1, 1.55, 0.6], fov: 44 },
-      { f: 110, pos: [15.6, 1.9, 7.0], look: [14.1, 1.55, 0.6], fov: 40 },
+      { f: 0, pos: [15.6, 1.9, 6.6], look: [14.15, 1.5, 0.6], fov: 42 },
+      { f: 110, pos: [15.3, 1.85, 5.2], look: [14.15, 1.5, 0.6], fov: 40 },
     ],
     tint: setTint("street", "porch"),
   };
