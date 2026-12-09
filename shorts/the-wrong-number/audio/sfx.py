@@ -600,8 +600,8 @@ for k, tt in enumerate((20.75, 21.75)):
     put(with_space(tick(2100 + k), IR_KITCHEN, 0.4), tt, -23.0, "clock tick", pan=-0.35, fin=0.0003, fout=0.15)
 put(phone_buzz(2200, 0.26, 0.15), fr(675), -12.0, "buzz pulse 1: short tight rattle 22.50-22.76, under the words",
     fin=0.0005, fout=0.15)
-put(phone_buzz(2250, 0.38, 1.0), fr(693), -4.0, "BUZZ pulse 2: the jolt 23.10-23.48 + sub kick (hard cut f692)",
-    fin=0.0005, fout=0.2)
+put(phone_buzz(2250, 0.34, 1.0)[:secs(0.5)], fr(693), -4.0, "BUZZ pulse 2: the jolt 23.10-23.44 + sub kick (hard cut f692)",
+    fin=0.0005, fout=0.1)
 # s10: incoming message pop (f707)
 put(msg_pop(2300), fr(707), -11.0, "incoming message pop + two-tone chime", fin=0.0005, fout=0.2)
 # s11: phone raised to ear, ringing through the earpiece from f790, answered at 27.22

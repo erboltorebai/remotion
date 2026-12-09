@@ -54,7 +54,8 @@ s = read(f"{STEMS}/mix_spots.wav").mean(axis=1)
 h = secs(0.005)
 nf = len(s) // h
 e = db(np.sqrt(np.mean(bp(s, 150, 12000)[:nf * h].reshape(nf, h) ** 2, axis=1)))
-bg = ndimage.minimum_filter1d(ndimage.uniform_filter1d(e, 40), 60)
+bg = np.minimum(ndimage.minimum_filter1d(ndimage.uniform_filter1d(e, 40), 60),
+                ndimage.minimum_filter1d(ndimage.uniform_filter1d(e, 20), 30))  # 300 ms or local 150 ms floor
 prev_min = np.min([np.concatenate([np.full(k, e[0]), e[:-k]]) for k in range(1, 5)], axis=0)  # 4 frames before
 rise = e - prev_min
 cand = np.where((rise > 9) & (e > -62) & (e > bg + 10))[0]

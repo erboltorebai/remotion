@@ -43,7 +43,8 @@ beds by their integrated loudness.
 | **12.267**, **13.333** | f368, f400 | "Sent" swooshes: an upward band sweep (peak at +0.11 s) with a small tonal tick | -9 |
 | **13.733, 15.433, 16.833, 20.533** | f412, f463, f505, f616 | Small soft hit on each "Year" cut: a 0.22 s airy pre-swell into a muted low thump with a dark hall tail | -8 |
 | 20.75, 21.75 | | Two lonely clock ticks before the buzz | -23 |
-| **22.500** | f675 | **PHONE BUZZ** on the wooden table, two pulses (22.50–22.86 and 22.96–23.32): the motor spins up to about 178 Hz, the phone chatters against the wood and the table body resonates (118/246/410 Hz), with a sub kick under each pulse (the jolt). The voice band is carved by 7 dB so "buzzed" stays readable | -4 |
+| 22.500 | f675 | Buzz pulse 1: a short, tight rattle on the wooden table (22.50–22.76), small kick, kept under "her phone buzzed" | -12 |
+| **23.100** | f693 | **BUZZ pulse 2, the jolt** (23.10–23.44), right after "buzzed" on the hard cut (f692): the motor spins up to about 178 Hz, the phone chatters against the wood, the table body resonates (118/246/410 Hz), with a full sub kick. Voice band carved by 7 dB | -4 |
 | **23.567** | f707 | Incoming message: a rounded pitch-drop pop, then two soft mallet tones a fifth apart (C6 → G6). Original | -11 |
 | 26.30 | | Earpiece connect click | -22 |
 | **26.333** – 27.22 | f790 | Ringing tone through the earpiece: an original 410 + 455 Hz pair, rings 26.33–26.73 and 26.93–27.22, band-limited and small, with line hiss | -15 |
@@ -64,7 +65,7 @@ Note-level event list: `stems/music_events.txt`.
 | 7.73 – 13.73 | One chord per line, very sparse: Dm, Bbmaj7, Gm7 (typing), Csus4 on "sent" (f368) → C, a single A on the second "sent" (f400). Faint pad |
 | 13.73 – 20.53 | Montage: a low chord on each "Year" cut: Dm, Bbmaj7, Gm9 (snow, with high cold notes A–G–D–F and a high string pad) |
 | 20.53 – 22.42 | Year four: Asus4, unresolved tension |
-| **22.42 – 23.58** | **Music is silent**, so the buzz (22.50) and the pop (23.567) land in silence |
+| **22.42 – 23.58** | **Music is silent**, so the buzz pulses (22.50, 23.10) and the pop (23.567) land in silence |
 | 23.62 – 31.50 | Hope after "Thank you, Mom": Bbadd9, then the arpeggios come in: F/A (hands shaking), Gm7 ("She called"), C7, F (Leo), C/E, Dm7, Bbmaj7. The strings grow from 0.35 to 0.75 |
 | 31.50 – 37.00 | Foster lines: drops out almost completely. Only a faint held A/D in the strings and one far, soft A5 on "I just..." (35.0) |
 | 37.00 – 37.83 | A strings swell and a C–E pickup into golden |
@@ -79,10 +80,10 @@ Note-level event list: `stems/music_events.txt`.
 - In the mix the score sits about 16–20 LU under the voice in the first half, about 13 LU under in the golden bloom,
   and about 8 LU under on the end card, where there are no words.
 - SFX stems are levelled in `sfx.py` against a reference, and `mix.py` maps that reference to the voice with a single
-  gain. Beds dip 3 dB under words. The featured spots sit 7–11 LU under the voice. The buzz is 4 LU under: it hits hard.
+  gain. Beds dip 3 dB under words. The featured spots sit 7–11 LU under the voice. Buzz pulse 2 (the jolt) is 4 LU under the voice; pulse 1 is 12 LU under.
 - Beds and music have gentle M/S width (1.15 and 1.1). The voice is in the centre.
 - Mastering: a single gain to -14 LUFS (measured with ffmpeg ebur128) and a 4x-oversampled look-ahead true-peak
   limiter at -1.3 dBTP (at most about 1 dB of gain reduction).
-- `check.py` confirms all 18 transient cues within 30 ms, the slow cues by their energy peaks, music silence during
+- `check.py` confirms all 19 transient cues within 30 ms, the slow cues by their energy peaks, music silence during
   the buzz (-105 dBFS), the foster drop-out (-49.5 dBFS against -31.6 for the hope build), and both files at -14.0 LUFS
   and -1.3 dBTP.
