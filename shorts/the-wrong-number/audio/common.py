@@ -1,4 +1,4 @@
-"""Shared DSP helpers for the sound design of "The Same Order Every Friday".
+"""Shared DSP helpers for the sound design of "The Wrong Number".
 
 Everything is synthesized from scratch (noise, sines, filters). 48 kHz float.
 """
@@ -9,8 +9,12 @@ import soundfile as sf
 from scipy import signal
 
 SR = 48000
-TOTAL_S = 42.5
-N = int(round(TOTAL_S * SR))  # 2_040_000 samples
+TOTAL_S = 47.5
+N = int(round(TOTAL_S * SR))  # 2_280_000 samples
+FPS = 30
+# SFX stems are levelled against this reference: "0 rel" = the voice's integrated loudness.
+# mix.py applies a single gain (voice LUFS - REF_LUFS) to both SFX stems.
+REF_LUFS = -23.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEMS = os.path.join(HERE, "stems")
 BUILD = os.path.join(HERE, "build")
@@ -298,3 +302,27 @@ def integrated_lufs(x):
     rel = -0.691 + 10 * np.log10(np.mean(10 ** ((l + 0.691) / 10))) - 10
     l = l[l > rel]
     return -0.691 + 10 * np.log10(np.mean(10 ** ((l + 0.691) / 10)))
+
+
+def fr(f):
+    """Video frame (30 fps) -> seconds."""
+    return f / FPS
+
+
+def as_stereo(x):
+    return np.stack([x, x], axis=1) if x.ndim == 1 else x
+
+
+def momentary_max(x):
+    """Max momentary (400 ms) K-weighted loudness of an event, as placed (mono = centre, L=R)."""
+    x = as_stereo(x)
+    pad = secs(0.4)
+    x = np.concatenate([x, np.zeros((pad, 2))])
+    y = k_weight(x)
+    p = np.sum(y ** 2, axis=1)
+    c = np.concatenate([[0], np.cumsum(p)])
+    w = secs(0.4)
+    h = secs(0.01)
+    idx = np.arange(0, len(p) - w, h)
+    ms = (c[idx + w] - c[idx]) / w
+    return -0.691 + 10 * np.log10(ms.max() + 1e-15)
