@@ -123,7 +123,7 @@ export const HOME: Anchors = {
  * - fosterBed / fosterWindow: info only.
  */
 export const LEO: Anchors = {
-  bedSit: [-1.0, 0, -1.25],
+  bedSit: [-0.95, 0, -1.42],
   window: [-0.75, 1.55, -2.25],
   desk: [1.45, 0.74, -1.85],
   kidSeat: [-0.32, 0, -0.75],

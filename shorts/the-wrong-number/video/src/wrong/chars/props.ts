@@ -121,15 +121,214 @@ const paper = (pen: Pen, x: number, y: number, w: number, h: number, rot: number
   c.restore();
 };
 
+// ------------------------------------------------------------ phone
+// mode 0: back (case), 1: lit screen (HDR glow recorded), 2: dark screen
+export const PHONE_W_M = 0.1;
+export const PHONE_H_M = 0.2;
+const phone = (pen: Pen, x: number, y: number, rot: number, mode: number, sq: number, s: number, ch: CharId, frame: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, 1);
+  const w = M(PHONE_W_M) * s;
+  const h = M(PHONE_H_M) * s;
+  const r = w * 0.2;
+  if (mode === 1) {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, h * 0.95);
+    g.addColorStop(0, "rgba(205,234,255,0.5)");
+    g.addColorStop(1, "rgba(205,234,255,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(0, 0, w * 1.7, h * 0.95, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const body = roundRect(-w / 2, -h / 2, w, h, r);
+  if (mode === 0) {
+    const caseC = ch === "martha" ? "#e9907f" : ch === "leo" || ch === "leokid" ? "#33394a" : "#3a3542";
+    pen.shape(body, caseC, { shade: shadeOf(caseC), sh: 3, ink: 4.2 });
+    const cam = roundRect(-w * 0.36, -h * 0.44, w * 0.36, w * 0.4, w * 0.1);
+    pen.shape(cam, mix(caseC, "#000000", 0.35), { ink: 2.4, heavy: 0.3 });
+    pen.dot(-w * 0.18, -h * 0.44 + w * 0.12, w * 0.07, "#15131a");
+    pen.dot(-w * 0.18, -h * 0.44 + w * 0.28, w * 0.07, "#15131a");
+    if (ch === "martha") {
+      // a little heart sticker
+      const hx = w * 0.08;
+      const hy = h * 0.12;
+      const k = w * 0.13;
+      const heart = new Path2D();
+      heart.moveTo(hx, hy + k * 0.9);
+      heart.bezierCurveTo(hx - k * 1.4, hy, hx - k * 0.6, hy - k * 1.1, hx, hy - k * 0.35);
+      heart.bezierCurveTo(hx + k * 0.6, hy - k * 1.1, hx + k * 1.4, hy, hx, hy + k * 0.9);
+      pen.shape(heart, "#fff3f0", { ink: 2.2, heavy: 0.3 });
+    }
+    // rim highlight
+    pen.line([[-w * 0.38, -h * 0.3], [-w * 0.38, h * 0.3]], 1.8, rgba("#ffffff", 0.35));
+  } else {
+    pen.shape(body, "#232028", { ink: 4.2 });
+    const sx = -w / 2 + w * 0.08;
+    const sy = -h / 2 + w * 0.09;
+    const sw = w * 0.84;
+    const sh = h - w * 0.18;
+    const scr = roundRect(sx, sy, sw, sh, r * 0.6);
+    if (mode === 1) {
+      const g = c.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, "#f7fcff");
+      g.addColorStop(1, "#d6ecff");
+      c.fillStyle = g;
+      c.fill(scr);
+      c.save();
+      c.clip(scr);
+      c.fillStyle = "#e3eef8";
+      c.fillRect(sx, sy, sw, sh * 0.12);
+      // chat bubbles (incoming grey, outgoing blue) + typing blink
+      const bub = (bx: number, by: number, bw: number, col: string) => {
+        c.fillStyle = col;
+        c.beginPath();
+        c.roundRect(bx, by, bw, sh * 0.075, sh * 0.035);
+        c.fill();
+      };
+      bub(sx + sw * 0.38, sy + sh * 0.2, sw * 0.52, "#6fb2ff");
+      bub(sx + sw * 0.3, sy + sh * 0.31, sw * 0.6, "#6fb2ff");
+      bub(sx + sw * 0.38, sy + sh * 0.45, sw * 0.52, "#6fb2ff");
+      bub(sx + sw * 0.1, sy + sh * 0.58, sw * 0.5, "#cfd6de");
+      if (Math.floor(frame / 8) % 2 === 0) {
+        c.fillStyle = "#4a90e2";
+        c.fillRect(sx + sw * 0.16, sy + sh * 0.86, sw * 0.02 + 1, sh * 0.06);
+      }
+      c.fillStyle = "#c9d4df";
+      c.fillRect(sx, sy + sh * 0.84, sw, 1.2);
+      c.restore();
+      pen.recordGlow(sx + sw / 2, sy + sh / 2, sw, sh);
+    } else {
+      c.fillStyle = "#121117";
+      c.fill(scr);
+      c.save();
+      c.clip(scr);
+      c.fillStyle = "rgba(255,255,255,0.1)";
+      c.beginPath();
+      c.moveTo(sx, sy + sh * 0.25);
+      c.lineTo(sx + sw, sy);
+      c.lineTo(sx + sw, sy + sh * 0.18);
+      c.lineTo(sx, sy + sh * 0.45);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  }
+  c.restore();
+};
+
+// ------------------------------------------------------------ bouquet
+const bloom = (pen: Pen, x: number, y: number, r: number, petal: string, centre: string, n: number, rot: number) => {
+  const circ: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2;
+    circ.push([x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.48]);
+  }
+  pen.blob(circ, petal, { shade: shadeOf(petal, 0.6), sh: r * 0.25, ink: 3.2 });
+  pen.shape(ellipse(x, y, r * 0.3, r * 0.3), centre, { ink: 2.4, heavy: 0.3 });
+};
+
+const flowers = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const u = M(0.01) * s; // 1 cm
+  const paper = "#efd2b0";
+  // back of the wrapper
+  const back = poly([
+    [-13 * u, -12 * u],
+    [13 * u, -12 * u],
+    [2.5 * u, 15 * u],
+    [-2.5 * u, 15 * u],
+  ]);
+  pen.shape(back, shadeOf(paper, 0.7), { ink: 3.6 });
+  // leaves
+  const leaf = "#5e9a4c";
+  for (const [lx, ly, a] of [
+    [-11, -16, -0.9],
+    [11, -17, 0.9],
+    [-4, -24, -0.3],
+    [6, -25, 0.4],
+  ] as [number, number, number][]) {
+    pen.shape(ellipse(lx * u, ly * u, 2.6 * u, 6.5 * u, a), leaf, { shade: shadeOf(leaf), sh: 2, ink: 3 });
+  }
+  // blooms
+  bloom(pen, -6 * u, -17 * u, 6.2 * u, "#f4b6c4", "#f3d36b", 6, 0.2);
+  bloom(pen, 6 * u, -18 * u, 6.4 * u, "#ffffff", "#f2c94c", 8, 0.0);
+  bloom(pen, 0, -24 * u, 5.8 * u, "#ee7d72", "#ffd57a", 5, 0.5);
+  bloom(pen, -10 * u, -10 * u, 4.6 * u, "#f6e27a", "#d9893a", 6, 0.1);
+  bloom(pen, 10 * u, -10 * u, 4.6 * u, "#c3aee8", "#f6e27a", 6, 0.3);
+  // baby's breath dots
+  for (const [dx, dy] of [
+    [-13, -20],
+    [13, -22],
+    [-2, -30],
+    [3, -12],
+  ]) {
+    pen.dot(dx * u, dy * u, 1.4 * u, "#fffaf0");
+  }
+  // front of the wrapper (folded kraft paper) + ribbon
+  const front = new Path2D();
+  front.moveTo(-14 * u, -8 * u);
+  front.quadraticCurveTo(-4 * u, -4 * u, 3 * u, -10 * u);
+  front.lineTo(2.5 * u, 15 * u);
+  front.lineTo(-2.5 * u, 15 * u);
+  front.closePath();
+  pen.shape(front, paper, { shade: shadeOf(paper, 0.7), sh: 3, ink: 3.6 });
+  const front2 = new Path2D();
+  front2.moveTo(14 * u, -7 * u);
+  front2.quadraticCurveTo(6 * u, -3 * u, 1 * u, -6 * u);
+  front2.lineTo(-1 * u, 15 * u);
+  front2.lineTo(2.5 * u, 15 * u);
+  front2.closePath();
+  pen.shape(front2, mix(paper, "#ffffff", 0.25), { ink: 3.6 });
+  const rib = "#d9576c";
+  pen.shape(ellipse(-3.2 * u, 6 * u, 3.4 * u, 1.8 * u, 0.4), rib, { ink: 2.6 });
+  pen.shape(ellipse(3.2 * u, 6 * u, 3.4 * u, 1.8 * u, -0.4), rib, { ink: 2.6 });
+  pen.line([[-1 * u, 7 * u], [-3 * u, 12 * u]], 2.6, rib);
+  pen.line([[1 * u, 7 * u], [3.5 * u, 11.5 * u]], 2.6, rib);
+  pen.shape(ellipse(0, 6 * u, 1.6 * u, 1.6 * u), mix(rib, "#000000", 0.15), { ink: 2.2 });
+  c.restore();
+};
+
+// ------------------------------------------------------------ fork (with a bite)
+const fork = (pen: Pen, x: number, y: number, rot: number, bite: boolean) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const u = M(0.01);
+  const steel = "#d7dbe2";
+  pen.tube([[-14 * u, 0], [2 * u, 0]], 1.6 * u, steel, 2);
+  const head = roundRect(1 * u, -2 * u, 4 * u, 4 * u, 1.2 * u);
+  pen.shape(head, steel, { ink: 2.4, heavy: 0.3 });
+  for (const ty of [-1.5, -0.5, 0.5, 1.5]) pen.line([[4 * u, ty * u], [8.5 * u, ty * u]], 0.7 * u, INK);
+  if (bite) {
+    pen.blob([[7 * u, -1 * u, 2.4 * u], [8.5 * u, 1 * u, 2 * u]], "#e7a04a", { shade: "#c97f32", sh: 2, ink: 2.6 });
+    pen.dot(8 * u, -1.6 * u, 1 * u, "#6aa04a");
+  }
+  c.restore();
+};
+
 export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, frame: number) => {
   const c = pen.ctx;
   const [x, y] = at;
   const s = q.s ?? 1;
   const rot = q.rot ?? 0;
   void hh;
-  void ch;
-  void frame;
   switch (q.kind) {
+    case "phone":
+      phone(pen, x, y, rot, q.data ?? 1, q.sq ?? 1, s, ch, frame);
+      return;
+    case "flowers":
+      flowers(pen, x, y, rot, s);
+      return;
+    case "fork":
+      fork(pen, x, y, rot, (q.data ?? 0) > 0);
+      return;
     case "box": {
       c.save();
       c.translate(x, y);

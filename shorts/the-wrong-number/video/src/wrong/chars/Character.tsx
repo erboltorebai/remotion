@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DESIGN_H, DESIGN_W, PPM, RES, SOLE_Y, animKey, drawCharacter } from "./toon";
+import type { GlowRect } from "./pen";
+import { CENTER_X, DESIGN_H, DESIGN_W, PPM, RES, SOLE_Y, animKey, drawCharacter } from "./toon";
 import type { Carry, CharId, Expr, PhotoKind, Pose } from "./types";
 import { SEATED_POSES } from "./types";
 
@@ -22,7 +23,35 @@ export type CharacterProps = {
   shadow?: boolean; // contact shadow (default true)
   shadowOpacity?: number; // default 0.38
   frontOffset?: number; // metres the card is pushed toward the camera (default 0.26 for seated poses with facing=0, so knees clear the seat; else 0)
+  tableHeight?: number | null; // table poses: table top height in metres (default 0.76; leokid 0.6)
+  res?: number | null; // texture px per design px (default 2; use 3 for big close-ups)
+  phoneGlow?: number | null; // HDR multiplier of the lit-phone glow quad (default 1, 0 = off)
 };
+
+let glowTex: THREE.Texture | null = null;
+const getGlowTex = () => {
+  if (glowTex) return glowTex;
+  // rounded screen core with a soft halo (the quad is 1.7x the screen)
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+  ctx.filter = "blur(9px)";
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.beginPath();
+  ctx.roundRect(24, 26, 80, 76, 18);
+  ctx.fill();
+  ctx.filter = "blur(2px)";
+  ctx.fillStyle = "rgba(255,255,255,1)";
+  ctx.beginPath();
+  ctx.roundRect(38, 38, 52, 52, 7);
+  ctx.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  glowTex = t;
+  return t;
+};
+const MAX_GLOWS = 2;
 
 let shadowTex: THREE.Texture | null = null;
 const getShadowTex = () => {
@@ -62,13 +91,17 @@ export const Character: React.FC<CharacterProps> = ({
   shadow = true,
   shadowOpacity = 0.38,
   frontOffset,
+  tableHeight = null,
+  res = null,
+  phoneGlow = null,
 }) => {
+  const R = res ?? RES;
   const canvas = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = DESIGN_W * RES;
-    c.height = DESIGN_H * RES;
+    c.width = DESIGN_W * R;
+    c.height = DESIGN_H * R;
     return c;
-  }, []);
+  }, [R]);
   const texture = useMemo(() => {
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -90,14 +123,17 @@ export const Character: React.FC<CharacterProps> = ({
     photo,
     seatHeight: seatHeight ?? null,
     mirror,
+    tableHeight: tableHeight ?? null,
+    res: R,
   };
-  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${animKey(params)}`;
+  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${animKey(params)}`;
   const lastKey = useRef("");
+  const glowsRef = useRef<GlowRect[]>([]);
   if (lastKey.current !== key) {
     // Pure function of props: redraw synchronously during render so the
     // texture matches this frame (Remotion renders frames out of order).
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    drawCharacter(ctx, params);
+    glowsRef.current = drawCharacter(ctx, params);
     texture.needsUpdate = true;
     lastKey.current = key;
   }
@@ -145,14 +181,14 @@ export const Character: React.FC<CharacterProps> = ({
   const meshRef = useRef<THREE.Mesh>(null);
   // Billboard around Y: computed per render pass from the camera actually in
   // use, so it is a pure function of the scene state (no useFrame).
-  const onBeforeRender = useMemo(() => {
+  // `local` (optional) is a card-space matrix applied after the billboard.
+  const makeBillboard = (local: { current: THREE.Matrix4 } | null) => {
     const p = new THREE.Vector3();
     const s = new THREE.Vector3();
     const c = new THREE.Vector3();
     const q = new THREE.Quaternion();
-    return (_r: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera) => {
-      const mesh = meshRef.current;
-      if (!mesh) return;
+    return function (this: THREE.Mesh, _r: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera) {
+      const mesh = this;
       const pm = mesh.parent ? mesh.parent.matrixWorld : mesh.matrixWorld;
       p.setFromMatrixPosition(pm);
       s.setFromMatrixScale(pm);
@@ -165,8 +201,44 @@ export const Character: React.FC<CharacterProps> = ({
       }
       q.setFromAxisAngle(Y_AXIS, yaw);
       mesh.matrixWorld.compose(p, q, s);
+      if (local) mesh.matrixWorld.multiply(local.current);
+      mesh.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+      mesh.normalMatrix.getNormalMatrix(mesh.modelViewMatrix);
     };
-  }, []);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const onBeforeRender = useMemo(() => makeBillboard(null), []);
+
+  // HDR glow quads over lit phone screens (bloom catches them)
+  const glowLocals = useMemo(() => Array.from({ length: MAX_GLOWS }, () => ({ current: new THREE.Matrix4() })), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const glowHooks = useMemo(() => glowLocals.map((l) => makeBillboard(l)), [glowLocals]);
+  const glowGeom = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
+  const glowMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: getGlowTex(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        fog: false,
+      }),
+    [],
+  );
+  const gk = phoneGlow ?? 1;
+  glowMat.color.setRGB(1.5 * gk, 1.75 * gk, 2.1 * gk);
+  const glows = gk > 0 ? glowsRef.current.slice(0, MAX_GLOWS) : [];
+  glows.forEach((g, i) => {
+    const x = (g.cx - CENTER_X) / PPM;
+    const y = (SOLE_Y - g.cy) / PPM;
+    const m = glowLocals[i].current;
+    m.compose(
+      new THREE.Vector3(x, y, 0.012),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -g.rot),
+      new THREE.Vector3((g.w / PPM) * 1.7, (g.h / PPM) * 1.45, 1),
+    );
+  });
 
   useEffect(
     () => () => {
@@ -174,8 +246,10 @@ export const Character: React.FC<CharacterProps> = ({
       material.dispose();
       geom.dispose();
       shadowMat.dispose();
+      glowGeom.dispose();
+      glowMat.dispose();
     },
-    [texture, material, geom, shadowMat],
+    [texture, material, geom, shadowMat, glowGeom, glowMat],
   );
 
   const fwd = facing === 0 ? 0 : facing;
@@ -190,6 +264,17 @@ export const Character: React.FC<CharacterProps> = ({
         userData={{ isCharacter: true }}
         frustumCulled={false}
       />
+      {glows.map((_, i) => (
+        <mesh
+          key={`glow${i}`}
+          geometry={glowGeom}
+          material={glowMat}
+          onBeforeRender={glowHooks[i]}
+          userData={{ isCharacter: true }}
+          frustumCulled={false}
+          renderOrder={2}
+        />
+      ))}
       {shadow ? (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}

@@ -332,7 +332,6 @@ const beanPath = (W: number, H: number, ft: number) => {
   return p;
 };
 
-const isNew = (ch: CharId) => ch === "martha" || ch === "leo" || ch === "leokid";
 const isLeo = (ch: CharId) => ch === "leo" || ch === "leokid";
 const lum = (hex: string) => {
   const n = parseInt(hex.replace("#", ""), 16);
