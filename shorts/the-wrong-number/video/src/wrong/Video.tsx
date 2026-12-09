@@ -32,6 +32,7 @@ type Cast = {
   talking?: boolean;
   carry?: Carry;
   seatHeight?: number;
+  res?: number;
 };
 
 type ShotRender = {
@@ -62,6 +63,7 @@ const ShotCanvas: React.FC<{ r: ShotRender; f: number }> = ({ r, f }) => {
           talking={c.talking}
           carry={c.carry ?? null}
           seatHeight={c.seatHeight}
+          res={c.res ?? null}
           tint={r.tint}
         />
       ))}
@@ -99,7 +101,7 @@ const shot01 = (f: number): ShotRender => ({
   cast: [martha("sitPhone", "sad", f, { carry: "phone" })],
   cam: [
     { f: 0, pos: [0.95, 1.5, 3.1], look: [-0.62, 1.0, -0.05], fov: 44 },
-    { f: 90, pos: [0.45, 1.28, 1.75], look: [-0.68, 1.0, -0.05], fov: 42 },
+    { f: 90, pos: [0.2, 1.32, 2.05], look: [-0.74, 1.06, 0.0], fov: 42 },
   ],
   creep: 0.001,
   tint: setTint("home", "nightLamp"),
@@ -112,8 +114,8 @@ const shot04 = (f: number): ShotRender => {
     scene: <MarthaHome variant="night" season="rain" frame={abs} cupcake phone={null} />,
     cast: [martha("sitPhone", "tender", abs, { carry: "phone" })],
     cam: [
-      { f: 0, pos: [0.25, 1.38, 2.75], look: [-0.35, 0.95, -0.3], fov: 45 },
-      { f: 98, pos: [0.18, 1.32, 2.3], look: [-0.35, 0.95, -0.3], fov: 44 },
+      { f: 0, pos: [0.05, 1.38, 2.8], look: [-0.45, 0.98, -0.2], fov: 45 },
+      { f: 98, pos: [-0.02, 1.32, 2.4], look: [-0.45, 0.98, -0.2], fov: 44 },
     ],
     creep: 0.0012,
     tint: setTint("home", "nightLamp"),
@@ -176,10 +178,10 @@ const shot11 = (f: number): ShotRender => {
   const abs = 745 + f;
   return {
     scene: <MarthaHome variant="night" season="rain" frame={abs} cupcake phone={null} />,
-    cast: [martha("sitPhoneShake", abs < 772 ? "shock" : "teary", abs - (EVENTS.raiseToEar - 37), { carry: "phone" })],
+    cast: [martha("sitPhoneShake", abs < 772 ? "shock" : "teary", abs - (EVENTS.raiseToEar - 37), { carry: "phone", res: 3 })],
     cam: [
-      { f: 0, pos: [0.42, 1.24, 1.12], look: [-0.75, 1.05, -0.05], fov: 40 },
-      { f: 65, pos: [0.34, 1.21, 0.95], look: [-0.75, 1.07, -0.05], fov: 38 },
+      { f: 0, pos: [0.52, 1.32, 1.4], look: [-0.75, 1.13, -0.05], fov: 40 },
+      { f: 65, pos: [0.44, 1.3, 1.22], look: [-0.75, 1.14, -0.05], fov: 39 },
     ],
     creep: 0.0015,
     tint: setTint("home", "phoneGlow"),
@@ -246,11 +248,12 @@ const shot15 = (f: number): ShotRender => {
         talking: speaking(abs, 34.99, 35.54),
         carry: "phone",
         seatHeight: 0.5,
+        res: 3,
       },
     ],
     cam: [
-      { f: 0, pos: [-0.6, 1.14, 0.35], look: [-0.95, 0.98, -1.4], fov: 41 },
-      { f: 46, pos: [-0.64, 1.1, 0.12], look: [-0.95, 0.98, -1.4], fov: 40 },
+      { f: 0, pos: [-0.55, 1.16, 0.75], look: [-0.95, 1.02, -1.4], fov: 42 },
+      { f: 46, pos: [-0.6, 1.14, 0.55], look: [-0.95, 1.02, -1.4], fov: 41 },
     ],
     creep: 0.0018,
     tint: setTint("leo", "night"),
@@ -263,10 +266,10 @@ const shot16 = (f: number): ShotRender => {
   const abs = 1088 + f;
   return {
     scene: <MarthaHome variant="night" season="rain" frame={abs} cupcake phone={null} />,
-    cast: [martha("sitHandMouth", "teary", abs, { carry: "phone" })],
+    cast: [martha("sitHandMouth", "teary", abs, { carry: "phone", res: 3 })],
     cam: [
-      { f: 0, pos: [0.36, 1.22, 1.02], look: [-0.75, 1.07, -0.05], fov: 39 },
-      { f: 47, pos: [0.3, 1.21, 0.88], look: [-0.75, 1.08, -0.05], fov: 38 },
+      { f: 0, pos: [0.48, 1.3, 1.32], look: [-0.75, 1.13, -0.05], fov: 40 },
+      { f: 47, pos: [0.42, 1.29, 1.16], look: [-0.75, 1.14, -0.05], fov: 39 },
     ],
     creep: 0.0018,
     tint: setTint("home", "nightLamp"),
@@ -287,7 +290,7 @@ const shot17 = (f: number): ShotRender => {
     ],
     cam: [
       { f: 0, pos: [16.2, 1.85, 7.0], look: [14.1, 1.6, 0.6], fov: 45 },
-      { f: 37, pos: [15.8, 1.8, 5.9], look: [14.05, 1.6, 0.6], fov: 44 },
+      { f: 37, pos: [15.6, 1.75, 5.2], look: [14.05, 1.6, 0.6], fov: 44 },
     ],
     tint: setTint("street", "golden"),
     bloom: 0.6,
@@ -336,10 +339,10 @@ const shot20 = (f: number): ShotRender => {
   const abs = 1298 + f;
   return {
     scene: <MarthaHome variant="warmNight" season="clear" frame={abs} cakes dannyPhoto candlesLit={abs < EVENTS.candlesBlow} phone={null} />,
-    cast: [martha("sitTender", "tender", abs), leoAt("blowCandles", "smile", abs - (EVENTS.candlesBlow - 12))],
+    cast: [martha("sitTender", "tender", abs), leoAt("blowCandles", "smile", abs - (EVENTS.candlesBlow - 12), { res: 3 })],
     cam: [
-      { f: 0, pos: [-0.12, 1.18, 1.3], look: [0.38, 0.97, 0], fov: 40 },
-      { f: 37, pos: [-0.1, 1.16, 1.15], look: [0.38, 0.98, 0], fov: 39 },
+      { f: 0, pos: [-0.75, 1.42, 2.55], look: [0.22, 1.0, 0], fov: 42 },
+      { f: 37, pos: [-0.68, 1.38, 2.3], look: [0.22, 1.0, 0], fov: 41 },
     ],
     tint: setTint("home", "candle"),
     bloom: 0.75,
