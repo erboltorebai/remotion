@@ -304,8 +304,8 @@ const shot18 = (f: number): ShotRender => {
     scene: <MarthaHome variant="golden" season="golden" frame={abs} dinner phone={null} />,
     cast: [martha("sitLaugh", "laugh", abs), leoAt("sitEat", "smile", abs)],
     cam: [
-      { f: 0, pos: [0, 1.45, 4.1], look: [0, 1.0, -0.4], fov: 48 },
-      { f: 33, pos: [0, 1.4, 3.6], look: [0, 1.0, -0.4], fov: 47 },
+      { f: 0, pos: [1.75, 1.5, 3.3], look: [-0.25, 0.98, -0.15], fov: 46 },
+      { f: 33, pos: [1.55, 1.46, 2.95], look: [-0.25, 0.98, -0.15], fov: 45 },
     ],
     tint: setTint("home", "golden"),
     bloom: 0.6,
@@ -325,8 +325,8 @@ const shot19 = (f: number): ShotRender => {
           { f: 93, pos: [-0.24, 1.26, 0.86], look: [-0.3, 0.86, -0.06], fov: 39 },
         ]
       : [
-          { f: 0, pos: [0, 1.5, 4.1], look: [0, 1.02, -0.6], fov: 46 },
-          { f: 65, pos: [0, 1.42, 3.2], look: [0, 1.0, -0.6], fov: 45 },
+          { f: 0, pos: [1.85, 1.58, 3.6], look: [-0.15, 0.98, -0.15], fov: 46 },
+          { f: 65, pos: [1.6, 1.5, 3.1], look: [-0.15, 0.98, -0.15], fov: 45 },
         ],
     creep: cu ? 0 : 0.0008,
     tint: setTint("home", "warmNight"),
@@ -356,8 +356,8 @@ const shot21 = (f: number): ShotRender => {
     scene: <MarthaHome variant="warmNight" season="clear" frame={abs} cakes dannyPhoto candlesLit={false} phone={null} />,
     cast: [martha("sitLaugh", "laugh", abs), leoAt("sitLaugh", "laugh", abs)],
     cam: [
-      { f: 0, pos: [0, 1.42, 3.2], look: [0, 1.0, -0.6], fov: 45 },
-      { f: 90, pos: [0, 1.55, 4.3], look: [0, 1.05, -0.6], fov: 46 },
+      { f: 0, pos: [1.7, 1.52, 3.35], look: [-0.05, 1.0, -0.15], fov: 46 },
+      { f: 90, pos: [1.95, 1.64, 3.95], look: [-0.1, 1.05, -0.15], fov: 46 },
     ],
     creep: 0,
     tint: setTint("home", "warmNight"),
