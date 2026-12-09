@@ -188,12 +188,12 @@ const Studio: React.FC<{ frame: number }> = ({ frame }) => {
       {/* ---------- window + city ---------- */}
       <mesh position={[W.x, cy + 0.3, BACK_Z - 4]} scale={[8.2, 6.2, 1]}>
         <planeGeometry args={[1, 1]} />
-        <primitive object={glow("#ffffff", 1.45, cityTex(), { fog: false })} attach="material" />
+        <primitive object={glow("#ffffff", 1.3, cityTex(), { fog: false })} attach="material" />
       </mesh>
       {bokeh.map((b, i) => (
         <GlowSprite key={i} p={b.p} size={b.s} color={b.c} opacity={b.o} />
       ))}
-      <Rain frame={frame} center={[W.x, cy, BACK_Z - 1.2]} size={[3.4, 2.8, 1.8]} count={460} seed={51} opacity={0.4} thick={0.005} len={0.3} speed={0.3} />
+      <Rain frame={frame} center={[W.x, cy, BACK_Z - 1.2]} size={[3.4, 2.8, 1.8]} count={380} seed={51} opacity={0.2} thick={0.004} len={0.16} speed={0.26} />
       <mesh position={[W.x, cy, BACK_Z - 0.1]} scale={[W.w, wh, 1]} renderOrder={4}>
         <planeGeometry args={[1, 1]} />
         <primitive object={glow("#b8c4ff", 0.34, rep(rainGlassTex(), 3.2, 2.2), { additive: true })} attach="material" />
@@ -286,7 +286,7 @@ const Bed: React.FC<{ frame: number }> = () => {
   const cx = x0 + L / 2;
   const cz = BACK_Z + 0.03 + Wd / 2;
   const top = 0.5;
-  const blanket = toon("#ffffff", rep(plaidTex("#d9a441", "#3a4a78", "#f6efe0", "plaidBlanket"), 2.5, 2.5));
+  const blanket = toon("#ffffff", rep(plaidTex("#b98a4a", "#34406a", "#e8dcc0", "plaidBlanket"), 2.5, 2.5));
   return (
     <group>
       {/* low wooden frame + mattress */}
@@ -306,9 +306,8 @@ const Bed: React.FC<{ frame: number }> = () => {
       <M g="sphere" p={[x0 + 0.26, top + 0.08, cz - 0.08]} r={[0.2, 0, 0.15]} s={[0.32, 0.17, 0.58]} c="#dfe4f2" ink={2} />
       {/* rumpled blanket: covers the back half, bunched toward the foot */}
       <M g={boxUV(1.25, 0.06, Wd - 0.02)} p={[x0 + 1.25, top + 0.02, cz - 0.02]} r={[0.03, 0, 0.02]} mat={blanket} ink={2} />
-      <M g="sphere" p={[x0 + 1.5, top + 0.1, cz - 0.15]} r={[0.2, 0.3, 0.1]} s={[0.6, 0.2, 0.55]} mat={blanket} ink={2} />
-      <M g="sphere" p={[x0 + 1.05, top + 0.07, cz - 0.25]} r={[0, -0.4, 0.1]} s={[0.5, 0.14, 0.4]} mat={blanket} ink={2} />
-      <M g={boxUV(0.9, 0.04, 0.32)} p={[x0 + 1.3, top - 0.08, cz + Wd / 2 - 0.02]} r={[Math.PI / 2 - 0.15, 0, 0]} mat={blanket} ink={1.5} />
+      <M g="sphere" p={[x0 + 1.55, top + 0.08, cz - 0.12]} r={[0.15, 0.3, 0.08]} s={[0.62, 0.17, 0.6]} c="#a87c44" ink={2} />
+      <M g="sphere" p={[x0 + 1.1, top + 0.06, cz - 0.28]} r={[0, -0.4, 0.1]} s={[0.5, 0.12, 0.36]} c="#9a7040" ink={2} />
       {/* phone charger cable + a book on the bed */}
       <M p={[x0 + 0.62, top + 0.015, cz + 0.15]} r={[0, 0.5, 0]} s={[0.16, 0.03, 0.22]} c="#c9463b" ink={1.5} cast={false} />
     </group>
@@ -429,16 +428,16 @@ const FosterRoom: React.FC = () => {
     <group>
       <EnableShadows />
       <color attach="background" args={["#b9bec1"]} />
-      <fog attach="fog" args={["#b3b9bc", 5, 20]} />
-      <hemisphereLight args={["#dfe5ea", "#8a8c86", 1.35]} />
+      <fog attach="fog" args={["#aab0b4", 7, 24]} />
+      <hemisphereLight args={["#dfe5ea", "#7a7c76", 1.0]} />
       <ambientLight color="#c8ccd0" intensity={0.25} />
-      <WindowLight color="#e6ecf2" k={1.5} from={[-1.8, 4.2, -9]} target={[0.2, 0, 0.2]} />
+      <WindowLight color="#e6ecf2" k={1.7} from={[-1.8, 4.2, -9]} target={[0.2, 0, 0.2]} />
 
       <Shell win={W} wall={wall} floor={floor} ceiling="#d4d6d2" trim="#b4b6ae" />
       {/* gray day outside */}
       <mesh position={[W.x, cy + 0.2, BACK_Z - 2.2]} scale={[3.4, 3.0, 1]}>
         <planeGeometry args={[1, 1]} />
-        <primitive object={glow("#ffffff", 1.05, fosterOutsideTex(), { fog: false })} attach="material" />
+        <primitive object={glow("#ffffff", 0.95, fosterOutsideTex(), { fog: false })} attach="material" />
       </mesh>
       {/* plain white frame */}
       <M p={[W.x, W.top + 0.04, BACK_Z + 0.02]} s={[W.w + 0.16, 0.08, 0.06]} c="#e8e8e2" ink={1.5} />

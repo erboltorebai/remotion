@@ -63,7 +63,7 @@ export const Flame: React.FC<{
           renderOrder={8}
         >
           <primitive
-            object={glow("#ff8a2a", 1.9, null, { additive: true })}
+            object={glow("#ff7a1a", 1.5, null, { additive: true })}
             attach="material"
           />
         </mesh>
@@ -71,10 +71,10 @@ export const Flame: React.FC<{
         <mesh
           geometry={g}
           position={[0, -0.001 * s, 0]}
-          scale={[0.0085 * s, 0.024 * s * (0.6 + 0.4 * k), 0.0085 * s]}
+          scale={[0.0065 * s, 0.018 * s * (0.6 + 0.4 * k), 0.0065 * s]}
           renderOrder={9}
         >
-          <primitive object={glow("#fff1c2", 3.4)} attach="material" />
+          <primitive object={glow("#ffe9a8", 2.4)} attach="material" />
         </mesh>
         {/* blue base */}
         <mesh
@@ -93,8 +93,8 @@ export const Flame: React.FC<{
         <GlowSprite
           p={[0, 0.014 * s, 0]}
           size={0.11 * s * (0.9 + 0.1 * k)}
-          color="#ffad50"
-          opacity={0.55}
+          color="#ff9a40"
+          opacity={0.45}
         />
       ) : null}
     </group>
@@ -501,9 +501,9 @@ export const TablePhone: React.FC<{
           <Pool p={[0, 0.002, 0]} w={0.42} d={0.5} color="#9cbcff" k={0.32} />
           <GlowSprite p={[0, 0.03, 0]} size={0.32} color="#a8c4ff" opacity={0.28} />
           <pointLight
-            position={[0, 0.12, 0]}
+            position={[0, 0.28, 0]}
             color="#a9c3ff"
-            intensity={0.5}
+            intensity={0.05}
             distance={0.9}
             decay={1.6}
           />

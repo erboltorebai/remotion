@@ -79,7 +79,7 @@ export const SHOP: Anchors = {
 /**
  * HOME = MarthaHome (floor y=0, back wall z=-2.4 with the window behind the table, side walls x=+-3.2,
  * open toward +Z). Table surfaces are the tablecloth top (y=0.77).
- * - table:           centre of the round table top (cloth surface y=0.77, cloth radius 0.68).
+ * - table:           centre of the round table top (cloth surface y=0.77, cloth radius 0.62).
  * - marthaSeat:      floor point under Martha's chair (screen left, faces +X toward the guest). Seat height 0.47.
  * - guestSeat:       floor point under the guest chair (screen right, faces -X toward Martha). Seat height 0.47.
  * - window:          centre of the window glass (back wall, glass 1.4 x 1.25 m, sill 0.95, top 2.2).
@@ -88,26 +88,26 @@ export const SHOP: Anchors = {
  * - cupcake:         base of the single cupcake (table surface), between Martha and the window.
  * - cakeA:           base of Danny's cake stand (chocolate, "Danny"), Martha's side.
  * - cakeB:           base of Leo's cake stand (pink, "Leo"), guest side.
- * - dannyPhotoTable: base of Danny's standing photo frame on the table, behind-left of cakeA (faces +Z, turned 0.35 rad to +X).
+ * - dannyPhotoTable: base of Danny's standing photo frame on the table, left of cakeA on Martha's side (faces +Z, turned 0.25 rad to +X).
  * - shelf:           top surface centre of the wall shelf of framed photos (Danny's big photo stands at its centre).
  * - sideboard / counter / fridge / pendant: info only.
  */
 export const HOME: Anchors = {
   table: [0, 0.77, 0],
-  marthaSeat: [-0.82, 0, 0],
-  guestSeat: [0.82, 0, 0],
+  marthaSeat: [-0.72, 0, 0],
+  guestSeat: [0.72, 0, 0],
   window: [0, 1.575, -2.45],
   windowStand: [0.15, 0, -1.8],
   phoneTable: [-0.3, 0.77, 0.17],
   cupcake: [-0.1, 0.77, -0.15],
   cakeA: [-0.2, 0.77, -0.02],
   cakeB: [0.21, 0.77, 0.03],
-  dannyPhotoTable: [-0.44, 0.77, -0.3],
+  dannyPhotoTable: [-0.46, 0.77, -0.13],
   shelf: [-1.95, 1.64, -2.29],
   sideboard: [-1.95, 0.87, -2.18],
   counter: [1.72, 0.92, -2.1],
   fridge: [2.84, 0, -2.06],
-  pendant: [0, 1.66, 0],
+  pendant: [0, 1.74, 0],
 };
 
 /**

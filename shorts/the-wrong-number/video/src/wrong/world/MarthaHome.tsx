@@ -73,7 +73,7 @@ const SIDE_X = 3.2;
 const FLOOR_Z1 = 4.6;
 const WIN = { x: 0, w: 1.4, sill: 0.95, top: 2.2 };
 const TABLE_Y = 0.77; // cloth surface
-const SHADE_Y = 1.66; // bottom rim of the pendant shade
+const SHADE_Y = 1.74; // bottom rim of the pendant shade
 
 type Look = {
   bg: string;
@@ -99,7 +99,7 @@ const LOOKS: Record<MarthaHomeProps["variant"], Look> = {
     hemiK: 0.55,
     ambient: "#34406e",
     ambientK: 0.16,
-    pendantK: 15,
+    pendantK: 3.2,
     lampsOn: false,
   },
   golden: {
@@ -122,10 +122,10 @@ const LOOKS: Record<MarthaHomeProps["variant"], Look> = {
     fogFar: 28,
     hemiSky: "#ffd6ae",
     hemiGround: "#6a4434",
-    hemiK: 0.9,
+    hemiK: 0.72,
     ambient: "#ffcf9a",
-    ambientK: 0.28,
-    pendantK: 11,
+    ambientK: 0.22,
+    pendantK: 1.9,
     lampsOn: true,
   },
 };
@@ -166,8 +166,8 @@ export const MarthaHome: React.FC<MarthaHomeProps> = ({
       {variant === "warmNight" ? (
         <>
           <pointLight position={[-1.9, 1.35, -1.6]} color="#ffb060" intensity={3.2} distance={4.2} decay={1.4} />
-          <pointLight position={[1.7, 1.45, -1.7]} color="#ffc070" intensity={1.8} distance={3.2} decay={1.4} />
-          <pointLight position={[0.4, 2.2, 2.2]} color="#ffc890" intensity={2.4} distance={6} decay={1.2} />
+          <pointLight position={[1.7, 1.45, -1.7]} color="#ffc070" intensity={1.0} distance={3.2} decay={1.4} />
+          <pointLight position={[0.4, 2.2, 2.2]} color="#ffc890" intensity={1.3} distance={6} decay={1.2} />
         </>
       ) : null}
       {golden ? (
@@ -224,7 +224,7 @@ export const MarthaHome: React.FC<MarthaHomeProps> = ({
         <>
           <Cupcake p={HOME.cupcake} frame={frame} lit={candlesLit} />
           {candlesLit ? (
-            <CandleLight p={[HOME.cupcake[0], HOME.cupcake[1] + 0.25, HOME.cupcake[2] + 0.05]} frame={frame} seed={3} k={0.9} distance={1.4} />
+            <CandleLight p={[HOME.cupcake[0], HOME.cupcake[1] + 0.25, HOME.cupcake[2] + 0.05]} frame={frame} seed={3} k={0.35} distance={1.2} />
           ) : null}
         </>
       ) : null}
@@ -233,16 +233,16 @@ export const MarthaHome: React.FC<MarthaHomeProps> = ({
           <Cake p={HOME.cakeA} kind="danny" frame={frame} lit={candlesLit} rotY={0.15} />
           <Cake p={HOME.cakeB} kind="leo" frame={frame} lit={candlesLit} rotY={-0.15} />
           {candlesLit ? (
-            <CandleLight p={[0, TABLE_Y + 0.4, 0.1]} frame={frame} seed={11} k={2.2} distance={2.6} />
+            <CandleLight p={[0, TABLE_Y + 0.4, 0.1]} frame={frame} seed={11} k={0.5} distance={2.2} />
           ) : null}
         </>
       ) : null}
       {dannyPhoto ? (
-        <PhotoFrame p={HOME.dannyPhotoTable} rotY={0.35} w={0.15} tex={dannyPhotoTex()} frame="#c9a24a" />
+        <PhotoFrame p={HOME.dannyPhotoTable} rotY={0.25} w={0.17} tex={dannyPhotoTex()} frame="#c9a24a" />
       ) : null}
       {dinner ? <Dinner withPlates={!cakes} /> : null}
       {anyCandle ? (
-        <Pool p={[0, TABLE_Y + 0.003, 0]} w={1.0} d={0.9} color="#ffa24a" k={0.16 * flicker(frame, 5)} />
+        <Pool p={[0, TABLE_Y + 0.003, 0]} w={1.0} d={0.9} color="#ffa24a" k={0.08 * flicker(frame, 5)} />
       ) : null}
 
       {/* ---------- back-left: sideboard + shelf of memories ---------- */}
@@ -603,7 +603,7 @@ const Shaft: React.FC<{ color: string; k: number }> = ({ color, k }) => {
 const RoundTable: React.FC = () => {
   const wood = "#8a5634";
   const skirt = useMemo(
-    () => customGeo("clothSkirt", () => new THREE.CylinderGeometry(0.68, 0.73, 0.24, 48, 1, true)),
+    () => customGeo("clothSkirt", () => new THREE.CylinderGeometry(0.62, 0.67, 0.24, 48, 1, true)),
     [],
   );
   return (
@@ -624,10 +624,10 @@ const RoundTable: React.FC = () => {
           />
         );
       })}
-      <M g="cyl" p={[0, 0.725, 0]} s={[1.2, 0.05, 1.2]} c={wood} ink={2} />
+      <M g="cyl" p={[0, 0.725, 0]} s={[1.1, 0.05, 1.1]} c={wood} ink={2} />
       {/* tablecloth */}
       <M g={skirt} p={[0, 0.645, 0]} mat={toon("#ffffff", rep(clothSkirtTex(), 12, 1), { side: THREE.DoubleSide })} ink={2} />
-      <mesh position={[0, TABLE_Y - 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.36, 1.36, 1]} receiveShadow>
+      <mesh position={[0, TABLE_Y - 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.24, 1.24, 1]} receiveShadow>
         <circleGeometry args={[0.5, 48]} />
         <primitive object={toon("#ffffff", clothTopTex())} attach="material" />
       </mesh>
@@ -710,12 +710,12 @@ const Pendant: React.FC<{ on: boolean; variant: MarthaHomeProps["variant"] }> = 
           <GlowSprite p={[0, SHADE_Y + 0.02, 0]} size={1.1} color="#ffbe72" opacity={variant === "night" ? 0.55 : 0.45} />
           <mesh geometry={cone} position={[0, TABLE_Y + 0.01 + coneH / 2, 0]} scale={[1, coneH, 1]} renderOrder={6}>
             <primitive
-              object={glow("#ffc27a", variant === "night" ? 0.075 : 0.05, coneTex, { additive: true, side: THREE.DoubleSide })}
+              object={glow("#ffc27a", variant === "night" ? 0.045 : 0.03, coneTex, { additive: true, side: THREE.DoubleSide })}
               attach="material"
             />
           </mesh>
-          <Pool p={[0, TABLE_Y + 0.002, 0]} w={1.5} d={1.5} color="#ffb762" k={variant === "night" ? 0.3 : 0.2} />
-          <Pool p={[0, 0.01, 0]} w={3.2} d={3.0} color="#ffae5a" k={variant === "night" ? 0.1 : 0.07} />
+          <Pool p={[0, TABLE_Y + 0.002, 0]} w={1.5} d={1.5} color="#ffb762" k={variant === "night" ? 0.1 : 0.07} />
+          <Pool p={[0, 0.01, 0]} w={3.2} d={3.0} color="#ffae5a" k={variant === "night" ? 0.06 : 0.04} />
         </>
       ) : null}
     </group>
@@ -730,10 +730,10 @@ const Dinner: React.FC<{ withPlates: boolean }> = ({ withPlates }) => {
     <group>
       {withPlates ? (
         <>
-          <DinnerPlate p={[mx + 0.47, TABLE_Y, mz + 0.02]} seed={801} rotY={0} />
-          <DinnerPlate p={[gx - 0.47, TABLE_Y, gz + 0.02]} seed={802} rotY={Math.PI} />
-          <Cutlery p={[mx + 0.47, TABLE_Y, mz + 0.02]} rotY={0} />
-          <Cutlery p={[gx - 0.47, TABLE_Y, gz + 0.02]} rotY={Math.PI} napkin="#9cc0d8" />
+          <DinnerPlate p={[mx + 0.44, TABLE_Y, mz + 0.02]} seed={801} rotY={0} />
+          <DinnerPlate p={[gx - 0.44, TABLE_Y, gz + 0.02]} seed={802} rotY={Math.PI} />
+          <Cutlery p={[mx + 0.44, TABLE_Y, mz + 0.02]} rotY={0} />
+          <Cutlery p={[gx - 0.44, TABLE_Y, gz + 0.02]} rotY={Math.PI} napkin="#9cc0d8" />
           {/* gravy boat + bread */}
           <group position={[0.02, TABLE_Y, 0.26]}>
             <M g="sphere" p={[0, 0.03, 0]} s={[0.12, 0.06, 0.07]} c="#f6f1e6" ink={1.5} />
@@ -742,8 +742,8 @@ const Dinner: React.FC<{ withPlates: boolean }> = ({ withPlates }) => {
           </group>
         </>
       ) : null}
-      <WaterGlass p={[mx + 0.5, TABLE_Y, mz - 0.26]} fill="#f6e08a" />
-      <WaterGlass p={[gx - 0.5, TABLE_Y, gz - 0.26]} fill="#f6e08a" />
+      <WaterGlass p={[mx + 0.42, TABLE_Y, mz - 0.27]} fill="#f6e08a" />
+      <WaterGlass p={[gx - 0.42, TABLE_Y, gz - 0.27]} fill="#f6e08a" />
       <FlowerVase p={[0, TABLE_Y, withPlates ? -0.2 : -0.36]} s={withPlates ? 1 : 0.85} />
     </group>
   );

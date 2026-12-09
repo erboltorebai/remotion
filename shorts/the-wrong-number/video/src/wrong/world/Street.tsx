@@ -56,9 +56,10 @@ import {
   tableclothTex,
   rugTex,
   pictureTex,
+  canvasTex,
 } from "./paint";
 
-export type StreetVariant = "nightRain" | "dayGray" | "nightClear";
+export type StreetVariant = "nightRain" | "dayGray" | "nightClear" | "golden";
 
 export type StreetProps = {
   variant: StreetVariant;
@@ -144,7 +145,25 @@ const LOOKS: Record<StreetVariant, Look> = {
     road: "#454c66",
     far: "#25305e",
   },
+  golden: {
+    skyTop: "#e9a08e",
+    skyHor: "#ffdcae",
+    fog: "#f2c49e",
+    fogNear: 26,
+    fogFar: 130,
+    hemiSky: "#ffd6aa",
+    hemiGround: "#7a5848",
+    hemiK: 1.55,
+    sun: "#ffad62",
+    sunK: 2.3,
+    sunPos: [-26, 8.5, 21],
+    night: false,
+    grass: "#86a24e",
+    road: "#867a80",
+    far: "#c9a094",
+  },
 };
+
 
 const LAMPS: V3[] = [
   [-6.6, 0.03, 6.95],
@@ -165,9 +184,15 @@ export const Street: React.FC<StreetProps> = ({
   const L = LOOKS[variant];
   const night = L.night;
   const haroldLit: WinLight =
-    variant === "nightRain" ? "lit" : variant === "dayGray" ? "dark" : "night";
+    variant === "nightRain"
+      ? "lit"
+      : variant === "dayGray" || variant === "golden"
+        ? "dark"
+        : "night";
   const othersLit: WinLight = night ? "lit" : "dark";
   const greenPorch = variant === "nightClear" || variant === "nightRain";
+  const golden = variant === "golden";
+  const greenLit: WinLight = golden ? "lit" : othersLit;
 
   return (
     <group>
@@ -179,6 +204,8 @@ export const Street: React.FC<StreetProps> = ({
       {variant === "nightClear" ? <Stars /> : null}
       {variant === "nightRain" ? <CloudBank color="#222a52" /> : null}
       {variant === "dayGray" ? <CloudBank color="#b6bcc6" /> : null}
+      {golden ? <CloudBank color="#f6b9a0" /> : null}
+      {golden ? <LowSun /> : null}
 
       {/* lights */}
       <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemiK]} />
@@ -439,7 +466,7 @@ export const Street: React.FC<StreetProps> = ({
             ],
             shutter: "#4c6e4a",
             chimney: { x: -1.8, z: -5 },
-            lit: othersLit,
+            lit: greenLit,
             doorHole: true,
             doorOpen: greenDoorOpen,
             doorLight: night,
@@ -484,22 +511,31 @@ export const Street: React.FC<StreetProps> = ({
           <Pool p={[0.5, 0.462, 1.0]} w={3.2} d={2.6} color="#ffb862" k={0.5} />
         ) : null}
         {greenDoorOpen > 0.001 ? <GreenInterior /> : null}
-        {greenDoorOpen > 0.001 && night ? (
+        {greenDoorOpen > 0.001 && (night || golden) ? (
           <Pool
             p={[0.1, 0.463, 1.0]}
             w={1.6 + greenDoorOpen * 0.6}
             d={2.4}
             color="#ffb55e"
-            k={0.6 * greenDoorOpen}
+            k={(golden ? 0.35 : 0.6) * greenDoorOpen}
           />
         ) : null}
         <M
-          p={[0, 0.455, 0.5]}
-          s={[0.9, 0.012, 0.55]}
-          c="#3d6a8a"
+          p={[0, 0.457, 0.62]}
+          s={[1.0, 0.014, 0.6]}
+          c="#b88a52"
           ink={1.5}
           cast={false}
         />
+        <mesh
+          position={[0, 0.4645, 0.62]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[0.96, 0.56, 1]}
+        >
+          <planeGeometry args={[1, 1]} />
+          <primitive object={toon("#ffffff", welcomeMatTex())} attach="material" />
+        </mesh>
+        <GreenPorchDressing />
         <M g="cyl8" p={[-2.0, 0.65, 1.5]} s={[0.4, 0.4, 0.4]} c="#b5643f" />
         <Bush
           p={[-2.0, 0.78, 1.5]}
@@ -804,10 +840,12 @@ const Ground: React.FC<{
   const grassMat = toon(look.grass, rep(grassTex(), 0.5, 0.5));
   const roadMat = toon(look.road, rep(asphaltTex(), 0.25, 0.25));
   const walkMat = toon(
-    variant === "dayGray" ? "#c9c9cf" : "#9ea3b8",
+    variant === "dayGray" ? "#c9c9cf" : variant === "golden" ? "#e2cdb8" : "#9ea3b8",
     rep(slabTex(), 1 / 1.5, 1 / 1.5),
   );
-  const curbMat = toon(variant === "dayGray" ? "#bfbfc6" : "#9399ae");
+  const curbMat = toon(
+    variant === "dayGray" ? "#bfbfc6" : variant === "golden" ? "#d8c0aa" : "#9399ae",
+  );
   const dashes = useMemo(() => {
     const out: InstItem[] = [];
     for (let x = -60; x < 60; x += 3.2)
@@ -860,7 +898,7 @@ const Ground: React.FC<{
       <Inst
         items={dashes}
         mat={glow(
-          variant === "dayGray" ? "#d8c27a" : "#c7a95a",
+          variant === "dayGray" || variant === "golden" ? "#d8c27a" : "#c7a95a",
           night ? 0.75 : 1,
         )}
         ink={false}
@@ -1630,6 +1668,128 @@ const Backdrop: React.FC<{ color: string; night: boolean }> = ({
           ) : null}
         </group>
       ))}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ golden extras
+/** Big soft low sun glow in the sky behind the camera-left (golden). */
+const LowSun: React.FC = () => (
+  <group position={[-95, 26, 70]}>
+    <GlowSprite p={[0, 0, 0]} size={70} color="#ffcf8a" opacity={0.7} />
+    <mesh>
+      <sphereGeometry args={[5, 20, 14]} />
+      <meshBasicMaterial
+        color={new THREE.Color("#fff2c8").multiplyScalar(1.5)}
+        toneMapped={false}
+        fog={false}
+      />
+    </mesh>
+  </group>
+);
+
+const welcomeMatTex = () =>
+  canvasTex(
+    "welcomeMat",
+    256,
+    150,
+    (c, w, h) => {
+      c.fillStyle = "#c49a62";
+      c.fillRect(0, 0, w, h);
+      const r = mulberry32(5150);
+      for (let i = 0; i < 1500; i++) {
+        c.fillStyle = `rgba(90,60,30,${r() * 0.18})`;
+        c.fillRect(r() * w, r() * h, 1, 3);
+      }
+      c.strokeStyle = "#7a3a2a";
+      c.lineWidth = 6;
+      c.strokeRect(10, 10, w - 20, h - 20);
+      c.fillStyle = "#6a2a22";
+      c.font = 'bold 40px "DejaVu Sans", sans-serif';
+      c.textAlign = "center";
+      c.fillText("WELCOME", w / 2, h / 2 + 8);
+      c.fillStyle = "#c9463b";
+      const hx = w / 2;
+      const hy = h - 32;
+      c.beginPath();
+      c.moveTo(hx, hy);
+      c.bezierCurveTo(hx - 8, hy - 10, hx - 18, hy - 2, hx, hy + 12);
+      c.bezierCurveTo(hx + 18, hy - 2, hx + 8, hy - 10, hx, hy);
+      c.fill();
+    },
+    false,
+  );
+
+/** Hanging baskets, step pots, a bench and extra flower beds for Martha's green house. Local coords (house at x=0). */
+const GreenPorchDressing: React.FC = () => {
+  const trails = useMemo(() => {
+    const r = mulberry32(5151);
+    return Array.from({ length: 10 }).map(() => ({
+      a: r() * Math.PI * 2,
+      d: 0.08 + r() * 0.25,
+      c: r() < 0.5 ? "#e86ab0" : r() < 0.5 ? "#b07ae8" : "#ffffff",
+    }));
+  }, []);
+  return (
+    <group>
+      {/* hanging baskets from the porch roof */}
+      {[-1.7, 1.7].map((x) => (
+        <group key={x} position={[x, 0, 1.75]}>
+          <M g="cyl8" p={[0, 2.8, 0]} s={[0.012, 0.42, 0.012]} c="#3a3030" ink={false} cast={false} />
+          <M g="sphere" p={[0, 2.5, 0]} s={[0.42, 0.3, 0.42]} c="#8a5a3c" ink={2} />
+          <M g="ico" p={[0, 2.62, 0]} s={[0.46, 0.2, 0.46]} c="#4f8a46" ink={2} />
+          {trails.map((t, i) => (
+            <M
+              key={i}
+              g="sphere"
+              p={[Math.cos(t.a) * 0.2, 2.6 - t.d, Math.sin(t.a) * 0.2]}
+              s={0.085}
+              c={i % 3 === 0 ? "#5a9a4a" : t.c}
+              ink={1.5}
+              cast={false}
+            />
+          ))}
+          {[0, 1, 2, 3, 4].map((i) => (
+            <M
+              key={`f${i}`}
+              g="sphere"
+              p={[Math.cos(i * 1.26) * 0.16, 2.72, Math.sin(i * 1.26) * 0.16]}
+              s={0.1}
+              c={i % 2 ? "#f6d55c" : "#e8404a"}
+              ink={1.5}
+              cast={false}
+            />
+          ))}
+        </group>
+      ))}
+      {/* pots flanking the steps (ground) and the door (deck) */}
+      {[
+        [-1.15, 0, 2.75, "#e86a8a", 0.36],
+        [1.15, 0, 2.75, "#f6d55c", 0.36],
+        [-0.85, 0.45, 0.35, "#ffffff", 0.3],
+        [0.85, 0.45, 0.35, "#e8404a", 0.3],
+      ].map(([x, y, z, fc, sz], i) => (
+        <group key={i} position={[x as number, y as number, z as number]}>
+          <M g="cyl8" p={[0, (sz as number) * 0.5, 0]} s={[sz as number, sz as number, sz as number]} c="#c0623c" />
+          <M g="cyl8" p={[0, (sz as number) * 1.0, 0]} s={[(sz as number) * 1.15, 0.06, (sz as number) * 1.15]} c="#c0623c" ink={1.5} />
+          <Bush p={[0, (sz as number) * 0.95, 0]} s={(sz as number) * 0.9} c="#4f8a46" flowers={fc as string} seed={60 + i} />
+        </group>
+      ))}
+      {/* porch bench with a cushion */}
+      <group position={[1.85, 0.45, 0.45]}>
+        <M p={[0, 0.42, 0]} s={[1.1, 0.06, 0.42]} c="#f8f1df" />
+        <M p={[0, 0.48, 0]} s={[1.0, 0.06, 0.36]} c="#e8a0a0" ink={1.5} />
+        <M p={[0, 0.72, -0.19]} s={[1.1, 0.42, 0.05]} c="#f8f1df" />
+        {[-0.5, 0.5].map((x) => (
+          <M key={x} p={[x, 0.2, 0]} s={[0.06, 0.4, 0.38]} c="#f8f1df" ink={1.5} />
+        ))}
+        <M g="sphere" p={[-0.3, 0.6, 0.0]} r={[0, 0, 0.2]} s={[0.26, 0.24, 0.12]} c="#7fa9c8" ink={1.5} />
+      </group>
+      {/* flower beds along the porch front */}
+      <Bush p={[-2.5, 0, 2.35]} s={0.6} c="#5a9550" flowers="#e86ab0" seed={71} />
+      <Bush p={[2.5, 0, 2.35]} s={0.6} c="#5a9550" flowers="#f6d55c" seed={72} />
+      <Bush p={[-1.8, 0, 2.5]} s={0.45} c="#4b8644" flowers="#ffffff" seed={73} />
+      <Bush p={[1.8, 0, 2.5]} s={0.45} c="#4b8644" flowers="#e8404a" seed={74} />
     </group>
   );
 };

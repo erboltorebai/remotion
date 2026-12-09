@@ -184,7 +184,7 @@ export const clothTopTex = () =>
     (c, w, h) => {
       const cx = w / 2;
       const cy = h / 2;
-      c.fillStyle = "#f6eedc";
+      c.fillStyle = "#eee2c8";
       c.fillRect(0, 0, w, h);
       // linen weave
       c.globalAlpha = 0.06;
@@ -266,7 +266,7 @@ export const clothTopTex = () =>
 /** Tablecloth skirt (wraps around a cylinder; repeat 10x): flower band + lace hem. */
 export const clothSkirtTex = () =>
   canvasTex("clothSkirt", 128, 128, (c, w, h) => {
-    c.fillStyle = "#f6eedc";
+    c.fillStyle = "#eee2c8";
     c.fillRect(0, 0, w, h);
     // soft folds
     const g = c.createLinearGradient(0, 0, w, 0);
@@ -1116,7 +1116,7 @@ export const cityTex = () =>
               if (r() < winA) {
                 const warm = r();
                 c.fillStyle =
-                  warm < 0.6 ? "#ffd38a" : warm < 0.85 ? "#fff1c8" : "#9fd0ff";
+                  warm < 0.6 ? "#e8b070" : warm < 0.85 ? "#f6dca8" : "#88b8e8";
                 c.fillRect(xx, yy, ws, ws * 1.2);
               }
             }
@@ -1125,9 +1125,9 @@ export const cityTex = () =>
         }
         void n;
       };
-      layer(0, h * 0.62, 120, 320, "#1b1f44", 0.18, 6);
-      layer(1, h * 0.72, 80, 260, "#141632", 0.28, 9);
-      layer(2, h * 0.86, 60, 200, "#0d0e22", 0.36, 13);
+      layer(0, h * 0.62, 120, 320, "#1b1f44", 0.14, 4);
+      layer(1, h * 0.72, 80, 260, "#141632", 0.2, 5);
+      layer(2, h * 0.86, 60, 200, "#0d0e22", 0.26, 7);
       // rain haze streaks
       c.strokeStyle = "rgba(200,210,255,0.08)";
       c.lineWidth = 1;
