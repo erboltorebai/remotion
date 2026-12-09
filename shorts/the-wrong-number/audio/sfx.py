@@ -402,13 +402,13 @@ def swoosh(seed, dur=0.34):
     return stereo_widen(x, seed, 0.5)
 
 
-def phone_buzz(seed):
-    """Phone vibrating face-up on a wooden table: two motor pulses, chattering contacts, table body, sub kick."""
-    dur = 1.35
+def phone_buzz(seed, length=0.36, kick=1.0):
+    """One vibration pulse of a phone face-up on a wooden table: chattering contacts, table body, sub kick."""
+    dur = length + 0.5
     n = secs(dur)
     t = t_axis(n)
     r = rng(seed)
-    pulses = ((0.0, 0.36), (0.46, 0.82))
+    pulses = ((0.0, length),)
     drive = np.zeros(n)
     for a, b in pulses:
         drive = np.maximum(drive, np.clip((t - a) / 0.012, 0, 1) * np.clip((b - t) / 0.03 + 1, 0, 1)
@@ -431,11 +431,10 @@ def phone_buzz(seed):
     x = rattle * 0.9 + table * 1.0 + hum * 0.22
     x = peak_eq(x, 1600, -7.0, 0.5)  # carve the voice band: the jolt lives in the table body, kick and crisp rattle
     x /= np.abs(x).max()
-    for a, g in ((0.0, 1.0), (0.46, 0.6)):  # jolt: a sub kick under each pulse start
-        i0 = secs(a)
-        k = thump(seed + 10 + int(a * 100), 120, 46, 0.14, dur - a)
-        m = min(len(k), n - i0)
-        x[i0:i0 + m] += k[:m] * 1.1 * g
+    if kick:  # jolt: a sub kick under the pulse start
+        k = thump(seed + 10, 120, 46, 0.14, dur)
+        m = min(len(k), n)
+        x[:m] += k[:m] * 1.1 * kick
     return with_space(x, IR_KITCHEN, 0.12)
 
 
@@ -599,8 +598,10 @@ for k, f in enumerate((412, 463, 505, 616)):
 # s09: two lonely clock ticks, then the BUZZ (f675) - two vibration pulses on the wooden table + sub kick
 for k, tt in enumerate((20.75, 21.75)):
     put(with_space(tick(2100 + k), IR_KITCHEN, 0.4), tt, -23.0, "clock tick", pan=-0.35, fin=0.0003, fout=0.15)
-put(phone_buzz(2200), fr(675), -4.0, "PHONE BUZZ on wood: 2 pulses 0-0.36 / 0.46-0.82 s + sub kicks", fin=0.0005,
-    fout=0.2)
+put(phone_buzz(2200, 0.26, 0.15), fr(675), -12.0, "buzz pulse 1: short tight rattle 22.50-22.76, under the words",
+    fin=0.0005, fout=0.15)
+put(phone_buzz(2250, 0.38, 1.0), fr(693), -4.0, "BUZZ pulse 2: the jolt 23.10-23.48 + sub kick (hard cut f692)",
+    fin=0.0005, fout=0.2)
 # s10: incoming message pop (f707)
 put(msg_pop(2300), fr(707), -11.0, "incoming message pop + two-tone chime", fin=0.0005, fout=0.2)
 # s11: phone raised to ear, ringing through the earpiece from f790, answered at 27.22

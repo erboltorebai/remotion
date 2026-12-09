@@ -16,7 +16,7 @@ F = 1 / 30  # one video frame
 EXPECTED = [  # transient spot cues (s); picture events from video/src/wrong/timing.ts
     ("taps s05 first", 11.17), ("taps s05 second run", 12.48), ("typing bubble f121", 121 * F),
     ("year hit f412", 412 * F), ("year hit f463", 463 * F), ("year hit f505", 505 * F),
-    ("year hit f616", 616 * F), ("clock tick", 20.75), ("clock tick", 21.75), ("BUZZ f675", 675 * F),
+    ("year hit f616", 616 * F), ("clock tick", 20.75), ("clock tick", 21.75), ("buzz pulse 1 f675", 675 * F), ("BUZZ pulse 2 f693", 693 * F),
     ("message pop f707", 707 * F), ("earpiece click", 26.30),
     ("pickup click", 27.22), ("door latch + bolt f1140", 1140 * F + 0.045),
     ("fork on plate", 39.30), ("knife tap", 39.58), ("glass clink", 39.90), ("candle puff f1312", 1312 * F),
@@ -79,7 +79,6 @@ full = read(f"{STEMS}/mix_spots.wav").mean(axis=1)
 for label, t, lo, hi, win in (("flash whoosh peak (f155)", 155 * F, 300, 8000, (4.75, 5.4)),
                               ("sent swoosh 1 (f368, peak +0.11)", 368 * F + 0.11, 800, 6000, (12.2, 12.6)),
                               ("sent swoosh 2 (f400, peak +0.11)", 400 * F + 0.11, 800, 6000, (13.3, 13.65)),
-                              ("buzz pulse 2 (f675 + 0.46)", 675 * F + 0.46, 150, 12000, (22.9, 23.2)),
                               ("ringing tone (f790)", 790 * F, 380, 480, (26.2, 26.8)),
                               ("warm whoosh peak (f1135)", 1135 * F, 300, 8000, (37.2, 37.98)),
                               ("door creak", 1140 * F + 0.1, 500, 2500, (38.09, 38.8)),
