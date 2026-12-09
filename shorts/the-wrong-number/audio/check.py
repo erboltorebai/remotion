@@ -12,16 +12,14 @@ from scipy import ndimage
 
 from common import PUBLIC_AUDIO, SR, STEMS, bp, db, read, secs
 
-EXPECTED = [
-    ("step 1", 1.63), ("step 2", 1.93), ("step 3", 2.23), ("step 4", 2.53),
-    ("step 5", 2.83), ("knock 1a", 3.85), ("knock 1b", 3.975), ("knock 2a", 4.15), ("knock 2b", 4.275),
-    ("latch (bolt)", 4.695), ("plate clink", 9.60), ("plate clink", 11.35), ("clock tick", 16.80),
-    ("clock tick", 17.80), ("clock tick (loud)", 18.80), ("run step", 19.82), ("run step", 20.03),
-    ("run step", 20.24), ("run step", 20.44), ("run stop", 20.60), ("envelope", 21.58),
-    ("letter unfold", 22.82), ("letter unfold", 23.10), ("tick", 26.80),
-    ("tick", 27.80), ("tick", 28.80), ("tick", 29.80), ("receiver lift", 30.12), ("dial click", 30.85),
-    ("dial click", 31.45), ("dial click", 32.05), ("dial click", 32.45), ("soft knock", 33.30),
-    ("soft knock", 33.43), ("knock", 39.30), ("knock", 39.425), ("door latch", 39.90),
+F = 1 / 30  # one video frame
+EXPECTED = [  # transient spot cues (s); picture events from video/src/wrong/timing.ts
+    ("taps s05 first", 11.17), ("taps s05 second run", 12.48), ("typing bubble f121", 121 * F),
+    ("year hit f412", 412 * F), ("year hit f463", 463 * F), ("year hit f505", 505 * F),
+    ("year hit f616", 616 * F), ("clock tick", 20.75), ("clock tick", 21.75), ("BUZZ f675", 675 * F),
+    ("message pop f707", 707 * F), ("earpiece click", 26.30),
+    ("pickup click", 27.22), ("door latch + bolt f1140", 1140 * F + 0.045),
+    ("fork on plate", 39.30), ("knife tap", 39.58), ("glass clink", 39.90), ("candle puff f1312", 1312 * F),
 ]
 
 
@@ -78,16 +76,23 @@ print(f"{ok}/{len(EXPECTED)} transient cues confirmed within 30 ms")
 
 # slow-attack cues: check the time of maximum band energy instead
 full = read(f"{STEMS}/mix_spots.wav").mean(axis=1)
-for label, t, lo, hi, win in (("brake squeak", 1.30, 2200, 2700, (1.2, 1.7)),
-                              ("flashback whoosh peak", 25.0, 300, 8000, (24.3, 25.6)),
-                              ("door creak", 4.75, 500, 2500, (4.7, 5.4))):
+for label, t, lo, hi, win in (("flash whoosh peak (f155)", 155 * F, 300, 8000, (4.75, 5.4)),
+                              ("sent swoosh 1 (f368, peak +0.11)", 368 * F + 0.11, 800, 6000, (12.2, 12.6)),
+                              ("sent swoosh 2 (f400, peak +0.11)", 400 * F + 0.11, 800, 6000, (13.3, 13.65)),
+                              ("buzz pulse 2 (f675 + 0.46)", 675 * F + 0.46, 150, 12000, (22.9, 23.2)),
+                              ("ringing tone (f790)", 790 * F, 380, 480, (26.2, 26.8)),
+                              ("warm whoosh peak (f1135)", 1135 * F, 300, 8000, (37.2, 37.98)),
+                              ("door creak", 1140 * F + 0.1, 500, 2500, (38.09, 38.8)),
+                              ("blow (onset f1312 - 0.13)", 1312 * F - 0.13, 300, 3000, (43.45, 44.1))):
     seg = bp(full, lo, hi)[secs(win[0]):secs(win[1])]
     env = ndimage.uniform_filter1d(seg ** 2, secs(0.02))
     tp_ = win[0] + np.argmax(env) / SR
     on = win[0] + np.argmax(env > env.max() * 0.25) / SR
-    print(f"  {label:22s} cue {t:6.2f}: energy onset {on:6.3f}, peak {tp_:6.3f}")
+    print(f"  {label:34s} cue {t:6.2f}: energy onset {on:6.3f}, peak {tp_:6.3f}")
 
-# music hard stop at 18.40 and silence until 19.67
+# music structure: silence for the buzz, near drop-out for the foster lines, bloom into golden, tail
 m = read(f"{STEMS}/mix_music_ducked.wav")
-for a, b in ((18.0, 18.38), (18.45, 19.67), (19.9, 20.5)):
-    print(f"  music rms {a:5.2f}-{b:5.2f}: {db(np.sqrt(np.mean(m[secs(a):secs(b)] ** 2))):6.1f} dBFS")
+for label, a, b in (("lonely first half", 0.3, 20.5), ("buzz silence", 22.47, 23.55), ("hope build", 24.0, 31.4),
+                    ("foster drop-out", 32.3, 36.9), ("golden bloom", 37.9, 44.4), ("end card", 44.5, 46.5),
+                    ("last 50 ms", 47.45, 47.5)):
+    print(f"  music {label:18s} {a:5.2f}-{b:5.2f}: rms {db(np.sqrt(np.mean(m[secs(a):secs(b)] ** 2))):6.1f} dBFS")

@@ -75,3 +75,59 @@ export const SHOP: Anchors = {
   oven: [-2.4, 1.2, -2.6],
   neon: [0.2, 3.38, -3.14],
 };
+
+/**
+ * HOME = MarthaHome (floor y=0, back wall z=-2.4 with the window behind the table, side walls x=+-3.2,
+ * open toward +Z). Table surfaces are the tablecloth top (y=0.77).
+ * - table:           centre of the round table top (cloth surface y=0.77, cloth radius 0.68).
+ * - marthaSeat:      floor point under Martha's chair (screen left, faces +X toward the guest). Seat height 0.47.
+ * - guestSeat:       floor point under the guest chair (screen right, faces -X toward Martha). Seat height 0.47.
+ * - window:          centre of the window glass (back wall, glass 1.4 x 1.25 m, sill 0.95, top 2.2).
+ * - windowStand:     floor point where Martha stands looking out of the window (back to a camera at +Z).
+ * - phoneTable:      where the smartphone lies face-up on the table (table surface), in front of Martha.
+ * - cupcake:         base of the single cupcake (table surface), between Martha and the window.
+ * - cakeA:           base of Danny's cake stand (chocolate, "Danny"), Martha's side.
+ * - cakeB:           base of Leo's cake stand (pink, "Leo"), guest side.
+ * - dannyPhotoTable: base of Danny's standing photo frame on the table, behind-left of cakeA (faces +Z, turned 0.35 rad to +X).
+ * - shelf:           top surface centre of the wall shelf of framed photos (Danny's big photo stands at its centre).
+ * - sideboard / counter / fridge / pendant: info only.
+ */
+export const HOME: Anchors = {
+  table: [0, 0.77, 0],
+  marthaSeat: [-0.82, 0, 0],
+  guestSeat: [0.82, 0, 0],
+  window: [0, 1.575, -2.45],
+  windowStand: [0.15, 0, -1.8],
+  phoneTable: [-0.3, 0.77, 0.17],
+  cupcake: [-0.1, 0.77, -0.15],
+  cakeA: [-0.2, 0.77, -0.02],
+  cakeB: [0.21, 0.77, 0.03],
+  dannyPhotoTable: [-0.44, 0.77, -0.3],
+  shelf: [-1.95, 1.64, -2.29],
+  sideboard: [-1.95, 0.87, -2.18],
+  counter: [1.72, 0.92, -2.1],
+  fridge: [2.84, 0, -2.06],
+  pendant: [0, 1.66, 0],
+};
+
+/**
+ * LEO = LeoRoom. Floor y=0, back wall z=-2.2, side walls x=+-2.4, open toward +Z.
+ * night (studio):
+ * - bedSit:  floor point under Leo sitting on the bed's front edge, facing +Z (window right behind him).
+ *            Seat height 0.5 (mattress top). The bed runs along X with its head against the left wall.
+ * - window:  centre of the big window glass (back wall, 2.3 x 1.6 m, sill 0.75).
+ * - desk:    centre of the desk top (y=0.74), right side of the back wall, laptop + lamp on it.
+ * foster (memory bedroom, same coordinate frame):
+ * - kidSeat:     floor point under the child chair (screen left of the table, faces +X). Seat height 0.32.
+ * - fosterTable: centre of the small table top (y=0.56). Nothing on it.
+ * - fosterBed / fosterWindow: info only.
+ */
+export const LEO: Anchors = {
+  bedSit: [-1.0, 0, -1.25],
+  window: [-0.75, 1.55, -2.25],
+  desk: [1.45, 0.74, -1.85],
+  kidSeat: [-0.32, 0, -0.75],
+  fosterTable: [0.12, 0.56, -0.75],
+  fosterBed: [1.5, 0, -1.6],
+  fosterWindow: [-0.6, 1.55, -2.25],
+};

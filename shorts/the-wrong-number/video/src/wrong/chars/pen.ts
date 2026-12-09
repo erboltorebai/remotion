@@ -80,14 +80,35 @@ export const rgba = (hex: string, a: number) => {
   return `rgba(${r},${g},${b},${a})`;
 };
 
+// A lit screen recorded while drawing (design px of the final canvas, mirror
+// already applied): Character.tsx adds an HDR glow quad there for bloom.
+export type GlowRect = { cx: number; cy: number; w: number; h: number; rot: number };
+
 export class Pen {
   ctx: CanvasRenderingContext2D;
   mir: number; // 1 normal, -1 when the canvas is mirrored
   res: number;
+  glows: GlowRect[] = [];
   constructor(ctx: CanvasRenderingContext2D, mir: number, res: number) {
     this.ctx = ctx;
     this.mir = mir;
     this.res = res;
+  }
+
+  // Record the local rect (centre cx,cy, size w x h) under the current transform
+  recordGlow(cx: number, cy: number, w: number, h: number) {
+    const m = this.ctx.getTransform();
+    const px = (m.a * cx + m.c * cy + m.e) / this.res;
+    const py = (m.b * cx + m.d * cy + m.f) / this.res;
+    let ux = m.a;
+    let uy = m.b;
+    if (ux < 0) {
+      ux = -ux;
+      uy = -uy;
+    }
+    const sw = Math.hypot(m.a, m.b) / this.res;
+    const shh = Math.hypot(m.c, m.d) / this.res;
+    this.glows.push({ cx: px, cy: py, w: w * sw, h: h * shh, rot: Math.atan2(uy, ux) });
   }
 
   // Screen-space offset expressed in local units (respects the mirror)

@@ -1,4 +1,4 @@
-"""Original piano score for "The Same Order Every Friday" (F major, ~70 bpm, rubato to picture).
+"""Original piano score for "The Wrong Number" (D minor -> F major, ~66 bpm, played freely to the picture).
 
 Piano: additive synthesis per note - inharmonic partials (stiff string, f_n = n f0 sqrt(1 + B n^2)),
 hammer-position comb, velocity-dependent brightness, two detuned strings per partial (beating +
@@ -11,12 +11,12 @@ Writes stems/music.wav (48 kHz stereo float) and stems/music_events.txt.
 import numpy as np
 
 from common import (
-    N, SR, STEMS, convolve_stereo, gate_env, hp, lp, make_ir, new_track, pan_gains, peak_eq,
+    N, SR, STEMS, convolve_stereo, fr, gate_env, hp, lp, make_ir, new_track, pan_gains, peak_eq,
     rng, secs, shelf_low, smooth_random, write,
 )
 
-R = rng(70)
-TRIP = 60 / 70 / 3  # triplet-eighth at 70 bpm (0.2857 s)
+R = rng(66)
+TRIP = 60 / 66 / 3  # triplet-eighth at 66 bpm (0.303 s)
 
 notes = []  # (t, midi, vel, dur)
 pads = []   # (t0, t1, [midis], level)
@@ -42,7 +42,7 @@ def arp(t0, t1, ms, v, step=TRIP, start=0):
         k += 1
 
 
-def mel(t0, items, v, octave_double=False, until=None):
+def mel(t0, items, v, octave_double=False):
     for dt, m, d in items:
         add(t0 + dt, m, v, d + 0.12)
         if octave_double:
@@ -51,7 +51,7 @@ def mel(t0, items, v, octave_double=False, until=None):
 
 def seg(t0, t1, bass, arp_ms, mel_items, v_arp, v_mel, pad=None, pad_lvl=0.0, octave=False, step=TRIP,
         bass_v=None):
-    for b in (bass if isinstance(bass, (list, tuple)) else [bass]):
+    for b in bass:
         add(t0, b, bass_v if bass_v is not None else v_arp * 1.1, t1 - t0 + 0.1)
     if arp_ms:
         arp(t0 + step, t1, arp_ms, v_arp, step)
@@ -61,80 +61,97 @@ def seg(t0, t1, bass, arp_ms, mel_items, v_arp, v_mel, pad=None, pad_lvl=0.0, oc
 
 
 # ------------------------------------------------------------------ SCORE
-# Intro 0-7.7: soft, sparse (rain, scooter, knock, door)
-chord(0.30, [41, 48], 0.4, 4.75, roll=0.15)
-mel(0.0, [(0.95, 69, 3.8), (1.8, 72, 2.9), (2.62, 67, 2.1), (3.42, 65, 1.3)], 0.36)
-# door opens 4.70: Bbmaj9 warmth
-chord(4.72, [34, 41], 0.4, 6.45, roll=0.12)
-chord(4.92, [57, 60, 62], 0.28, 6.45, roll=0.06)
-mel(0.0, [(5.3, 74, 1.1), (5.95, 72, 0.5)], 0.36)
-# 6.45 Csus4 -> C, pickup into theme
-chord(6.45, [36, 43], 0.38, 7.72, roll=0.12)
-chord(6.6, [53, 55, 60], 0.26, 7.05)
-chord(7.05, [52, 55, 60], 0.26, 7.72)
-mel(0.0, [(7.3, 67, 0.4)], 0.34)
-
-# Theme 7.7-16.67: arpeggiated, melody "A C | G E | F A | D C | A C | Bb A | G"
-TH = 0.36
-ML = 0.42
-seg(7.70, 9.40, [29, 41], [48, 53, 57, 60, 57, 53], [(0, 69, 0.85), (0.86, 72, 0.84)], TH, ML, [53, 57, 60, 65], 1.0)
-seg(9.40, 11.33, [28, 40], [48, 55, 60, 64, 60, 55], [(0, 67, 1.0), (1.0, 64, 0.93)], TH, ML, [52, 55, 60, 67], 1.0)
-seg(11.33, 12.07, [26, 38], [45, 50, 53, 57, 53, 50], [(0, 65, 0.37), (0.37, 69, 0.37)], TH, ML, [50, 53, 57, 65], 1.0)
-seg(12.07, 13.77, [34, 46], [46, 53, 57, 62, 57, 53], [(0, 74, 0.85), (0.85, 72, 0.85)], TH, ML, [50, 53, 57, 62], 1.0)
-seg(13.77, 15.10, [33, 45], [45, 48, 53, 60, 53, 48], [(0, 69, 0.66), (0.66, 72, 0.67)], TH, ML, [48, 53, 57, 60], 1.0)
-seg(15.10, 16.00, [31, 43], [43, 50, 53, 58, 53, 50], [(0, 70, 0.45), (0.45, 69, 0.45)], TH, ML, [50, 53, 58, 62], 1.0)
-seg(16.00, 16.67, [36, 48], [43, 48, 52, 58, 52, 48], [(0, 67, 0.67)], TH, ML, [52, 55, 58, 64], 1.0)
-# Shop 16.67-18.4: thinning, unresolved, then hard stop at 18.4
-seg(16.67, 17.60, [34, 46], [53, 57, 62, 65], [(0, 74, 0.9)], 0.28, 0.33, [50, 53, 57, 62], 0.8, step=0.43)
-seg(17.60, 18.60, [31, 43], [], [(0.0, 69, 0.8)], 0.25, 0.27, [50, 55, 58, 62], 0.7)
-chord(17.62, [58, 62], 0.2, 18.6)
-
-# Sad 19.67-25.0: sparse low notes
-chord(19.95, [38, 45], 0.34, 21.6, roll=0.08)
-add(20.95, 53, 0.2, 0.9)
-chord(21.6, [34, 41], 0.32, 22.85, roll=0.08)
-add(22.25, 50, 0.18, 0.7)
-chord(22.85, [31, 38], 0.32, 24.1, roll=0.08)
-add(23.55, 58, 0.18, 0.6)
-chord(24.1, [33, 40, 45], 0.31, 25.02, roll=0.08)
-add(24.55, 61, 0.16, 0.5)  # C# - the A major colour before the flashback
-
-# Flashback 25.0-26.67: tender theme, high and soft
-seg(25.00, 25.85, [41], [65, 69, 72, 77], [(0, 81, 0.42), (0.43, 84, 0.42)], 0.24, 0.3, [57, 60, 65], 0.5)
-seg(25.85, 26.67, [40], [64, 67, 72, 76], [(0, 79, 0.82)], 0.24, 0.3, [55, 60, 64], 0.5)
-
-# Build 26.67-36.67
-seg(26.67, 28.24, [26, 38], [50, 53, 57, 60, 57, 53], [(0.1, 65, 0.7), (0.8, 69, 0.77)], 0.27, 0.32, None)
-seg(28.24, 29.10, [34, 46], [46, 53, 57, 62, 57, 53], [(0, 74, 0.43), (0.43, 72, 0.43)], 0.3, 0.35, [50, 53, 57, 62], 0.45)
-seg(29.10, 30.00, [31, 43], [43, 50, 53, 58, 53, 50], [(0, 70, 0.45), (0.45, 69, 0.45)], 0.31, 0.36, [50, 53, 58, 62], 0.55)
-seg(30.00, 31.55, [29, 41], [48, 53, 57, 60, 65, 60, 57, 53], [(0.24, 72, 0.65), (0.9, 77, 0.65)], 0.33, 0.4,
-    [53, 57, 60, 65], 0.65)
-seg(31.55, 32.50, [28, 40], [48, 55, 60, 64, 67, 64, 60, 55], [(0, 79, 0.47), (0.47, 76, 0.48)], 0.35, 0.43,
-    [52, 55, 60, 64], 0.75)
-seg(32.50, 33.30, [26, 38], [50, 57, 60, 65, 69, 65, 60, 57], [(0, 77, 0.4), (0.4, 81, 0.4)], 0.37, 0.46,
-    [53, 57, 60, 65], 0.85)
-seg(33.30, 33.93, [34, 46], [46, 53, 58, 62, 65, 62, 58, 53], [(0, 74, 0.63)], 0.4, 0.5, [53, 58, 62, 65], 0.95)
-# Peak 33.93-36.67 "Thank you for 156 Fridays"
-seg(33.93, 34.90, [33, 45], [45, 53, 57, 60, 65, 60, 57, 53], [(0, 81, 0.48), (0.48, 84, 0.49)], 0.45, 0.6,
-    [53, 57, 60, 65, 69], 1.15, octave=True)
-seg(34.90, 35.80, [34, 41], [46, 53, 57, 60, 62, 60, 57, 53], [(0, 86, 0.45), (0.45, 84, 0.45)], 0.45, 0.6,
-    [53, 57, 60, 62, 69], 1.2, octave=True)
-seg(35.80, 36.67, [36, 43], [48, 55, 58, 60, 65, 60, 58, 55], [(0, 79, 0.87)], 0.43, 0.56,
-    [55, 58, 60, 65], 1.1, octave=True)
-# Memory 36.67-38.83
-seg(36.67, 37.75, [26, 38], [50, 57, 60, 64, 65, 64, 60, 57], [(0, 77, 0.54), (0.54, 76, 0.54)], 0.4, 0.5,
-    [53, 57, 60, 64], 1.0, octave=True)
-seg(37.75, 38.83, [34, 46], [46, 53, 57, 62, 65, 62, 57, 53], [(0, 74, 0.54), (0.54, 72, 0.54)], 0.38, 0.47,
-    [50, 53, 57, 62], 0.9, octave=True)
-# Final 38.83-42.5: warm resolution, held Fadd9, fading out
-chord(38.85, [29, 41, 48], 0.42, 42.6, roll=0.06)
-chord(38.98, [57, 60, 67], 0.3, 42.6, roll=0.07)
-add(38.86, 69, 0.42, 3.7)
-add(38.87, 81, 0.3, 3.7)
-for k, (dt, m) in enumerate(((0.75, 72), (1.2, 77), (1.65, 79), (2.15, 81))):
-    add(38.85 + dt, m, 0.24 - 0.02 * k, 3.6 - dt)
-chord(40.55, [53, 60, 65, 69], 0.2, 42.6, roll=0.09)
-pads.append((38.83, 42.5, [41, 53, 57, 60, 67], 0.9))
+# A. Lonely hook 0.25-5.17 (D minor, very sparse)
+chord(0.25, [38, 45], 0.34, 3.0, roll=0.15)                          # Dm open fifth
+mel(0.0, [(1.05, 74, 0.8), (1.85, 72, 0.6), (2.5, 69, 0.45)], 0.28)  # D C A: the lonely motif
+chord(3.0, [34, 41], 0.31, 5.17, roll=0.12)                          # Bbmaj7 (phone)
+chord(3.2, [57, 62, 65], 0.2, 5.17, roll=0.07)
+add(fr(121) + 0.02, 79, 0.25, 1.0)                                   # 'someone texted back': a questioning
+add(fr(121) + 0.32, 81, 0.23, 0.7)                                   # high G-A (Bb6/9 colour)
+# Danny's photo 5.17-7.73: tender memory (Fmaj7, high and soft)
+chord(fr(155), [41, 48], 0.3, 7.73, roll=0.1)
+chord(fr(155) + 0.2, [57, 60, 64], 0.2, 7.73, roll=0.08)
+mel(0.0, [(5.6, 81, 0.4), (6.05, 79, 0.35), (6.45, 77, 0.35), (6.9, 76, 0.3), (7.3, 74, 0.4)], 0.27)
+pads.append((5.17, 7.73, [53, 57, 60, 64], 0.45))
+# B. Every year she sends it 7.73-13.73: one chord per line, sparse
+chord(7.73, [38, 50], 0.3, 9.3, roll=0.1)
+chord(8.0, [57, 62, 65], 0.19, 9.3, roll=0.07)
+mel(0.0, [(8.55, 74, 0.45), (9.0, 72, 0.3)], 0.25)
+chord(9.3, [34, 46], 0.3, 10.85, roll=0.1)
+chord(9.5, [53, 57, 62], 0.19, 10.85, roll=0.07)
+mel(0.0, [(9.95, 77, 0.45), (10.4, 76, 0.4)], 0.25)
+chord(10.85, [31, 43], 0.29, fr(368), roll=0.1)                      # Gm7 (typing)
+chord(11.05, [53, 58, 62], 0.18, fr(368), roll=0.07)
+add(11.65, 74, 0.24, 0.55)
+chord(fr(368), [36, 43], 0.28, fr(400), roll=0.1)                    # Csus4 at 'sent' ...
+chord(fr(368) + 0.03, [53, 55, 60], 0.17, 12.95, roll=0.06)
+add(fr(368) + 0.02, 79, 0.22, 0.6)
+add(12.95, 52, 0.16, fr(400) - 12.95)                                # ... -> C
+add(fr(400) + 0.02, 69, 0.21, 0.4)                                   # second 'sent'
+pads.append((9.3, 13.73, [50, 53, 57], 0.18))
+# C. Montage: a low chord on each 'Year' cut
+chord(fr(412), [38, 45], 0.32, fr(463), roll=0.08)                   # Year one: Dm
+chord(fr(412) + 0.25, [62, 65, 69], 0.17, fr(463), roll=0.08)
+chord(fr(463), [34, 41], 0.31, fr(505), roll=0.08)                   # Year two: Bbmaj7
+chord(fr(463) + 0.2, [57, 62], 0.17, fr(505), roll=0.08)
+chord(fr(505), [31, 38], 0.31, fr(616), roll=0.08)                   # Year three: Gm9, snow
+chord(fr(505) + 0.2, [58, 62, 69], 0.17, fr(616), roll=0.09)
+mel(0.0, [(17.7, 81, 0.9), (18.55, 79, 0.8), (19.35, 74, 0.6), (19.9, 77, 0.6)], 0.19)
+pads.append((16.83, 20.5, [62, 69, 74], 0.3))
+chord(fr(616), [33, 40], 0.3, 22.42, roll=0.08)                      # Year four: Asus4, tension
+chord(fr(616) + 0.18, [57, 62, 64], 0.17, 22.42, roll=0.08)
+add(21.45, 76, 0.16, 0.9)
+pads.append((20.53, 22.42, [57, 62, 64], 0.25))
+# -- silence: buzz at 22.50, pop at 23.567 --
+# D. Hope after 'Thank you, Mom' 23.6-31.5: rising, the arpeggios come in
+chord(23.62, [34, 41], 0.33, fr(745), roll=0.1)                      # Bbadd9
+chord(23.66, [58, 60, 62, 65], 0.23, fr(745), roll=0.07)
+mel(0.0, [(24.38, 77, 0.2), (24.58, 79, 0.25)], 0.27)
+pads.append((23.62, 24.83, [53, 58, 62], 0.35))
+seg(fr(745), 26.05, [33, 45], [53, 57, 60, 65, 60, 57], [(0.0, 81, 0.75), (0.75, 79, 0.4)], 0.22, 0.31,
+    [53, 57, 60, 65], 0.45, step=0.32)                               # F/A, hands shaking
+seg(26.05, 26.62, [31, 43], [50, 53, 58, 62], [(0.0, 82, 0.3), (0.3, 81, 0.25)], 0.23, 0.31,
+    [50, 53, 58, 62], 0.5, step=0.3)                                 # Gm7 'She called'
+seg(26.62, 27.0, [36, 48], [52, 55, 58], [(0.0, 79, 0.35)], 0.23, 0.3, [52, 55, 58, 64], 0.5, step=0.15)  # C7
+seg(27.0, 28.5, [29, 41], [48, 53, 57, 60, 57, 53], [(0.02, 81, 0.7), (0.75, 84, 0.7)], 0.26, 0.34,
+    [53, 57, 60, 65], 0.6)                                           # F: Leo
+seg(28.5, 29.9, [28, 40], [48, 55, 60, 64, 60, 55], [(0.0, 79, 0.7), (0.7, 76, 0.6)], 0.27, 0.34,
+    [52, 55, 60, 64], 0.65)                                          # C/E
+seg(29.9, 30.7, [26, 38], [50, 53, 57, 60, 57, 53], [(0.0, 77, 0.4), (0.4, 81, 0.4)], 0.28, 0.36,
+    [50, 53, 57, 60], 0.7)                                           # Dm7 'I read every message'
+seg(30.7, 31.5, [34, 46], [46, 53, 57, 62, 57, 53], [(0.0, 86, 0.75)], 0.29, 0.37,
+    [50, 53, 57, 62], 0.75)                                          # Bbmaj7 ... drops out at 31.5
+# E. Foster lines 31.5-37.8: almost nothing (a faint held A/D, one far note on 'I just...')
+pads.append((31.9, 37.0, [57, 62], 0.1))
+add(35.0, 81, 0.12, 1.2)
+# rising pickup into golden (37.0-37.83)
+pads.append((37.0, 37.83, [53, 57, 60, 65], 0.55))
+mel(0.0, [(37.3, 72, 0.25), (37.58, 76, 0.25)], 0.2)
+# F. Golden bloom from f1135: F major theme, arpeggios, strings
+G = fr(1135)
+seg(G, 39.07, [29, 41], [48, 53, 57, 60, 65, 60, 57, 53], [(0.0, 81, 0.6), (0.6, 84, 0.6)], 0.34, 0.44,
+    [53, 57, 60, 65], 1.0, step=0.28)                                # F
+seg(39.07, 40.17, [28, 40], [48, 55, 60, 64, 67, 64, 60, 55], [(0.0, 79, 0.55), (0.55, 76, 0.55)], 0.34, 0.44,
+    [52, 55, 60, 64], 1.0, step=0.28)                                # C/E (dinner)
+seg(40.17, 41.25, [26, 38], [50, 57, 60, 65, 69, 65, 60, 57], [(0.0, 77, 0.5), (0.5, 81, 0.55)], 0.35, 0.45,
+    [53, 57, 60, 65], 1.05, step=0.28)                               # Dm7 (two cakes)
+seg(41.25, 42.33, [34, 46], [46, 53, 57, 62, 65, 62, 57, 53], [(0.0, 86, 0.5), (0.5, 84, 0.55)], 0.36, 0.47,
+    [50, 53, 57, 62], 1.1, octave=True, step=0.28)                   # Bbmaj7
+seg(42.33, 43.27, [33, 45], [45, 53, 57, 60, 65, 60, 57, 53], [(0.0, 81, 0.45), (0.45, 79, 0.45)], 0.32, 0.42,
+    [53, 57, 60, 65], 0.95, octave=True, step=0.28)                  # F/A 'One for Danny'
+seg(43.27, 43.9, [31, 43], [50, 53, 58, 62], [(0.0, 82, 0.3), (0.3, 81, 0.3)], 0.32, 0.42,
+    [50, 53, 58, 62], 0.95, step=0.28)                               # Gm7 'and one for Leo'
+seg(43.9, 44.5, [36, 48], [52, 55, 58, 60], [(0.0, 79, 0.55)], 0.31, 0.4, [52, 55, 58, 64], 0.9, step=0.2)  # C7
+# G. End card 44.5-47.5: resolution on Fadd9, a small rising figure, fading
+E = 44.5
+chord(E, [29, 41, 48], 0.42, 47.6, roll=0.06)
+chord(E + 0.13, [57, 60, 67], 0.3, 47.6, roll=0.07)
+add(E + 0.01, 69, 0.4, 3.0)
+add(E + 0.02, 81, 0.32, 3.0)
+for k, (dt, m) in enumerate(((0.7, 72), (1.12, 77), (1.55, 79), (2.0, 81))):
+    add(E + dt, m, 0.24 - 0.02 * k, 3.0 - dt)
+chord(E + 1.5, [53, 60, 65, 69], 0.18, 47.6, roll=0.09)
+pads.append((E, 47.5, [41, 53, 57, 60, 67], 0.85))
 
 
 # ------------------------------------------------------------------ PIANO SYNTH
@@ -250,13 +267,14 @@ wet_s = convolve_stereo(strings, ir)
 sp = 0.0045  # pad level vs piano (light, ~8 dB under the piano)
 music = piano * 0.85 + wet_p * 0.17 + strings * sp * 0.65 + wet_s * sp * 0.55
 
-# structure envelope: sharp stop at 18.40, silence until 19.80, fade out by 42.45
+# structure envelope: silence for the buzz (22.42-23.58), level shaping, tail fade by 47.4
 t = np.arange(N) / SR
 envm = np.ones(N)
-envm *= 1 - gate_env(N, 18.40, 19.80, 0.03, 0.02)
-# keep the emotional peak under the longest phrases slightly lower so the words stay on top
-envm *= 1 - (1 - 10 ** (-2.5 / 20)) * gate_env(N, 33.75, 38.65, 0.6, 0.6)
-fo = np.clip((42.45 - t) / (42.45 - 40.9), 0, 1)
+envm *= 1 - gate_env(N, 22.42, 23.58, 0.05, 0.02)
+# the sparse lonely first half and the hope build are lifted so they stay clearly audible under the voice
+envm *= 1 + (10 ** (5.0 / 20) - 1) * gate_env(N, -1.0, 22.6, 0.01, 0.2)
+envm *= 1 + (10 ** (2.0 / 20) - 1) * gate_env(N, 23.5, 32.5, 0.05, 0.8)
+fo = np.clip((47.4 - t) / (47.4 - 46.4), 0, 1)
 envm *= (0.5 - 0.5 * np.cos(np.pi * fo))
 music *= envm[:, None]
 music -= music.mean(axis=0)

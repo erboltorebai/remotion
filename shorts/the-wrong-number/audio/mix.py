@@ -1,6 +1,6 @@
 """Final mix: voice (unchanged, centre) + SFX beds/spots + ducked piano score.
 
-Outputs (48 kHz, stereo, 24-bit PCM, exactly 42.500 s, -14 LUFS integrated, TP <= -1 dBTP):
+Outputs (48 kHz, stereo, 24-bit PCM, exactly 47.500 s, -14 LUFS integrated, TP <= -1 dBTP):
   video/public/audio/mix_music.wav
   video/public/audio/mix_nomusic.wav
 Stems at mix level: audio/stems/mix_*.wav
@@ -12,8 +12,8 @@ import numpy as np
 from scipy import ndimage, signal
 
 from common import (
-    BUILD, N, PUBLIC_AUDIO, SR, STEMS, VOICE_OFFSET_S, bp, db, integrated_lufs, peak_eq, read, secs, undb,
-    write,
+    BUILD, N, PUBLIC_AUDIO, REF_LUFS, SR, STEMS, VOICE_OFFSET_S, bp, db, integrated_lufs, peak_eq, read, secs,
+    undb, write,
 )
 
 TARGET_LUFS = -14.0
@@ -62,27 +62,24 @@ BED_DUCK_DB = -3.0
 music_duck = undb(MUSIC_DUCK_DB * duck_ctrl)
 bed_duck = undb(BED_DUCK_DB * duck_ctrl)
 
-PHRASES = [
-    (0.2, 1.18), (1.38, 2.28), (2.43, 3.3), (3.45, 4.36), (4.71, 6.6), (6.75, 7.58), (7.98, 9.31),
-    (9.51, 11.12), (11.27, 11.89), (12.14, 13.68), (13.83, 15.04), (15.19, 16.59), (17.19, 18.11),
-    (18.46, 19.51), (20.11, 21.2), (21.35, 22.26), (22.86, 23.43), (23.63, 24.8), (25.05, 26.41),
-    (26.76, 28.04), (28.24, 29.89), (30.24, 31.35), (31.55, 33.53), (33.93, 36.58), (36.88, 38.58),
+PHRASES = [  # from video/src/wrong/timing.ts (seconds, voice offset included)
+    (0.2, 2.88), (3.23, 3.82), (4.02, 5.13), (5.63, 7.4), (7.65, 10.85), (11.15, 12.37), (12.57, 13.28),
+    (13.73, 14.39), (14.54, 15.23), (15.48, 16.2), (16.35, 16.83), (17.08, 20.52), (21.02, 21.85), (22.2, 23.12),
+    (23.57, 24.33), (24.93, 25.9), (26.05, 26.93), (27.33, 29.82), (30.02, 31.27), (31.57, 32.82), (33.02, 34.69),
+    (34.99, 35.54), (35.89, 37.15), (37.85, 39.76), (40.16, 42.13), (42.33, 43.13), (43.38, 44.11),
 ]
 
 # ------------------------------------------------------------------ levels (relative to the voice)
 Lv = integrated_lufs(voice_st)
 Lm = integrated_lufs(music)
-Lb = integrated_lufs(beds)
-voice_pk = db(np.abs(voice).max())
-spot_pk = db(np.abs(spots).max())
-# music: un-ducked integrated loudness 9 LU under the voice (a conventional bed sits ~12 LU under)
-g_music = undb((Lv - 9.0) - Lm)
-# beds: ~21 LU under the voice (6 dB under a normal ambience level)
-g_beds = undb((Lv - 21.0) - Lb)
-# spots: loudest spot (door knock) peaks ~10 dB under the voice peak
-g_spots = undb((voice_pk - 10.0) - spot_pk)
-print(f"voice {Lv:.1f} LUFS, music {Lm:.1f}, beds {Lb:.1f}; gains music {db(g_music):+.1f} dB, "
-      f"beds {db(g_beds):+.1f} dB, spots {db(g_spots):+.1f} dB")
+# music: un-ducked integrated loudness 8 LU under the voice
+g_music = undb((Lv - 8.0) - Lm)
+# SFX stems were levelled in sfx.py against REF_LUFS (= "the voice"): one gain maps REF to the voice loudness.
+# Spots: featured events sit ~6-13 LU under the voice (the buzz ~3 LU under); beds ~16-31 LU under.
+g_sfx = undb(Lv - REF_LUFS)
+g_beds = g_sfx
+g_spots = g_sfx
+print(f"voice {Lv:.1f} LUFS, music {Lm:.1f}; gains music {db(g_music):+.1f} dB, sfx {db(g_sfx):+.1f} dB")
 
 
 def ms_width(x, w):
@@ -99,16 +96,23 @@ mus = ms_width(music_dyn, 1.1) * g_music * music_duck[:, None]
 bed = ms_width(beds, 1.15) * g_beds * bed_duck[:, None]
 spt = spots * g_spots
 
-# phrase-adaptive trim: soft-spoken lines (e.g. the end of the letter) get up to 5 dB extra
-# music attenuation so the score's voice band stays >= 14 dB under the words.
+# phrase-adaptive trim: per phrase, extra music attenuation (up to 6 dB) so that the score's voice band sits
+# >= 14 dB under the words on average and >= 6 dB under them in 80 % of the 100 ms windows.
 vb_v = bp(voice, 300, 4000, 4)
 vb_m = bp(mus.mean(axis=1), 300, 4000, 4)
 trim_db = np.zeros(N)
 tt = np.arange(N) / SR
+w100 = secs(0.1)
 for a, b in PHRASES:
     s_, e_ = secs(a), secs(b)
-    need = (db(np.sqrt(np.mean(vb_m[s_:e_] ** 2))) - (db(np.sqrt(np.mean(vb_v[s_:e_] ** 2))) - 14.0))
-    need = float(np.clip(need, 0, 5))
+    mean_snr = db(np.sqrt(np.mean(vb_v[s_:e_] ** 2))) - db(np.sqrt(np.mean(vb_m[s_:e_] ** 2)))
+    win = []
+    for j in range(s_, e_ - w100, w100 // 2):
+        ve = db(np.sqrt(np.mean(vb_v[j:j + w100] ** 2)))
+        if ve > -40:
+            win.append(ve - db(np.sqrt(np.mean(vb_m[j:j + w100] ** 2))))
+    p20 = np.percentile(win, 20) if win else 99
+    need = float(np.clip(max(14.0 - mean_snr, 6.0 - p20), 0, 6))
     if need > 0:
         ramp = np.clip(np.minimum(tt - (a - 0.35), (b + 0.35) - tt) / 0.3, 0, 1)
         trim_db = np.minimum(trim_db, -need * (0.5 - 0.5 * np.cos(np.pi * ramp)))

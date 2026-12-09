@@ -1,70 +1,68 @@
-"""Synthesized SFX + ambience beds for "The Same Order Every Friday".
+"""Synthesized SFX + ambience beds for "The Wrong Number".
 
 Writes:
-  stems/sfx_beds.wav   continuous ambiences (rain, room tone, shop, wind, crickets ...)
-  stems/sfx_spots.wav  discrete events (scooter, steps, knocks, door, clinks, ticks ...)
+  stems/sfx_beds.wav   continuous ambiences (rain, room tones, snow hush, city, birds, candle ...)
+  stems/sfx_spots.wav  discrete events (taps, bubble, swooshes, year hits, buzz, pop, ring, door, clinks, blow ...)
   stems/sfx.wav        sum of both
-All 48 kHz stereo float. Every event gets short raised-cosine fades (see common.place).
+All 48 kHz stereo float. Every level is given relative to the voice ("rel", in LU): spots by their momentary
+(400 ms) maximum, beds by their integrated loudness, against common.REF_LUFS (mix.py maps REF -> voice).
 """
 import numpy as np
+from scipy import signal as sg
 
 from common import (
-    N, SR, bp, brown, convolve_stereo, env_points, expdecay, fades, gate_env, hp, lp,
-    make_ir, new_track, peak_eq, pink, place, resonator, rng, secs, smooth_random,
-    stereo_widen, t_axis, white, write, STEMS,
+    N, REF_LUFS, SR, STEMS, as_stereo, bp, brown, convolve_stereo, env_points, expdecay, fades, fr, hp,
+    integrated_lufs, lp, make_ir, momentary_max, new_track, pan_gains, peak_eq, pink, resonator, rng,
+    secs, smooth_random, stereo_widen, t_axis, undb, white, write,
 )
-
 from common import place as _place
-
-EVENTS = []
-
-
-def place(track, sig, t, gain=1.0, pan=0.0, fin=0.002, fout=0.01):
-    if track is spots:
-        EVENTS.append((t, 20 * np.log10(np.abs(sig).max() * gain + 1e-12)))
-    _place(track, sig, t, gain, pan, fin, fout)
-
 
 beds = new_track()
 spots = new_track()
-R = rng(1234)
+CUES = []  # (t, rel, label)
 
-# shared spaces
-IR_PORCH = make_ir(rt60=0.45, seed=11, bright=7000, width=0.8)
-IR_ROOM = make_ir(rt60=0.6, seed=12, bright=6000, width=0.7)
-IR_SHOP = make_ir(rt60=0.9, seed=13, bright=6500, width=0.9)
-IR_EMPTY = make_ir(rt60=1.3, seed=14, bright=5000, width=1.0)
+IR_ROOM = make_ir(rt60=0.55, seed=12, bright=6000, width=0.7)
+IR_KITCHEN = make_ir(rt60=0.75, seed=16, bright=6500, width=0.8)
+IR_EMPTY = make_ir(rt60=1.4, seed=14, bright=5000, width=1.0)
 IR_HALL = make_ir(rt60=2.6, seed=15, bright=8000, width=1.0)
+IR_OUT = make_ir(rt60=1.1, seed=17, bright=7000, width=1.0, early=False)
 
 
-def resonator_tv(x, f_arr, q, block=256):
-    """Resonator with slowly time-varying centre frequency (block-wise, state carried)."""
-    from scipy import signal as sg
-    out = np.zeros_like(x)
-    zi = np.zeros(2)
-    for i in range(0, len(x), block):
-        b, a = sg.iirpeak(float(f_arr[i]), q, fs=SR)
-        out[i:i + block], zi = sg.lfilter(b, a, x[i:i + block], zi=zi)
-    return out
+# ------------------------------------------------------------------ placement helpers
+def pan_st(x, pan):
+    if x.ndim == 1:
+        gl, gr = pan_gains(pan)
+        return np.stack([x * gl, x * gr], axis=1)
+    if pan == 0.0:
+        return x
+    th = (pan + 1) * np.pi / 4
+    return x * np.array([np.cos(th), np.sin(th)]) * np.sqrt(2)
+
+
+def put(sig, t, rel, label, pan=0.0, fin=0.002, fout=0.01, log=True):
+    """Spot event at t (s), scaled so its momentary max loudness is `rel` LU relative to the voice."""
+    s = pan_st(fades(sig, fin, fout), pan)
+    g = undb(REF_LUFS + rel - momentary_max(s))
+    if log:
+        CUES.append((t, rel, label))
+    _place(spots, s, t, g, 0.0, 0.0, 0.0)
+
+
+def bed(sig, t, rel, env=None, fin=0.02, fout=0.05):
+    """Ambience segment at t (s): integrated loudness of the full-level signal = `rel` LU vs voice.
+    env: list of (time_s, linear gain) relative to segment start."""
+    s = as_stereo(sig)
+    g = undb(REF_LUFS + rel - integrated_lufs(s))
+    if env is not None:
+        s = s * env_points(len(s), env)[:, None]
+    _place(beds, s, t, g, 0.0, fin, fout)
 
 
 def with_space(x, ir, wet):
-    dry = np.stack([x, x], axis=1) if x.ndim == 1 else x
+    dry = as_stereo(x)
     tail = len(ir)
     padded = np.concatenate([dry, np.zeros((tail, 2))])
-    w = convolve_stereo(padded, ir)
-    return np.concatenate([dry, np.zeros((tail, 2))]) * (1 - wet * 0.5) + w * wet
-
-
-def place_st(track, sig, t, gain=1.0, pan=0.0, fin=0.002, fout=0.02):
-    """Place stereo (after panning a mono source first if needed)."""
-    if sig.ndim == 1:
-        place(track, sig, t, gain, pan, fin, fout)
-        return
-    if pan != 0.0:
-        th = (pan + 1) * np.pi / 4
-        sig = sig * np.array([np.cos(th), np.sin(th)]) * np.sqrt(2)
-    place(track, sig, t, gain, 0.0, fin, fout)
+    return padded * (1 - wet * 0.5) + convolve_stereo(padded, ir) * wet
 
 
 def modes(freqs, amps, taus, length, seed, detune=0.02):
@@ -82,278 +80,239 @@ def burst(length, lo, hi, tau, seed):
     return bp(white(n, seed), lo, hi) * expdecay(n, tau)
 
 
-# =============================================================== RAIN
-def rain_layer(dur, seed, density=140, muffled=False):
+def resonator_tv(x, f_arr, q, block=256):
+    """Resonator with slowly time-varying centre frequency (block-wise, state carried)."""
+    out = np.zeros_like(x)
+    zi = np.zeros(2)
+    for i in range(0, len(x), block):
+        b, a = sg.iirpeak(float(np.clip(f_arr[i], 30, SR * 0.45)), q, fs=SR)
+        out[i:i + block], zi = sg.lfilter(b, a, x[i:i + block], zi=zi)
+    return out
+
+
+def add_click(out, i, d, pan):
+    """Add a short mono grain d into stereo buffer out at sample i, panned."""
+    L = min(len(d), len(out) - i)
+    if L <= 0:
+        return
+    th = (pan + 1) * np.pi / 4
+    out[i:i + L, 0] += d[:L] * np.cos(th) * 1.4
+    out[i:i + L, 1] += d[:L] * np.sin(th) * 1.4
+
+
+# =============================================================== AMBIENCE GENERATORS
+def rain_window(dur, seed, density=90):
+    """Rain on the window heard indoors: muffled hiss, drops, glass taps, low wash."""
     n = secs(dur)
     r = rng(seed)
-    hissL = pink(n, seed + 1)
-    hissR = pink(n, seed + 2)
     out = np.zeros((n, 2))
-    for ch, h in enumerate((hissL, hissR)):
-        h = bp(h, 400, 9000)
-        h = peak_eq(h, 3000, 3, 0.7)
-        mod = 1 + 0.12 * smooth_random(n, 0.4, seed + 10 + ch)
-        out[:, ch] = h * 0.05 * mod
-    # individual drops
-    count = int(dur * density)
-    for k in range(count):
-        t0 = r.uniform(0, dur - 0.05)
-        f = r.uniform(1500, 6500)
-        L = secs(0.012)
-        tt = t_axis(L)
+    for ch in range(2):
+        h = bp(pink(n, seed + 1 + ch), 300, 7000)
+        out[:, ch] = h * 0.05 * (1 + 0.15 * smooth_random(n, 0.35, seed + 10 + ch))
+    L = secs(0.012)
+    tt = t_axis(L)
+    for k in range(int(dur * density)):
+        f = r.uniform(1500, 5500)
         d = np.sin(2 * np.pi * f * tt) * np.exp(-tt / r.uniform(0.0015, 0.004))
         d += 0.5 * r.standard_normal(L) * np.exp(-tt / 0.001)
-        a = 0.035 * min(r.lognormal(0, 0.45), 2.5)
-        p = r.uniform(-0.9, 0.9)
-        i = secs(t0)
-        out[i:i + L, 0] += d * a * np.cos((p + 1) * np.pi / 4) * 1.4
-        out[i:i + L, 1] += d * a * np.sin((p + 1) * np.pi / 4) * 1.4
-    # gutter drips / puddle bubbles (Minnaert-like rising blips)
-    for k in range(int(dur * 2.5)):
-        t0 = r.uniform(0, dur - 0.1)
-        f0 = r.uniform(700, 1500)
-        L = secs(0.06)
-        tt = t_axis(L)
-        ph = 2 * np.pi * np.cumsum(f0 * (1 + 6 * tt)) / SR
-        d = np.sin(ph) * np.exp(-tt / 0.012) * np.clip(tt / 0.001, 0, 1)
-        a = 0.03 * r.uniform(0.4, 1.0)
-        p = r.uniform(-0.7, 0.7)
-        i = secs(t0)
-        out[i:i + L, 0] += d * a * np.cos((p + 1) * np.pi / 4) * 1.4
-        out[i:i + L, 1] += d * a * np.sin((p + 1) * np.pi / 4) * 1.4
-    wash = lp(brown(n, seed + 3), 250) * 0.03
+        add_click(out, secs(r.uniform(0, dur - 0.05)), d * 0.035 * min(r.lognormal(0, 0.45), 2.5),
+                  r.uniform(-0.9, 0.9))
+    wash = lp(brown(n, seed + 3), 250) * 0.035
     out += np.stack([wash, wash], axis=1)
-    if muffled:
-        out = lp(out, 1800, 2)
-        # glass taps
-        for k in range(int(dur * 9)):
-            t0 = r.uniform(0, dur - 0.03)
-            L = secs(0.02)
-            tt = t_axis(L)
-            f = r.uniform(2200, 3600)
-            d = np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.003) * 0.02 * r.uniform(0.3, 1)
-            p = r.uniform(-0.5, 0.5)
-            i = secs(t0)
-            out[i:i + L, 0] += d * np.cos((p + 1) * np.pi / 4)
-            out[i:i + L, 1] += d * np.sin((p + 1) * np.pi / 4)
+    out = lp(out, 1700, 2)
+    L = secs(0.02)
+    tt = t_axis(L)
+    for k in range(int(dur * 8)):  # glass taps
+        d = np.sin(2 * np.pi * r.uniform(2200, 3600) * tt) * np.exp(-tt / 0.003) * 0.02 * r.uniform(0.3, 1)
+        add_click(out, secs(r.uniform(0, dur - 0.03)), d, r.uniform(-0.5, 0.5))
     return out
 
 
-rain_out = rain_layer(9.8, 100)
-e = env_points(len(rain_out), [(0, 1), (7.73, 1), (9.25, 0.9), (9.55, 0.0), (9.8, 0)])
-place(beds, rain_out * e[:, None], 0.0, 1.0, fin=0.03, fout=0.05)
-
-rain_in = rain_layer(2.4, 200, density=90, muffled=True)
-e = env_points(len(rain_in), [(0, 0), (0.15, 1), (1.85, 1), (2.15, 0), (2.4, 0)])
-place(beds, rain_in * e[:, None], 9.3, 0.55, fin=0.05, fout=0.05)
-
-
-# =============================================================== ROOM TONES
-def room_tone(dur, seed, warm=True):
+def room_tone(dur, seed, warm=True, fridge=0.0):
     n = secs(dur)
+    t = t_axis(n)
     a = lp(brown(n, seed), 320 if warm else 220) * (0.03 if warm else 0.022)
     b = bp(pink(n, seed + 1), 200, 2500 if warm else 5000) * (0.006 if warm else 0.004)
-    return stereo_widen(a + b, seed, 0.6)
+    x = a + b
+    if fridge:
+        hum = lp(np.tanh(2.5 * np.sin(2 * np.pi * 60 * t)), 380) * 0.012 + np.sin(2 * np.pi * 120 * t) * 0.004
+        x += hum * fridge * (1 + 0.12 * smooth_random(n, 0.5, seed + 2))
+    return stereo_widen(x, seed, 0.6)
 
 
-# warm interior spilling out of the open door (4.75-7.73)
-rt = room_tone(3.2, 300)
-place(beds, rt * env_points(len(rt), [(0, 0), (0.5, 0.6), (2.6, 0.6), (3.2, 0)])[:, None], 4.75, 1.0)
-# warm room tone 9.4-16.67
-rt = room_tone(7.4, 310)
-place(beds, rt * env_points(len(rt), [(0, 0), (0.2, 1), (7.0, 1), (7.27, 0), (7.4, 0)])[:, None], 9.4, 1.0)
-# flashback 25.0-26.67 (warm, soft)
-rt = room_tone(1.8, 320)
-place(beds, rt * env_points(len(rt), [(0, 0), (0.4, 0.7), (1.5, 0.7), (1.75, 0), (1.8, 0)])[:, None], 25.0, 1.0)
-# golden memory 36.67-38.83 (very soft)
-rt = room_tone(2.25, 330)
-place(beds, rt * env_points(len(rt), [(0, 0), (0.4, 0.5), (1.9, 0.5), (2.2, 0), (2.25, 0)])[:, None], 36.67, 1.0)
-
-
-# =============================================================== SCOOTER (0-1.6)
-def scooter():
-    dur = 1.65
+def wind(dur, seed, cutoff=1700, whistle=0.0):
     n = secs(dur)
-    t = t_axis(n)
-    r = rng(400)
-    # firing rate: decelerating putter -> idle -> cut
-    rate = np.interp(t, [0, 0.9, 1.25, 1.65], [36, 23, 19, 15])
-    rate *= 1 + 0.06 * smooth_random(n, 12, 401)
-    ph = np.cumsum(rate) / SR
-    fires = np.where(np.diff(np.floor(ph)) > 0)[0]
-    pulses = np.zeros(n)
-    for i in fires:
-        if t[i] > 1.52:
-            continue
-        pulses[i] = r.uniform(0.65, 1.0)
-    kl = secs(0.03)
-    kt = t_axis(kl)
-    kernel = (0.6 * r.standard_normal(kl) * np.exp(-kt / 0.004) +
-              np.sin(2 * np.pi * 85 * kt) * np.exp(-kt / 0.012))
-    eng = np.convolve(pulses, kernel)[:n]
-    eng = 0.9 * resonator(eng, 160, 2.5) + 0.6 * resonator(eng, 430, 4) + 0.25 * lp(eng, 2200)
-    whine_f = np.interp(t, [0, 1.1, 1.65], [780, 420, 380])
-    whine = np.sin(2 * np.pi * np.cumsum(whine_f) / SR) * 0.03 * np.interp(t, [0, 1.1, 1.3], [1, 0.3, 0])
-    speed = np.interp(t, [0, 0.9, 1.35, 1.65], [1, 0.45, 0.0, 0.0])
-    tyre = bp(white(n, 402), 900, 6000) * 0.05 * speed
-    tyre += bp(white(n, 403), 200, 900) * 0.04 * speed  # wet road swish
-    x = eng * 0.5 + whine + tyre
-    dist = np.interp(t, [0, 0.8, 1.2], [0.25, 0.85, 1.0])
-    near = x * dist
-    far = lp(x, 1200) * (1 - dist)
-    x = near + far * 0.6
-    x = fades(x, 0.25, 0.08)
-    pan = np.interp(t, [0, 1.2], [-0.65, -0.05])
-    th = (pan + 1) * np.pi / 4
-    st = np.stack([x * np.cos(th), x * np.sin(th)], axis=1) * np.sqrt(2)
-    return st
-
-
-sc = scooter()
-place(spots, with_space(sc, IR_PORCH, 0.25), 0.0, 0.95, fin=0.2, fout=0.1)
-
-
-def squeak(dur=0.32, seed=410):
-    n = secs(dur)
-    t = t_axis(n)
-    f = np.interp(t, [0, dur], [2350, 2520]) * (1 + 0.006 * np.sin(2 * np.pi * 17 * t))
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    tone = np.sin(ph) + 0.25 * np.sin(2 * ph + 0.3) + 0.08 * np.sin(3 * ph)
-    am = 1 + 0.25 * smooth_random(n, 30, seed)
-    env = env_points(n, [(0, 0), (0.04, 1), (0.2, 0.8), (dur, 0)])
-    fr = bp(white(n, seed + 1), 2000, 5000) * 0.15
-    return (tone * am * 0.8 + fr) * env
-
-
-place(spots, with_space(squeak(), IR_PORCH, 0.35), 1.3, 0.055, pan=-0.1, fin=0.01, fout=0.05)
-
-
-# =============================================================== FOOTSTEPS (wood porch)
-def wood_step(seed, heavy=1.0):
-    r = rng(seed)
-    L = 0.25
-    heel = modes([92, 160, 238, 405, 690, 1150], [1, 0.7, 0.6, 0.35, 0.25, 0.12],
-                 [0.06, 0.045, 0.04, 0.025, 0.018, 0.01], L, seed)
-    heel += burst(L, 500, 3500, 0.004, seed + 1) * 0.8
-    heel += burst(L, 1200, 5000, 0.025, seed + 2) * 0.12  # wet sole
-    heel *= np.clip(t_axis(secs(L)) / 0.0015, 0, 1)
-    toe = modes([120, 210, 330, 560], [0.6, 0.5, 0.3, 0.2], [0.04, 0.03, 0.02, 0.012], L, seed + 3)
-    toe += burst(L, 700, 4000, 0.003, seed + 4) * 0.4
-    toe *= np.clip(t_axis(secs(L)) / 0.0015, 0, 1)
-    out = np.zeros(secs(L + 0.08))
-    out[:len(heel)] += heel * heavy
-    d = secs(r.uniform(0.05, 0.075))
-    out[d:d + len(toe)] += toe * 0.45 * heavy
+    gust = 0.55 + 0.45 * smooth_random(n, 0.3, seed)
+    gust2 = 0.5 + 0.5 * smooth_random(n, 0.6, seed + 1)
+    out = np.zeros((n, 2))
+    for ch in range(2):
+        base = pink(n, seed + 10 + ch)
+        x = bp(base, 120, 380) * (0.6 + 0.4 * gust) + bp(base, 300, 800) * 0.6 * gust
+        x += bp(base, 700, cutoff) * 0.35 * gust ** 2
+        if whistle:
+            x += resonator_tv(base, 520 + 160 * gust2, 18) * whistle * gust ** 3
+        out[:, ch] = x * 0.04
     return out
 
 
-def creak(dur, seed, f_pts, res=(820, 1460, 2300)):
-    """Stick-slip creak: irregular pulse train through wood resonances."""
+def snow_hush(dur, seed):
+    """Snowy night through the glass: soft muffled wind, a high airy hush, very low rumble."""
+    n = secs(dur)
+    w = lp(wind(dur, seed, cutoff=1200, whistle=0.05), 1400)
+    air = np.stack([bp(pink(n, seed + 20), 3000, 9000), bp(pink(n, seed + 21), 3000, 9000)], axis=1)
+    air *= 0.006 * (0.7 + 0.3 * smooth_random(n, 0.25, seed + 22))[:, None]
+    return w + air
+
+
+def city_night(dur, seed):
+    """Leo's studio: distant city traffic (rumble + a few far car passes), rain on the window, mini-fridge hum."""
     n = secs(dur)
     t = t_axis(n)
     r = rng(seed)
-    f = np.interp(t, np.linspace(0, dur, len(f_pts)), f_pts)
-    f *= 1 + 0.15 * smooth_random(n, 25, seed + 1)
-    ph = np.cumsum(f) / SR
-    idx = np.where(np.diff(np.floor(ph)) > 0)[0]
-    p = np.zeros(n)
-    p[idx] = r.uniform(0.5, 1.0, len(idx))
-    x = sum(resonator(p, fr, 9) * g for fr, g in zip(res, (1.0, 0.7, 0.4)))
-    x += lp(p, 600) * 0.6
-    x = bp(x, 250, 4500)
-    env = env_points(n, [(0, 0), (dur * 0.2, 1), (dur * 0.7, 0.8), (dur, 0)])
-    return x * env / (np.max(np.abs(x)) + 1e-9)
+    rumble = lp(brown(n, seed), 260) * 0.05 * (1 + 0.25 * smooth_random(n, 0.15, seed + 1))
+    out = stereo_widen(rumble, seed + 2, 0.7)
+    for k, (tc, p0, p1) in enumerate(((1.6, -0.7, 0.5), (4.3, 0.6, -0.4), (7.4, -0.5, 0.6))):
+        if tc > dur:
+            continue
+        e = np.exp(-((t - tc) / 1.0) ** 2)
+        cut = 450 + 1100 * e
+        car = resonator_tv(pink(n, seed + 10 + k), cut, 0.9, block=512) * 0.6 + bp(brown(n, seed + 20 + k), 60, 300)
+        car = lp(car, 1600) * e * 0.05
+        p = np.interp(t, [tc - 2, tc + 2], [p0, p1])
+        th = (p + 1) * np.pi / 4
+        out += np.stack([car * np.cos(th), car * np.sin(th)], axis=1)
+    out += rain_window(dur, seed + 50, density=60) * 0.7
+    hum = lp(np.tanh(2.2 * np.sin(2 * np.pi * 50 * t)), 420) * 0.008 + np.sin(2 * np.pi * 100 * t) * 0.003
+    out += np.stack([hum * 1.0, hum * 0.6], axis=1)
+    return out
 
 
-steps = [(1.63, -0.2, 0.8), (1.93, -0.12, 0.9), (2.23, -0.05, 1.0), (2.53, 0.02, 1.0), (2.83, 0.06, 0.85)]
-for k, (tt, p, g) in enumerate(steps):
-    s = wood_step(500 + k * 7, g)
-    place(spots, with_space(s, IR_PORCH, 0.3), tt, 0.11, pan=p)
-place(spots, creak(0.22, 560, [140, 220, 170]), 2.27, 0.06, pan=0.0, fin=0.02, fout=0.05)
-
-
-# =============================================================== KNOCKS
-def rap(seed, strength=1.0):
-    L = 0.3
-    x = modes([108, 182, 262, 395, 615, 980, 1480], [1, 0.85, 0.7, 0.5, 0.35, 0.22, 0.12],
-              [0.09, 0.07, 0.05, 0.035, 0.022, 0.014, 0.009], L, seed)
-    x += burst(L, 1500, 6000, 0.0018, seed + 1) * 1.2 * strength  # knuckle click
-    x += modes([62], [0.8], [0.03], L, seed + 2)
-    x *= np.clip(t_axis(secs(L)) / 0.0008, 0, 1)
-    return x / np.abs(x).max() * strength
-
-
-def knock_pair(t, gain, pan, ir, wet, seed, lowpass=None, gap=0.125):
-    for k, (dt, s) in enumerate(((0.0, 1.0), (gap, 0.85))):
-        x = rap(seed + k * 3, s)
-        if lowpass:
-            x = lp(x, lowpass)
-        place(spots, with_space(x, ir, wet), t + dt, gain, pan=pan, fin=0.0005)
-
-
-knock_pair(3.85, 0.42, 0.05, IR_HALL, 0.22, 600)
-knock_pair(4.15, 0.45, 0.05, IR_HALL, 0.22, 610)
-
-
-# =============================================================== DOOR UNLATCH + CREAK
-def latch(seed, strength=1.0):
-    L = 0.12
-    x = modes([1850, 3120, 4410, 6230], [1, 0.7, 0.5, 0.3], [0.03, 0.02, 0.014, 0.01], L, seed, 0.05)
-    x += burst(L, 2000, 8000, 0.0015, seed + 1) * 1.5
-    x += modes([310, 520], [0.6, 0.4], [0.02, 0.015], L, seed + 2) * strength
-    x *= np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
-    return x * strength
-
-
-def door_open(t0, seed, gain=1.0, dur=0.6):
-    place(spots, with_space(latch(seed, 0.6), IR_PORCH, 0.25), t0, 0.08 * gain, pan=0.08, fin=0.0005)
-    place(spots, with_space(latch(seed + 5, 1.0), IR_PORCH, 0.25), t0 + 0.045, 0.11 * gain, pan=0.08, fin=0.0005)
-    c = creak(dur, seed + 10, [70, 120, 185, 150, 110, 90])
-    place(spots, with_space(c, IR_ROOM, 0.3), t0 + 0.1, 0.12 * gain, pan=0.1, fin=0.02, fout=0.06)
-    n = secs(dur + 0.1)
-    air = lp(brown(n, seed + 20), 400) * env_points(n, [(0, 0), (dur * 0.5, 1), (dur + 0.1, 0)])
-    place(spots, air, t0 + 0.12, 0.03 * gain, fin=0.05, fout=0.05)
-
-
-door_open(4.65, 700, 1.0, dur=0.55)
-
-
-# =============================================================== PLATE CLINKS
-def clink(seed, strength=1.0):
-    L = 0.6
-    x = modes([2650, 4120, 5360, 7610, 9150], [1, 0.8, 0.55, 0.35, 0.2],
-              [0.35, 0.22, 0.15, 0.08, 0.05], L, seed, 0.03)
-    x += modes([1180], [0.25], [0.08], L, seed + 1)
-    x += burst(L, 3000, 12000, 0.0012, seed + 2) * 0.8
-    x *= np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
-    return x * strength
-
-
-for t0, sd in ((9.6, 800), (11.35, 820)):
-    place(spots, with_space(clink(sd, 1.0), IR_ROOM, 0.25), t0, 0.07, pan=0.12, fin=0.0005, fout=0.1)
-    place(spots, with_space(clink(sd + 5, 0.5), IR_ROOM, 0.25), t0 + 0.085, 0.07, pan=0.12, fin=0.0005, fout=0.1)
-
-
-# =============================================================== PIZZA SHOP (16.67-19.67)
-def shop_bed(dur, seed):
+def kids_murmur(dur, seed):
+    """Very distant children laughing / chattering: formant-filtered glottal 'ha-ha' syllables."""
     n = secs(dur)
-    t = t_axis(n)
-    roar = bp(brown(n, seed), 70, 450) * 0.05 * (1 + 0.15 * smooth_random(n, 3, seed + 1))
-    fan = bp(pink(n, seed + 2), 300, 2200) * 0.012
-    hum = (np.sin(2 * np.pi * 100 * t) * 0.012 + np.sin(2 * np.pi * 200 * t) * 0.004 +
-           np.sin(2 * np.pi * 300 * t) * 0.002)
-    # fridge compressor buzz: soft pulse wave at 60 Hz
-    saw = 2 * ((t * 60) % 1) - 1
-    buzz = lp(np.tanh(3 * np.sin(2 * np.pi * 60 * t)) + 0.2 * saw, 700) * 0.01
-    buzz *= 1 + 0.2 * np.sin(2 * np.pi * 0.31 * t)
-    left = roar + fan + hum * 0.8 + buzz * 0.4
-    right = roar * 0.8 + fan + hum * 0.6 + buzz * 1.2
-    return stereo_widen(left, seed, 0.4) * 0.5 + stereo_widen(right, seed + 7, 0.4)[:, ::-1] * 0.5
+    r = rng(seed)
+    out = np.zeros((n, 2))
+    for c in range(4):
+        f0 = np.zeros(n)
+        amp = np.zeros(n)
+        asp = np.zeros(n)
+        base = r.uniform(290, 420)
+        tc = r.uniform(0.0, 0.9)
+        while tc < dur - 0.8:
+            laugh = r.uniform() < 0.6
+            nsyl = int(r.integers(3, 7)) if laugh else int(r.integers(2, 5))
+            fs = base * (r.uniform(1.15, 1.45) if laugh else r.uniform(0.9, 1.2))
+            for k in range(nsyl):
+                L = r.uniform(0.08, 0.13) if laugh else r.uniform(0.12, 0.22)
+                i0, i1 = secs(tc), min(n, secs(tc + L))
+                if i1 - i0 < secs(0.03):
+                    break
+                tt = t_axis(i1 - i0)
+                fk = fs * (1 - 0.04 * k) * (1 - (0.12 if laugh else r.uniform(-0.15, 0.15)) * tt / L)
+                f0[i0:i1] = fk
+                amp[i0:i1] = np.sin(np.pi * tt / L) ** 0.7 * (1 - 0.08 * k)
+                h = min(secs(0.025), i1 - i0)
+                asp[i0:i0 + h] = np.linspace(1, 0, h) if laugh else 0
+                tc += L + (r.uniform(0.05, 0.08) if laugh else r.uniform(0.04, 0.12))
+            tc += r.uniform(0.6, 2.0)
+        f0 = np.where(f0 > 0, f0, base)
+        ph = np.cumsum(f0) / SR
+        src = sum(np.sin(2 * np.pi * k * ph) / k ** 1.3 for k in range(1, 12))
+        x = src * amp + white(n, seed + c) * asp * 0.4
+        F1, F2, F3 = r.uniform(850, 1050), r.uniform(1500, 1900), r.uniform(2900, 3300)
+        x = resonator(x, F1, 5) + 0.6 * resonator(x, F2, 7) + 0.3 * resonator(x, F3, 9)
+        p = r.uniform(-0.6, 0.6)
+        th = (p + 1) * np.pi / 4
+        out += np.stack([x * np.cos(th), x * np.sin(th)], axis=1) * r.uniform(0.6, 1.0)
+    out = lp(hp(out, 250), 1600, 2)
+    return with_space(out, IR_HALL, 0.85)[:n] + 0.0
 
 
-sb = shop_bed(1.85, 900)
-place(beds, sb * env_points(len(sb), [(0, 0), (0.12, 1), (1.62, 1), (1.76, 0), (1.85, 0)])[:, None],
-      16.67, 1.0, fin=0.01, fout=0.01)
+def birds(dur, seed):
+    """Afternoon songbirds: FM chirps, sweeps, trills; three birds at different distances."""
+    n = secs(dur)
+    r = rng(seed)
+    out = np.zeros((n, 2))
+    for b, (fc, pan, g, far) in enumerate(((3600, -0.55, 1.0, False), (4600, 0.6, 0.7, False), (2900, 0.15, 0.5, True))):
+        x = np.zeros(n)
+        tc = r.uniform(0.0, 0.5)
+        while tc < dur - 0.6:
+            for k in range(int(r.integers(3, 8))):
+                kind = r.integers(0, 3)
+                L = r.uniform(0.04, 0.09) if kind < 2 else r.uniform(0.15, 0.25)
+                ln = secs(L)
+                tt = t_axis(ln)
+                f = fc * r.uniform(0.85, 1.2)
+                if kind == 0:
+                    fa = f * np.interp(tt, [0, L], [1.35, 0.8])
+                elif kind == 1:
+                    fa = f * np.interp(tt, [0, L], [0.8, 1.3])
+                else:
+                    fa = f * (1 + 0.04 * np.sin(2 * np.pi * 9 * tt))
+                ph = 2 * np.pi * np.cumsum(fa) / SR
+                e = np.hanning(ln)
+                if kind == 2:
+                    e = e * (0.5 + 0.5 * np.sin(2 * np.pi * r.uniform(28, 40) * tt)) ** 2
+                s = (np.sin(ph) + 0.12 * np.sin(2 * ph)) * e * r.uniform(0.5, 1.0)
+                i = secs(tc)
+                m = min(ln, n - i)
+                if m > 0:
+                    x[i:i + m] += s[:m]
+                tc += L + r.uniform(0.02, 0.09)
+            tc += r.uniform(0.5, 1.6)
+        if far:
+            x = lp(x, 3500) * 0.6
+        th = (pan + 1) * np.pi / 4
+        out += np.stack([x * np.cos(th), x * np.sin(th)], axis=1) * g * 0.05
+    return with_space(out, IR_OUT, 0.35)[:n]
+
+
+def breeze(dur, seed):
+    n = secs(dur)
+    w = lp(wind(dur, seed, cutoff=1500), 1800) * 0.7
+    gust = (0.6 + 0.4 * smooth_random(n, 0.4, seed + 5)) ** 2
+    leaves = np.stack([bp(pink(n, seed + 6), 1500, 6500), bp(pink(n, seed + 7), 1500, 6500)], axis=1)
+    return w + leaves * (0.006 * gust)[:, None]
+
+
+def candle(dur, seed, rate=3.0):
+    """Candle flame: soft low flutter and sparse tiny wick crackles."""
+    n = secs(dur)
+    r = rng(seed)
+    flut = lp(brown(n, seed), 160) * 0.02 * (0.6 + 0.4 * smooth_random(n, 2.0, seed + 1))
+    out = stereo_widen(flut, seed + 2, 0.3)
+    tc = r.uniform(0, 0.3)
+    while tc < dur - 0.02:
+        L = secs(r.uniform(0.001, 0.004))
+        d = hp(r.standard_normal(L), 1500) * np.hanning(L) * 0.08 * min(r.lognormal(0, 0.5), 1.8)
+        add_click(out, secs(tc), d, r.uniform(-0.2, 0.2))
+        tc += r.exponential(1 / rate) * (0.3 if r.uniform() < 0.25 else 1.0)
+    return out
+
+
+# =============================================================== SPOT GENERATORS
+def key_tap(seed, soft=1.0):
+    L = 0.06
+    x = burst(L, 1500, 6000, 0.0012, seed) * 0.6
+    x += modes([340, 640, 1500], [0.5, 0.3, 0.2], [0.007, 0.005, 0.003], L, seed + 1, 0.1) * soft
+    return lp(x, 4500) * np.clip(t_axis(secs(L)) / 0.0008, 0, 1)
+
+
+def typing(t0, t1, rate, seed, rel, pan=0.0, space=None, wet=0.0, label="typing taps"):
+    r = rng(seed)
+    t = t0
+    k = 0
+    first = True
+    while t < t1:
+        x = key_tap(seed + 3 * k, r.uniform(0.6, 1.2))
+        if space is not None:
+            x = with_space(x, space, wet)
+        put(x, t, rel + r.uniform(-2.5, 1.0), label, pan=pan + r.uniform(-0.05, 0.05), fin=0.0003, fout=0.01,
+            log=first)
+        first = False
+        t += r.uniform(0.6, 1.5) / rate * (2.6 if r.uniform() < 0.12 else 1.0)
+        k += 1
+    CUES[-1] = (CUES[-1][0], CUES[-1][1], f"{label} {t0:.2f}-{t1:.2f} ({k} taps)")
 
 
 def tick(seed, strength=1.0):
@@ -369,247 +328,318 @@ def tick(seed, strength=1.0):
     return out / np.abs(out).max() * strength
 
 
-for k, tt in enumerate((16.8, 17.8, 18.8)):
-    loud = tt > 18.4
-    x = with_space(tick(950 + k), IR_EMPTY if loud else IR_SHOP, 0.45 if loud else 0.25)
-    place(spots, x, tt, 0.42 if loud else 0.19, pan=0.25, fin=0.0003, fout=0.2)
-
-
-# =============================================================== GRAY DAY WIND + DRIZZLE
-def wind_bed(dur, seed):
-    n = secs(dur)
-    gust = 0.55 + 0.45 * smooth_random(n, 0.35, seed)
-    gust2 = 0.5 + 0.5 * smooth_random(n, 0.6, seed + 1)
-    out = np.zeros((n, 2))
-    for ch in range(2):
-        base = pink(n, seed + 10 + ch)
-        b1 = bp(base, 120, 380) * 1.0
-        b2 = bp(base, 300, 800) * 0.6 * gust
-        b3 = bp(base, 700, 1700) * 0.35 * gust ** 2
-        b4 = resonator_tv(base, 520 + 160 * gust2, 18) * 0.15 * gust ** 3  # faint whistle
-        out[:, ch] = (b1 * (0.6 + 0.4 * gust) + b2 + b3 + b4) * 0.04
-    # drizzle: sparse fine drops + soft hiss
-    r = rng(seed + 50)
-    hiss = np.stack([hp(white(n, seed + 51), 2500), hp(white(n, seed + 52), 2500)], axis=1)
-    out += lp(hiss, 9000) * 0.004
-    for k in range(int(dur * 45)):
-        t0 = r.uniform(0, dur - 0.02)
-        L = secs(0.01)
-        tt = t_axis(L)
-        d = np.sin(2 * np.pi * r.uniform(2500, 7000) * tt) * np.exp(-tt / 0.0018) * 0.02 * r.lognormal(0, 0.5)
-        p = r.uniform(-0.9, 0.9)
-        i = secs(t0)
-        out[i:i + L, 0] += d * np.cos((p + 1) * np.pi / 4) * 1.4
-        out[i:i + L, 1] += d * np.sin((p + 1) * np.pi / 4) * 1.4
+def bubble(seed):
+    """Soft 'typing bubble' blip: a rounded rising water-drop tone with a tiny echo."""
+    L = 0.25
+    t = t_axis(secs(L))
+    out = np.zeros(len(t))
+    for dt, f0, g in ((0.0, 560, 1.0), (0.085, 700, 0.45)):
+        tt = np.clip(t - dt, 0, None)
+        f = f0 * (1 + 0.75 * (1 - np.exp(-tt / 0.022)))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        e = np.clip(tt / 0.003, 0, 1) * np.exp(-tt / 0.04) * (t >= dt)
+        out += (np.sin(ph) + 0.18 * np.sin(2 * ph)) * e * g
     return out
 
 
-wb = wind_bed(5.45, 1000)
-place(beds, wb * env_points(len(wb), [(0, 0), (0.12, 1), (4.95, 1), (5.4, 0), (5.45, 0)])[:, None],
-      19.67, 1.0, fin=0.02, fout=0.02)
-wb = wind_bed(3.25, 1100)
-place(beds, wb * env_points(len(wb), [(0, 0), (0.2, 0.9), (2.7, 0.9), (3.2, 0), (3.25, 0)])[:, None],
-      33.67, 1.0, fin=0.02, fout=0.02)
-
-
-# =============================================================== RUNNING FOOTSTEPS (pavement)
-def pave_step(seed, g=1.0):
-    L = 0.18
-    x = burst(L, 1000, 5000, 0.0025, seed) * 1.0
-    x += modes([75, 120, 190], [1, 0.6, 0.3], [0.035, 0.025, 0.015], L, seed + 1)
-    x += burst(L, 2000, 6500, 0.015, seed + 2) * 0.25  # grit scuff
-    x += burst(L, 1500, 6000, 0.03, seed + 3) * 0.12  # wet splash
-    x *= np.clip(t_axis(secs(L)) / 0.001, 0, 1)
-    return x * g
-
-
-for k, (tt, p, g) in enumerate(((19.82, -0.4, 0.6), (20.03, -0.3, 0.72), (20.24, -0.2, 0.85),
-                                  (20.44, -0.1, 0.95), (20.6, -0.05, 0.7))):
-    place(spots, with_space(pave_step(1200 + k * 5, g), IR_PORCH, 0.2), tt, 0.2, pan=p, fin=0.0005)
-
-
-# =============================================================== PAPER
-def paper(dur, seed, rate=350, swish=0.3, shape=None):
-    n = secs(dur)
-    t = t_axis(n)
-    r = rng(seed)
-    env = env_points(n, shape) if shape else env_points(n, [(0, 0), (dur * 0.2, 1), (dur * 0.6, 0.8), (dur, 0)])
-    out = np.zeros(n)
-    count = int(dur * rate)
-    for k in range(count):
-        t0 = r.uniform(0, dur - 0.004)
-        L = secs(r.uniform(0.0004, 0.003))
-        i = secs(t0)
-        c = r.standard_normal(L) * np.hanning(L) * r.lognormal(0, 0.7)
-        out[i:i + L] += c * env[i]
-    out = bp(out, 1400, 10000) * 0.5
-    out += bp(white(n, seed + 1), 600, 4000) * swish * 0.25 * env
-    return out
-
-
-place(spots, with_space(paper(0.45, 1300, 300, 0.4, [(0, 0), (0.015, 1), (0.25, 0.7), (0.45, 0)]), IR_PORCH, 0.15), 21.58, 0.04, pan=-0.05, fin=0.01, fout=0.05)
-place(spots, with_space(paper(0.25, 1310, 450, 0.5, [(0, 0), (0.03, 1), (0.12, 0.7), (0.25, 0)]), IR_PORCH, 0.15),
-      22.82, 0.055, pan=0.03, fin=0.005, fout=0.04)
-place(spots, with_space(paper(0.3, 1320, 450, 0.6, [(0, 0), (0.04, 1), (0.15, 0.6), (0.3, 0)]), IR_PORCH, 0.15),
-      23.1, 0.045, pan=0.03, fin=0.005, fout=0.04)
-fl = lp(brown(secs(0.12), 1330), 900) * env_points(secs(0.12), [(0, 0), (0.03, 1), (0.12, 0)])
-place(spots, fl, 23.3, 0.06, fin=0.005, fout=0.03)
-
-
-# =============================================================== FLASHBACK WHOOSH + SHIMMER (25.0)
-def whoosh(pre=0.6, post=0.7, seed=1400):
+def whoosh(pre, post, seed, lo=150, hi=10000):
     n = secs(pre + post)
     t = t_axis(n)
     base = pink(n, seed)
-    # reverse swell into 25.0 then quick fall-off
     rise = np.clip(t / pre, 0, 1) ** 3
-    fall = np.exp(-np.clip(t - pre, 0, None) / 0.18)
+    fall = np.exp(-np.clip(t - pre, 0, None) / (post / 3.5))
     env = np.where(t < pre, rise, fall)
-    lowb = bp(base, 150, 900)
-    midb = bp(base, 700, 3000)
-    hib = bp(base, 2500, 10000)
     mix = np.clip(t / pre, 0, 1)
-    x = lowb * (1 - mix) * 0.6 + midb * 0.5 + hib * mix * 0.6
+    x = bp(base, lo, 900) * (1 - mix) * 0.6 + bp(base, 700, 3000) * 0.5 + bp(base, 2500, hi) * mix * 0.6
     return stereo_widen(x * env, seed, 0.9)
 
 
-def shimmer(seed=1450, dur=2.0):
+def shimmer(freqs, seed, dur=2.2, tau=0.7, spread=0.07):
     n = secs(dur)
     t = t_axis(n)
     out = np.zeros(n)
-    for k, (f, dt) in enumerate(((1396.9, 0.0), (1760.0, 0.07), (2093.0, 0.14), (2793.8, 0.22), (3520.0, 0.3))):
+    for k, f in enumerate(freqs):
+        dt = k * spread
         tt = np.clip(t - dt, 0, None)
-        e = np.clip(tt / 0.02, 0, 1) * np.exp(-tt / 0.6) * (t >= dt)
+        e = np.clip(tt / 0.03, 0, 1) * np.exp(-tt / tau) * (t >= dt)
         trem = 1 + 0.15 * np.sin(2 * np.pi * (5.5 + k * 0.4) * t)
-        out += (np.sin(2 * np.pi * f * t) + 0.12 * np.sin(2 * np.pi * f * 2.76 * t)) * e * trem / (1 + 0.3 * k)
+        out += (np.sin(2 * np.pi * f * t) + 0.1 * np.sin(2 * np.pi * f * 2.76 * t)) * e * trem / (1 + 0.3 * k)
     return out
 
 
-wh = whoosh()
-place(spots, wh, 25.0 - 0.6, 0.11, fin=0.02, fout=0.1)
-sh = with_space(shimmer(), IR_HALL, 0.7)
-place(spots, sh[:secs(2.3)], 24.99, 0.04, fin=0.005, fout=0.4)
+def thump(seed, f_hi=85, f_lo=48, tau=0.18, L=1.0):
+    n = secs(L)
+    t = t_axis(n)
+    f = f_lo + (f_hi - f_lo) * np.exp(-t / 0.04)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / tau)
+    x += lp(white(n, seed), 900) * np.exp(-t / 0.025) * 0.35
+    x += bp(white(n, seed + 1), 2000, 6000) * np.exp(-t / 0.012) * 0.08
+    return x * np.clip(t / 0.002, 0, 1)
 
 
-# =============================================================== EMPTY ROOM (26.67-33.67)
-def fridge(dur, seed):
+def soft_hit(seed):
+    """Small soft 'Year' cut hit: short airy pre-swell into a muted low thump with a dark tail."""
+    pre = 0.22
+    w = whoosh(pre, 0.25, seed, lo=200, hi=5000) * 0.35
+    th = with_space(thump(seed + 5, 92, 50, 0.16, 1.1), IR_HALL, 0.3)
+    out = np.zeros((secs(pre) + len(th), 2))
+    out[:len(w)] += w
+    out[secs(pre):] += th
+    return out, pre
+
+
+def swoosh(seed, dur=0.34):
+    """'Sent' swoosh: upward band sweep with a small tonal tick at the end."""
     n = secs(dur)
     t = t_axis(n)
-    b = lp(np.tanh(2.5 * np.sin(2 * np.pi * 60 * t)), 350) * 0.012
-    b += np.sin(2 * np.pi * 120 * t) * 0.004
-    b *= 1 + 0.15 * smooth_random(n, 0.5, seed)
-    return b
+    fc = 700 * (4500 / 700) ** np.clip(t / (dur * 0.6), 0, 1)
+    x = resonator_tv(white(n, seed), fc, 2.2) * 0.8 + hp(white(n, seed + 1), 3000) * 0.05
+    env = np.where(t < 0.11, (t / 0.11) ** 2, np.exp(-(t - 0.11) / 0.06))
+    x *= env
+    tt = np.clip(t - 0.1, 0, None)
+    blip = np.sin(2 * np.pi * np.cumsum(1050 * (1 + 0.35 * np.clip(tt / 0.03, 0, 1))) / SR)
+    x += blip * np.clip(tt / 0.003, 0, 1) * np.exp(-tt / 0.035) * (t >= 0.1) * 0.25
+    return stereo_widen(x, seed, 0.5)
 
 
-er = room_tone(7.1, 1500, warm=False)
-fz = fridge(7.1, 1501)
-er = er + np.stack([fz * 0.7, fz * 1.0], axis=1)
-place(beds, er * env_points(len(er), [(0, 0), (0.25, 1), (3.3, 1), (3.6, 0.75), (6.75, 0.75), (7.0, 0), (7.1, 0)])[:, None],
-      26.67, 1.0, fin=0.02, fout=0.02)
-for k, tt in enumerate((26.8, 27.8, 28.8, 29.8)):
-    place(spots, with_space(tick(1550 + k, 1.0), IR_EMPTY, 0.4), tt, 0.08, pan=-0.3, fin=0.0003, fout=0.2)
-
-
-# =============================================================== ROTARY PHONE (30.1-32.6)
-def plastic_clunk(seed, g=1.0):
-    L = 0.15
-    x = modes([480, 830, 1240, 1900], [1, 0.7, 0.45, 0.25], [0.03, 0.02, 0.014, 0.01], L, seed, 0.04)
-    x += burst(L, 800, 5000, 0.002, seed + 1)
-    x *= np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
-    return x * g
-
-
-def dial_click(seed, g=1.0):
-    L = 0.04
-    x = modes([2900, 4300, 5800], [1, 0.6, 0.3], [0.006, 0.004, 0.003], L, seed, 0.05)
-    x += burst(L, 1500, 8000, 0.0008, seed + 1) * 1.2
-    x += resonator(burst(L, 300, 2000, 0.002, seed + 2), 700, 4) * 0.8
-    x *= np.clip(t_axis(secs(L)) / 0.0003, 0, 1)
-    return x * g
-
-
-def dial_digit(t_wind, wind_dur, clicks, seed):
-    # winding: finger pulls the dial -> fine ratchet + friction
-    n = secs(wind_dur)
-    fr = bp(white(n, seed), 1500, 4500) * 0.04 * env_points(n, [(0, 0), (0.05, 1), (wind_dur - 0.05, 1), (wind_dur, 0)])
-    place(spots, fr, t_wind, 0.35, pan=0.12, fin=0.01, fout=0.02)
-    r = rng(seed)
-    k = 0
-    tt = t_wind + 0.03
-    while tt < t_wind + wind_dur - 0.02:
-        place(spots, dial_click(seed + 10 + k, 0.25 * r.uniform(0.7, 1.0)), tt, 0.17, pan=0.12, fin=0.0003)
-        tt += r.uniform(0.035, 0.05)
-        k += 1
-    # return: governor whir + loop-disconnect pulses at 10 pps
-    t_ret = t_wind + wind_dur + 0.04
-    ret_dur = clicks * 0.1 + 0.06
-    n = secs(ret_dur)
-    tw = t_axis(n)
-    gov = (2 * ((tw * 155) % 1) - 1)
-    whir = bp(gov, 400, 2800) * 0.05 + bp(white(n, seed + 3), 800, 3000) * 0.02
-    whir *= 1 + 0.2 * np.sin(2 * np.pi * 10 * tw)
-    place(spots, whir, t_ret, 0.3, pan=0.12, fin=0.02, fout=0.02)
-    for c in range(clicks):
-        place(spots, dial_click(seed + 50 + c, 1.0), t_ret + 0.03 + c * 0.1, 0.08, pan=0.12, fin=0.0003)
-    place(spots, plastic_clunk(seed + 80, 0.6), t_ret + ret_dur, 0.07, pan=0.12, fin=0.0005)
-
-
-place(spots, with_space(plastic_clunk(1600, 1.0), IR_ROOM, 0.3), 30.12, 0.12, pan=0.12, fin=0.0005)
-bell = modes([2210, 2215, 4420], [1, 0.8, 0.2], [0.35, 0.3, 0.1], 0.9, 1601)
-place(spots, with_space(bell, IR_ROOM, 0.3), 30.13, 0.006, pan=0.12, fin=0.002, fout=0.2)
-dial_digit(30.4, 0.38, 7, 1700)
-dial_digit(31.68, 0.3, 5, 1800)
-
-
-# =============================================================== DISTANT SOFT KNOCK (33.3)
-knock_pair(33.3, 0.17, -0.25, IR_HALL, 0.32, 1900, lowpass=1900, gap=0.14)
-
-
-# =============================================================== NIGHT CRICKETS + CALM STREET (38.83-42.5)
-def crickets(dur, seed):
+def phone_buzz(seed):
+    """Phone vibrating face-up on a wooden table: two motor pulses, chattering contacts, table body, sub kick."""
+    dur = 1.35
     n = secs(dur)
     t = t_axis(n)
     r = rng(seed)
-    out = np.zeros((n, 2))
-    for c, (f, period, pan, g, far) in enumerate(((4300, 0.62, -0.6, 1.0, False), (4700, 0.81, 0.55, 0.8, False),
-                                                    (3950, 0.53, 0.2, 0.5, True), (5100, 0.95, -0.2, 0.4, True))):
-        sig = np.zeros(n)
-        tc = r.uniform(0, period)
-        while tc < dur - 0.1:
-            for p in range(3):
-                t0 = tc + p * 0.024
-                L = secs(0.014)
-                i = secs(t0)
-                tt = t_axis(L)
-                sig[i:i + L] += np.sin(2 * np.pi * f * (t0 + tt)) * np.hanning(L)
-            tc += period * r.uniform(0.93, 1.07)
-        if far:
-            sig = lp(sig, 4500) * 0.7
-        th = (pan + 1) * np.pi / 4
-        out[:, 0] += sig * g * np.cos(th) * 0.03
-        out[:, 1] += sig * g * np.sin(th) * 0.03
-    traffic = lp(brown(n, seed + 5), 220) * 0.025 * (1 + 0.3 * smooth_random(n, 0.2, seed + 6))
-    leaves = bp(pink(n, seed + 7), 1200, 5000) * 0.004 * (0.6 + 0.4 * smooth_random(n, 0.3, seed + 8))
-    out += stereo_widen(traffic + leaves, seed + 9, 0.7)
-    return out
+    pulses = ((0.0, 0.36), (0.46, 0.82))
+    drive = np.zeros(n)
+    for a, b in pulses:
+        drive = np.maximum(drive, np.clip((t - a) / 0.012, 0, 1) * np.clip((b - t) / 0.03 + 1, 0, 1)
+                           * (t < b + 0.03))
+    spin = np.minimum(1, sg.lfilter([1 - np.exp(-1 / (SR * 0.02))], [1, -np.exp(-1 / (SR * 0.02))], drive))
+    f = 110 + 68 * spin
+    f *= 1 + 0.01 * smooth_random(n, 25, seed + 1)
+    ph = np.cumsum(f) / SR
+    imp = np.zeros(n)
+    for off, g in ((0.0, 1.0), (0.47, 0.55)):
+        idx = np.where(np.diff(np.floor(ph + off)) > 0)[0]
+        imp[idx] += spin[idx] ** 1.5 * g * r.uniform(0.6, 1.0, len(idx))
+    kl = secs(0.03)
+    kernel = modes([215, 480, 1180, 2380, 3950], [0.9, 0.7, 0.55, 0.35, 0.2],
+                   [0.01, 0.007, 0.004, 0.003, 0.002], 0.03, seed + 2, 0.03)
+    kernel += bp(white(kl, seed + 3), 1500, 7000) * np.exp(-t_axis(kl) / 0.0006) * 0.8
+    rattle = sg.fftconvolve(imp, kernel)[:n]
+    table = resonator(rattle, 118, 5) * 1.6 + resonator(rattle, 246, 7) * 1.0 + resonator(rattle, 410, 9) * 0.6
+    hum = lp(np.tanh(2.5 * np.sin(2 * np.pi * ph)), 1400) * spin
+    x = rattle * 0.9 + table * 1.0 + hum * 0.22
+    x = peak_eq(x, 1600, -7.0, 0.5)  # carve the voice band: the jolt lives in the table body, kick and crisp rattle
+    x /= np.abs(x).max()
+    for a, g in ((0.0, 1.0), (0.46, 0.6)):  # jolt: a sub kick under each pulse start
+        i0 = secs(a)
+        k = thump(seed + 10 + int(a * 100), 120, 46, 0.14, dur - a)
+        m = min(len(k), n - i0)
+        x[i0:i0 + m] += k[:m] * 1.1 * g
+    return with_space(x, IR_KITCHEN, 0.12)
 
 
-cr = crickets(3.67, 2000)
-place(beds, cr * env_points(len(cr), [(0, 0), (0.3, 1), (2.6, 1), (3.62, 0), (3.67, 0)])[:, None],
-      38.83, 1.0, fin=0.02, fout=0.02)
-knock_pair(39.3, 0.38, 0.2, IR_HALL, 0.2, 2100)
-door_open(39.9, 2200, 0.9, dur=0.65)
-rt = room_tone(2.5, 2300)
-place(beds, rt * env_points(len(rt), [(0, 0), (0.6, 0.5), (1.4, 0.5), (2.5, 0)])[:, None], 40.0, 1.0)
+def msg_pop(seed):
+    """Incoming-message pop: a rounded pitch-drop pop, then two soft ascending mallet tones (a fifth)."""
+    L = 0.9
+    n = secs(L)
+    t = t_axis(n)
+    pf = 620 + 520 * np.exp(-t / 0.008)
+    out = np.sin(2 * np.pi * np.cumsum(pf) / SR) * np.exp(-t / 0.02) * 0.7
+    for dt, f0, tau in ((0.02, 1046.5, 0.12), (0.095, 1568.0, 0.18)):
+        tt = np.clip(t - dt, 0, None)
+        e = np.clip(tt / 0.002, 0, 1) * (t >= dt)
+        tone = np.zeros(n)
+        for k, a, tk in ((1, 1.0, 1.0), (2.0, 0.22, 0.45), (3.01, 0.07, 0.3), (4.12, 0.05, 0.2)):
+            tone += a * np.sin(2 * np.pi * f0 * k * tt) * np.exp(-tt / (tau * tk))
+        out += tone * e * 0.6
+    return with_space(out, IR_ROOM, 0.2)
 
+
+def ringback(dur, seed, segs):
+    """Ringing tone heard through the earpiece (original 410 + 455 Hz pair), band-limited, small, soft line hiss."""
+    n = secs(dur)
+    t = t_axis(n)
+    gate = np.zeros(n)
+    for a, b in segs:
+        gate = np.maximum(gate, np.clip((t - a) / 0.012, 0, 1) * np.clip((b - t) / 0.012, 0, 1))
+    tone = (np.sin(2 * np.pi * 410 * t) + np.sin(2 * np.pi * 455 * t)) * 0.5 * gate
+    tone = np.tanh(tone * 1.8) / 1.8
+    hiss = bp(white(n, seed), 300, 3400) * 0.012
+    x = bp(tone + hiss, 330, 3000, 3)
+    x = lp(peak_eq(x, 1800, 4, 1.2), 2600)
+    return with_space(x, IR_ROOM, 0.1)[:n]
+
+
+def earpiece_click(seed):
+    L = 0.06
+    x = burst(L, 600, 3500, 0.002, seed) + modes([900, 1700], [0.5, 0.3], [0.006, 0.004], L, seed + 1)
+    return lp(x, 3000) * np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
+
+
+def creak(dur, seed, f_pts, res=(820, 1460, 2300)):
+    """Stick-slip creak: irregular pulse train through wood resonances."""
+    n = secs(dur)
+    t = t_axis(n)
+    r = rng(seed)
+    f = np.interp(t, np.linspace(0, dur, len(f_pts)), f_pts) * (1 + 0.15 * smooth_random(n, 25, seed + 1))
+    idx = np.where(np.diff(np.floor(np.cumsum(f) / SR)) > 0)[0]
+    p = np.zeros(n)
+    p[idx] = r.uniform(0.5, 1.0, len(idx))
+    x = sum(resonator(p, fr_, 9) * g for fr_, g in zip(res, (1.0, 0.7, 0.4))) + lp(p, 600) * 0.6
+    x = bp(x, 250, 4500)
+    return x * env_points(n, [(0, 0), (dur * 0.2, 1), (dur * 0.7, 0.8), (dur, 0)]) / (np.max(np.abs(x)) + 1e-9)
+
+
+def latch(seed, strength=1.0):
+    L = 0.12
+    x = modes([1850, 3120, 4410, 6230], [1, 0.7, 0.5, 0.3], [0.03, 0.02, 0.014, 0.01], L, seed, 0.05)
+    x += burst(L, 2000, 8000, 0.0015, seed + 1) * 1.5
+    x += modes([310, 520], [0.6, 0.4], [0.02, 0.015], L, seed + 2) * strength
+    return x * np.clip(t_axis(secs(L)) / 0.0005, 0, 1) * strength
+
+
+def clink(seed, freqs=(2650, 4120, 5360, 7610, 9150), taus=(0.35, 0.22, 0.15, 0.08, 0.05)):
+    L = 0.7
+    x = modes(freqs, [1, 0.8, 0.55, 0.35, 0.2], taus, L, seed, 0.03)
+    x += modes([1180], [0.25], [0.08], L, seed + 1)
+    x += burst(L, 3000, 12000, 0.0012, seed + 2) * 0.8
+    return x * np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
+
+
+def blow(seed, dur=0.42):
+    """A soft breath blowing: 'fff' noise through a mouth resonance, with slight turbulence."""
+    n = secs(dur)
+    t = t_axis(n)
+    x = bp(pink(n, seed), 250, 4500) * (1 + 0.3 * smooth_random(n, 30, seed + 1))
+    x = x + 0.6 * resonator(x, 1100, 2)
+    return x * env_points(n, [(0, 0), (0.05, 1), (0.25, 0.85), (dur, 0)])
+
+
+def puff(seed):
+    """Candle flames going out: a soft low 'pff' with a tiny flutter."""
+    L = 0.35
+    n = secs(L)
+    t = t_axis(n)
+    x = lp(white(n, seed), 700) * np.exp(-t / 0.03) * 1.2
+    x += np.sin(2 * np.pi * np.cumsum(140 - 60 * t / L) / SR) * np.exp(-t / 0.05) * 0.5
+    x += bp(white(n, seed + 1), 1500, 5000) * np.exp(-t / 0.015) * 0.25
+    return x * np.clip(t / 0.003, 0, 1)
+
+
+# =============================================================== BEDS
+# Kitchen at night: rain on the window (0 - 17.8). Full level = -16 LU vs voice.
+D = 18.0
+rw = rain_window(D, 100)
+bed(rw, 0.0, -15.0, [(0, 1), (3.0, 1), (3.1, 0.72), (5.17, 0.72), (5.42, 0.12), (7.6, 0.12), (7.85, 1),
+                     (11.0, 1), (11.08, 0.66), (13.70, 0.66), (13.78, 1), (15.40, 1), (15.48, 0.72),
+                     (16.80, 0.72), (16.9, 0.95), (17.8, 0.0), (D, 0)], fin=0.3)
+# Kitchen room tone with a faint fridge (0 - 27.0), lower under the Danny photo
+rt = room_tone(27.2, 300, fridge=0.8)
+bed(rt, 0.0, -25.0, [(0, 1), (5.17, 1), (5.4, 0.35), (7.6, 0.35), (7.85, 1), (16.83, 1), (17.5, 0.6),
+                     (20.4, 0.6), (20.6, 1.1), (26.8, 1.1), (27.0, 0), (27.2, 0)], fin=0.3)
+# Danny photo: soft memory tone (glassy F-major cluster, slow swells)
+mt_n = secs(2.8)
+mt_t = t_axis(mt_n)
+mt = sum(np.sin(2 * np.pi * f * mt_t) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.35 * mt_t + k)) / (1 + 0.4 * k)
+         for k, f in enumerate((698.5, 880.0, 1046.5, 1318.5)))
+mt = with_space(lp(mt, 3000), IR_HALL, 0.8)[:mt_n]
+bed(mt, 5.12, -26.0, [(0, 0), (0.5, 1), (2.2, 1), (2.75, 0), (2.8, 0)])
+# s04 cupcake candle, very faint
+bed(candle(3.4, 400, 2.5), 7.7, -30.0, [(0, 0), (0.2, 1), (3.1, 1), (3.35, 0), (3.4, 0)])
+# s08 snowy hush at the window (16.83 - 20.6)
+sh = snow_hush(4.1, 500)
+bed(sh, 16.75, -22.0, [(0, 0), (0.8, 1), (3.6, 1), (3.85, 0), (4.1, 0)])
+# Leo's studio at night (27.0 - 31.5) + a faint trace under his close-up (34.73 - 36.27)
+cn = city_night(9.4, 600)
+bed(cn, 27.0, -17.0, [(0, 0), (0.08, 1), (3.0, 1), (3.1, 0.8), (4.45, 0.8), (4.55, 0), (7.73, 0), (7.8, 0.22),
+                      (9.2, 0.22), (9.3, 0), (9.4, 0)], fin=0.01)
+# Foster memory: cold empty room tone + very distant children laughing
+er = room_tone(3.4, 700, warm=False)
+bed(er, 31.45, -23.0, [(0, 0), (0.1, 1), (3.1, 1), (3.3, 0), (3.4, 0)])
+km = kids_murmur(3.4, 710)
+bed(km, 31.45, -31.0, [(0, 0), (0.4, 1), (2.9, 1), (3.3, 0), (3.4, 0)])
+# Martha close-up, near-silence
+bed(room_tone(1.7, 720, fridge=0.5), 36.2, -31.0, [(0, 0), (0.1, 1), (1.45, 1), (1.62, 0), (1.7, 0)])
+# Golden Sunday: birds + breeze on the porch, then faintly through the open window at dinner
+bd = birds(2.6, 800)
+bed(bd, 37.8, -17.0, [(0, 0), (0.25, 1), (1.25, 1), (1.4, 0.3), (2.3, 0.3), (2.6, 0)])
+bz = breeze(2.6, 810)
+bed(bz, 37.8, -20.0, [(0, 0), (0.25, 1), (1.25, 1), (1.4, 0.25), (2.3, 0.25), (2.6, 0)])
+bed(room_tone(1.3, 820), 39.0, -26.0, [(0, 0), (0.1, 1), (1.1, 1), (1.3, 0)])
+# Warm night: cosy room tone (40.17 - 47.5), candle flames on the two cakes until they are blown out (43.73)
+bed(room_tone(7.4, 900), 40.1, -25.0, [(0, 0), (0.15, 1), (5.5, 1), (7.3, 0), (7.4, 0)], fout=0.1)
+bed(candle(3.62, 910, 4.0), 40.1, -28.0, [(0, 0), (0.15, 1), (3.57, 1), (3.62, 0)])
+
+# =============================================================== SPOTS
+# s01: Martha typing (wide, room) + a faint wall-clock tick
+typing(0.35, 1.25, 9, 1000, -28.0, pan=0.05, space=IR_KITCHEN, wet=0.2, label="phone taps (room)")
+typing(1.6, 2.75, 9, 1100, -28.0, pan=0.05, space=IR_KITCHEN, wet=0.2, label="phone taps (room)")
+for k, tt in enumerate((0.55, 1.55, 2.55, 8.1, 9.1, 10.1)):
+    put(with_space(tick(1200 + k), IR_KITCHEN, 0.35), tt, -27.0, "clock tick", pan=-0.35, fin=0.0003, fout=0.15)
+# s02: typing dots appear (f121), flash/impact at f155
+put(with_space(bubble(1300), IR_ROOM, 0.15), fr(121), -16.0, "typing-bubble blip", fin=0.001, fout=0.05)
+w = whoosh(0.5, 0.6, 1400, lo=150, hi=8000)
+th = with_space(thump(1410, 80, 42, 0.3, 1.6), IR_HALL, 0.4)
+fl = np.zeros((secs(0.5) + len(th), 2))
+fl[:len(w)] += w * 0.5
+fl[secs(0.5):] += th
+sm = with_space(shimmer((1396.9, 1760.0, 2093.0, 2637.0), 1420, 2.2, 0.6, 0.06), IR_HALL, 0.7)[:secs(2.4)]
+fl[secs(0.5):secs(0.5) + len(sm)] += sm * 0.06
+put(fl, fr(155) - 0.5, -7.0, "soft impact + whoosh + shimmer (peak at flash)", fin=0.02, fout=0.3)
+# s05: typing and two 'sent' swooshes
+typing(11.17, 12.2, 11, 1500, -24.0, label="phone taps (close)")
+put(swoosh(1600), fr(368), -9.0, "sent swoosh 1", fin=0.002, fout=0.04)
+typing(12.48, 13.22, 11, 1700, -24.0, label="phone taps (close)")
+put(swoosh(1800), fr(400), -9.0, "sent swoosh 2", fin=0.002, fout=0.04)
+# Montage: a small soft hit on each 'Year' cut
+for k, f in enumerate((412, 463, 505, 616)):
+    hit, pre = soft_hit(1900 + 10 * k)
+    put(hit, fr(f) - pre, -8.0, f"year hit (cut f{f})", fin=0.02, fout=0.3)
+# s09: two lonely clock ticks, then the BUZZ (f675) - two vibration pulses on the wooden table + sub kick
+for k, tt in enumerate((20.75, 21.75)):
+    put(with_space(tick(2100 + k), IR_KITCHEN, 0.4), tt, -23.0, "clock tick", pan=-0.35, fin=0.0003, fout=0.15)
+put(phone_buzz(2200), fr(675), -4.0, "PHONE BUZZ on wood: 2 pulses 0-0.36 / 0.46-0.82 s + sub kicks", fin=0.0005,
+    fout=0.2)
+# s10: incoming message pop (f707)
+put(msg_pop(2300), fr(707), -11.0, "incoming message pop + two-tone chime", fin=0.0005, fout=0.2)
+# s11: phone raised to ear, ringing through the earpiece from f790, answered at 27.22
+put(earpiece_click(2400), 26.3, -22.0, "earpiece connect click", pan=0.1, fin=0.0003)
+rb = ringback(1.0, 2410, ((0.033, 0.433), (0.633, 0.92)))
+put(rb, fr(790) - 0.033, -15.0, "ringing tone (earpiece): 26.33-26.73, 26.93-27.22", pan=0.1, fin=0.005, fout=0.02)
+put(earpiece_click(2420), 27.22, -20.0, "pickup click (Leo answers)", pan=0.1, fin=0.0003)
+# f1135: warm whoosh + shimmer into golden
+w = whoosh(0.9, 0.45, 2500, lo=120, hi=9000)
+sm = with_space(shimmer((1396.9, 1760.0, 2093.0, 2793.8, 3520.0), 2510, 2.6, 0.8, 0.07), IR_HALL, 0.7)[:secs(2.8)]
+ws = np.zeros((secs(0.9) + len(sm), 2))
+ws[:len(w)] += w
+ws[secs(0.9):] += sm * 0.09
+put(ws, fr(1135) - 0.9, -7.0, "warm whoosh (peak at f1135) + F-major shimmer", fin=0.05, fout=0.4)
+# s17: door latch + creak (f1140)
+put(with_space(latch(2600, 0.6), IR_ROOM, 0.2), fr(1140), -18.0, "door latch", pan=0.1, fin=0.0005)
+put(with_space(latch(2605, 1.0), IR_ROOM, 0.2), fr(1140) + 0.045, -17.0, "door bolt", pan=0.1, fin=0.0005)
+put(with_space(creak(0.65, 2610, [70, 120, 185, 150, 110, 90]), IR_ROOM, 0.3), fr(1140) + 0.1, -19.0,
+    "door creak 0.65 s", pan=0.12, fin=0.02, fout=0.06)
+# s18: cutlery / plate / glass clinks
+put(with_space(clink(2700), IR_ROOM, 0.25), 39.30, -12.0, "fork on plate", pan=-0.15, fin=0.0005, fout=0.1)
+put(with_space(clink(2710, (3400, 5100, 6650, 8300, 9900), (0.12, 0.08, 0.06, 0.04, 0.03)), IR_ROOM, 0.25),
+    39.58, -16.0, "knife tap", pan=0.15, fin=0.0005, fout=0.1)
+put(with_space(clink(2720, (2950, 3010, 6100, 8700, 11200), (0.6, 0.5, 0.25, 0.12, 0.06)), IR_ROOM, 0.25),
+    39.90, -11.0, "glass clink", pan=0.0, fin=0.0005, fout=0.15)
+# s20: Leo blows out the candles (f1312)
+put(with_space(blow(2800), IR_ROOM, 0.15), fr(1312) - 0.13, -17.0, "soft blow 43.60-44.02", pan=0.1, fin=0.03,
+    fout=0.08)
+put(with_space(puff(2810), IR_ROOM, 0.2), fr(1312), -18.0, "candle 'puff'", pan=0.1, fin=0.001, fout=0.1)
 
 # =============================================================== OUTPUT
-for t, pk in sorted(EVENTS):
-    if pk > -40:
-        print(f"event {t:6.2f}s peak {pk:6.1f} dB")
+with open(f"{STEMS}/sfx_cues.txt", "w") as f:
+    for t, rel, label in sorted(CUES):
+        f.write(f"{t:7.3f}  {rel:+6.1f} LU  {label}\n")
+for t, rel, label in sorted(CUES):
+    print(f"{t:7.3f}  {rel:+6.1f}  {label}")
 for name, x in (("sfx_beds", beds), ("sfx_spots", spots), ("sfx", beds + spots)):
     x = x - np.mean(x, axis=0)
     x[:secs(0.003)] *= np.linspace(0, 1, secs(0.003))[:, None]
     x[-secs(0.05):] *= np.linspace(1, 0, secs(0.05))[:, None]
     write(f"{STEMS}/{name}.wav", x)
-    print(name, "peak", np.abs(x).max(), "rms", np.sqrt(np.mean(x ** 2)))
+    print(name, "peak", round(float(np.abs(x).max()), 3))
