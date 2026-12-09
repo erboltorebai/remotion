@@ -46,7 +46,7 @@ const CAPTIONS: Caption[] = (() => {
   return out;
 })();
 
-export const Subtitles: React.FC<{ hideAfter: number }> = ({ hideAfter }) => {
+export const Subtitles: React.FC<{ hideAfter: number; top: number }> = ({ hideAfter, top }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   if (t >= hideAfter) {
@@ -68,7 +68,7 @@ export const Subtitles: React.FC<{ hideAfter: number }> = ({ hideAfter }) => {
       <div
         style={{
           position: "absolute",
-          top: 1230,
+          top,
           left: 70,
           right: 70,
           display: "flex",

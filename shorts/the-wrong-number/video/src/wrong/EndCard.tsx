@@ -41,7 +41,7 @@ export const EndCard: React.FC = () => {
           translate: `0px ${(1 - a) * 40}px`,
         }}
       >
-        Call someone who's alone today. ❤️
+        Text someone you love today. ❤️
       </div>
       <div
         style={{
