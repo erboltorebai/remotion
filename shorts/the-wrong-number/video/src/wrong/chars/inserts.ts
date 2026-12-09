@@ -685,14 +685,412 @@ export function drawPhotoWar(ctx: CanvasRenderingContext2D, w: number, h: number
   ctx.restore();
 }
 
-// PLACEHOLDER (lead): the characters agent replaces this with the real Danny photo.
+// ------------------------------------------------------------ Danny photo
+// A printed snapshot of Danny at 19: big squinting grin, freckles, sandy hair
+// under a backwards cap, sunny lake behind. Warm, slightly faded print with a
+// white border and "Danny, 19" written on the bottom margin. Any size/aspect
+// (designed for 200..1400 px; portrait 4:5 is the hero framing).
 export const drawPhotoDanny = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
-  ctx.fillStyle = "#f3ead8";
+  ctx.save();
+  const m = Math.min(w, h);
+  const bw = m * 0.05;
+  const bottom = Math.max(bw, h * (h >= w ? 0.14 : 0.12));
+  const X = bw;
+  const Y = bw;
+  const iw = w - bw * 2;
+  const ih = h - bw - bottom;
+  // paper
+  ctx.fillStyle = "#f7f3ea";
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#8fc3e8";
-  ctx.fillRect(w * 0.06, h * 0.06, w * 0.88, h * 0.74);
-  ctx.fillStyle = "#f2c9a0";
+
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(w / 2, h * 0.42, w * 0.2, h * 0.17, 0, 0, Math.PI * 2);
+  ctx.rect(X, Y, iw, ih);
+  ctx.clip();
+  ctx.translate(X, Y);
+  const u = Math.min(iw, ih * 0.92) / 100;
+  const ink = Math.max(0.8, 0.62 * u);
+  const cx = iw * 0.5;
+
+  // ---- background (soft focus)
+  ctx.save();
+  ctx.filter = `blur(${Math.max(0.5, 0.45 * u).toFixed(2)}px)`;
+  const sky = ctx.createLinearGradient(0, 0, 0, ih * 0.62);
+  sky.addColorStop(0, "#5fb0ea");
+  sky.addColorStop(0.6, "#9fd6f4");
+  sky.addColorStop(1, "#e6f4f0");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, iw, ih);
+  // fluffy clouds
+  const cloud = (x: number, y: number, k: number) => {
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    for (const [dx, dy, r] of [
+      [0, 0, 7],
+      [7, -3, 8],
+      [15, 0, 6.5],
+      [7, 3, 6],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(x + dx * u * k, y + dy * u * k, r * u * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  cloud(iw * 0.08, ih * 0.14, 1.1);
+  cloud(iw * 0.62, ih * 0.27, 0.8);
+  // far hills
+  ctx.fillStyle = "#7fb7a4";
+  ctx.beginPath();
+  ctx.moveTo(0, ih * 0.6);
+  ctx.bezierCurveTo(iw * 0.2, ih * 0.5, iw * 0.35, ih * 0.56, iw * 0.55, ih * 0.53);
+  ctx.bezierCurveTo(iw * 0.75, ih * 0.5, iw * 0.9, ih * 0.55, iw, ih * 0.52);
+  ctx.lineTo(iw, ih * 0.66);
+  ctx.lineTo(0, ih * 0.66);
   ctx.fill();
+  // lake with sparkles
+  const lake = ctx.createLinearGradient(0, ih * 0.6, 0, ih * 0.74);
+  lake.addColorStop(0, "#5aa9d8");
+  lake.addColorStop(1, "#8fd0ec");
+  ctx.fillStyle = lake;
+  ctx.fillRect(0, ih * 0.6, iw, ih * 0.14);
+  const rs = mulberry32(19);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineCap = "round";
+  for (let i = 0; i < 26; i++) {
+    const x = rs() * iw;
+    const y = ih * (0.62 + rs() * 0.11);
+    ctx.lineWidth = Math.max(0.6, u * (0.4 + rs() * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + u * (2 + rs() * 4), y);
+    ctx.stroke();
+  }
+  // trees, left and right
+  const tree = (x: number, y: number, k: number, col: string) => {
+    ctx.fillStyle = "#6b4a32";
+    ctx.fillRect(x - 1.2 * u * k, y, 2.4 * u * k, 12 * u * k);
+    ctx.fillStyle = col;
+    for (const [dx, dy, r] of [
+      [0, -6, 9],
+      [-6, 0, 7],
+      [6, 0, 7],
+      [0, 3, 7],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(x + dx * u * k, y + dy * u * k, r * u * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  tree(iw * 0.06, ih * 0.52, 1.5, "#4f8f4a");
+  tree(iw * 0.95, ih * 0.5, 1.7, "#468546");
+  tree(iw * 0.83, ih * 0.58, 1.0, "#5c9c50");
+  // sunny grass
+  const grass = ctx.createLinearGradient(0, ih * 0.72, 0, ih);
+  grass.addColorStop(0, "#9cc95a");
+  grass.addColorStop(1, "#6fa443");
+  ctx.fillStyle = grass;
+  ctx.fillRect(0, ih * 0.73, iw, ih * 0.3);
+  ctx.restore();
+
+  // ---- Danny
+  const hW = 46 * u;
+  const H = hW * 0.93;
+  const hx = cx + 1 * u;
+  const hy = ih * 0.42;
+  const skin = "#f2c39c";
+  const hair = "#d9a957";
+  const capC = "#2d5aa0";
+  // body: open red flannel over a white tee
+  const by = hy + H * 0.5;
+  const body = new Path2D();
+  body.moveTo(cx - 44 * u, ih + 2 * u);
+  body.bezierCurveTo(cx - 44 * u, by + 14 * u, cx - 30 * u, by + 4 * u, cx - 12 * u, by + 2 * u);
+  body.lineTo(cx + 12 * u, by + 2 * u);
+  body.bezierCurveTo(cx + 30 * u, by + 4 * u, cx + 44 * u, by + 14 * u, cx + 44 * u, ih + 2 * u);
+  body.closePath();
+  shape(ctx, body, "#c9473f", ink);
+  ctx.save();
+  ctx.clip(body);
+  ctx.strokeStyle = "rgba(60,20,30,0.35)";
+  for (let i = -10; i <= 10; i++) {
+    ctx.lineWidth = i % 3 === 0 ? 2.2 * u : 0.8 * u;
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 5 * u, by);
+    ctx.lineTo(cx + i * 5 * u, ih);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 12; j++) {
+    const yy = by + j * 5 * u;
+    ctx.lineWidth = j % 3 === 0 ? 2.2 * u : 0.8 * u;
+    ctx.beginPath();
+    ctx.moveTo(0, yy);
+    ctx.lineTo(iw, yy);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // white tee in the opening
+  const tee = new Path2D();
+  tee.moveTo(cx - 13 * u, by + 2 * u);
+  tee.lineTo(cx + 13 * u, by + 2 * u);
+  tee.lineTo(cx + 16 * u, ih + 2 * u);
+  tee.lineTo(cx - 16 * u, ih + 2 * u);
+  tee.closePath();
+  shape(ctx, tee, "#f6f2e9", ink * 0.8);
+  // collar flaps
+  for (const k of [-1, 1]) {
+    const f = new Path2D();
+    f.moveTo(cx + k * 9 * u, by + 1 * u);
+    f.lineTo(cx + k * 21 * u, by + 3 * u);
+    f.lineTo(cx + k * 14 * u, by + 15 * u);
+    f.closePath();
+    shape(ctx, f, "#d65a50", ink * 0.8);
+  }
+  // neck
+  const neck = new Path2D();
+  neck.roundRect(hx - 8 * u, hy + H * 0.3, 16 * u, 14 * u, 4 * u);
+  shape(ctx, neck, mix2(skin, "#c98a62", 0.25), ink * 0.8);
+  ctx.fillStyle = "#f6f2e9";
+  ctx.beginPath();
+  ctx.ellipse(hx, by + 2.5 * u, 10 * u, 3.4 * u, 0, 0, Math.PI);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(-0.07);
+  // cap brim (backwards: sticks out behind the head, peeks up-right)
+  const brim = new Path2D();
+  brim.moveTo(6 * u, -H * 0.5);
+  brim.quadraticCurveTo(22 * u, -H * 0.78, 34 * u, -H * 0.66);
+  brim.quadraticCurveTo(26 * u, -H * 0.52, 12 * u, -H * 0.42);
+  brim.closePath();
+  shape(ctx, brim, "#244a86", ink);
+  // ears
+  for (const k of [-1, 1]) shape(ctx, ell(k * hW * 0.5, 0.05 * H, 4.2 * u, 6 * u), skin, ink);
+  // hair tufts at the sides
+  blob(ctx, [[-hW * 0.47, -0.2 * H, 5 * u], [-hW * 0.5, -0.06 * H, 3.6 * u]], hair, ink);
+  blob(ctx, [[hW * 0.47, -0.2 * H, 5 * u], [hW * 0.5, -0.06 * H, 3.6 * u]], hair, ink);
+  // head
+  shape(ctx, bean(0, 0, hW), skin, ink * 1.1);
+  // sun-kissed cheeks
+  for (const k of [-1, 1]) {
+    const g = ctx.createRadialGradient(k * hW * 0.25, 0.17 * H, 0, k * hW * 0.25, 0.17 * H, hW * 0.13);
+    g.addColorStop(0, "rgba(240,110,100,0.55)");
+    g.addColorStop(1, "rgba(240,110,100,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(k * hW * 0.25, 0.17 * H, hW * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // cap dome (backwards) with the snapback opening showing a tuft of hair
+  const dome = new Path2D();
+  dome.moveTo(-hW * 0.53, -0.16 * H);
+  dome.bezierCurveTo(-hW * 0.54, -0.72 * H, hW * 0.54, -0.72 * H, hW * 0.53, -0.16 * H);
+  dome.quadraticCurveTo(0, -0.26 * H, -hW * 0.53, -0.16 * H);
+  dome.closePath();
+  shape(ctx, dome, capC, ink);
+  ctx.save();
+  ctx.clip(dome);
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(-hW * 0.18, -0.5 * H, hW * 0.2, 0.08 * H, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // seam + button
+  ctx.strokeStyle = "rgba(20,20,40,0.5)";
+  ctx.lineWidth = 0.6 * u;
+  ctx.beginPath();
+  ctx.moveTo(0, -0.62 * H);
+  ctx.quadraticCurveTo(-2 * u, -0.4 * H, 0, -0.27 * H);
+  ctx.stroke();
+  blob(ctx, [[0, -0.63 * H, 1.6 * u]], capC, ink * 0.7);
+  // snapback opening + strap
+  const gap = new Path2D();
+  gap.moveTo(-8 * u, -0.2 * H);
+  gap.quadraticCurveTo(0, -0.42 * H, 8 * u, -0.2 * H);
+  gap.closePath();
+  shape(ctx, gap, hair, ink * 0.8);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = ink * 0.8;
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(k * 2.5 * u, -0.37 * H);
+    ctx.quadraticCurveTo(k * 4.5 * u, -0.29 * H, k * 3 * u, -0.22 * H);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#e8e2d6";
+  ctx.fillRect(-9 * u, -0.215 * H, 18 * u, 1.6 * u);
+  // fringe wisps under the cap
+  blob(ctx, [[-14 * u, -0.17 * H, 3.2 * u], [-8 * u, -0.15 * H, 2.6 * u], [12 * u, -0.17 * H, 3 * u]], hair, ink * 0.8);
+  // brows: raised, happy
+  ctx.strokeStyle = mix2(hair, "#6b4a2a", 0.5);
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.8 * u;
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(k * 3.5 * u, -0.11 * H);
+    ctx.quadraticCurveTo(k * 8.5 * u, -0.17 * H, k * 13 * u, -0.11 * H);
+    ctx.stroke();
+  }
+  // eyes: squeezed by the grin
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.9 * u;
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(k * 4 * u, 0.02 * H);
+    ctx.quadraticCurveTo(k * 8.5 * u, -0.06 * H, k * 13 * u, 0.02 * H);
+    ctx.stroke();
+    // laugh crinkle
+    ctx.lineWidth = 0.7 * u;
+    ctx.beginPath();
+    ctx.moveTo(k * 14.5 * u, 0.0);
+    ctx.lineTo(k * 16.5 * u, -0.02 * H);
+    ctx.moveTo(k * 14.5 * u, 0.04 * H);
+    ctx.lineTo(k * 16.8 * u, 0.05 * H);
+    ctx.stroke();
+    ctx.lineWidth = 1.9 * u;
+  }
+  // nose
+  ctx.lineWidth = 1.1 * u;
+  ctx.beginPath();
+  ctx.moveTo(-2 * u, 0.12 * H);
+  ctx.quadraticCurveTo(0.5 * u, 0.17 * H, 2.5 * u, 0.12 * H);
+  ctx.stroke();
+  // freckles
+  const fr = mulberry32(1999);
+  ctx.fillStyle = "rgba(170,92,52,0.75)";
+  for (let i = 0; i < 26; i++) {
+    const k = i % 2 ? 1 : -1;
+    const fx = k * (3 + fr() * 12) * u;
+    const fy = (0.07 + fr() * 0.12) * H;
+    ctx.beginPath();
+    ctx.arc(fx, fy, (0.35 + fr() * 0.3) * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // big open grin: teeth + tongue
+  const my = 0.22 * H;
+  const grin = new Path2D();
+  grin.moveTo(-12 * u, my);
+  grin.quadraticCurveTo(0, my + 3 * u, 12 * u, my);
+  grin.quadraticCurveTo(11 * u, my + 14 * u, 0, my + 14.5 * u);
+  grin.quadraticCurveTo(-11 * u, my + 14 * u, -12 * u, my);
+  grin.closePath();
+  shape(ctx, grin, "#6b2632", ink * 0.9);
+  ctx.save();
+  ctx.clip(grin);
+  ctx.fillStyle = "#fffdf6";
+  ctx.beginPath();
+  ctx.moveTo(-12 * u, my - 1 * u);
+  ctx.quadraticCurveTo(0, my + 2 * u, 12 * u, my - 1 * u);
+  ctx.lineTo(12 * u, my + 4 * u);
+  ctx.quadraticCurveTo(0, my + 6.5 * u, -12 * u, my + 4 * u);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#e0707a";
+  ctx.beginPath();
+  ctx.ellipse(1 * u, my + 14 * u, 7 * u, 5 * u, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // dimples
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.8 * u;
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(k * 13.5 * u, my - 2 * u);
+    ctx.quadraticCurveTo(k * 15 * u, my, k * 13.8 * u, my + 2 * u);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // thumbs up
+  const tx = cx - 27 * u;
+  const ty = ih * 0.86;
+  const arm = new Path2D();
+  arm.moveTo(tx - 9 * u, ih + 2 * u);
+  arm.lineTo(tx - 6 * u, ty + 4 * u);
+  arm.lineTo(tx + 6 * u, ty + 4 * u);
+  arm.lineTo(tx + 9 * u, ih + 2 * u);
+  arm.closePath();
+  shape(ctx, arm, "#c9473f", ink);
+  const fist = new Path2D();
+  fist.roundRect(tx - 7.5 * u, ty - 6 * u, 15 * u, 12 * u, 4.5 * u);
+  shape(ctx, fist, skin, ink);
+  const thumb = new Path2D();
+  thumb.roundRect(tx - 2.6 * u, ty - 15 * u, 5.4 * u, 11 * u, 2.7 * u);
+  shape(ctx, thumb, skin, ink);
+  ctx.strokeStyle = "rgba(36,23,38,0.6)";
+  ctx.lineWidth = 0.6 * u;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(tx - 6.5 * u, ty - 5 * u + i * 2.7 * u);
+    ctx.lineTo(tx + 3 * u, ty - 5 * u + i * 2.7 * u);
+    ctx.stroke();
+  }
+
+  // ---- summer-afternoon print look: warm, a touch faded, sun flare
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.fillStyle = "rgba(255,190,110,0.35)";
+  ctx.fillRect(0, 0, iw, ih);
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = "rgba(70,50,35,0.12)";
+  ctx.fillRect(0, 0, iw, ih);
+  const sun = ctx.createRadialGradient(iw * 0.9, ih * 0.06, 0, iw * 0.9, ih * 0.06, iw * 0.75);
+  sun.addColorStop(0, "rgba(255,246,214,0.95)");
+  sun.addColorStop(0.18, "rgba(255,220,150,0.45)");
+  sun.addColorStop(1, "rgba(255,200,120,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, iw, ih);
+  // lens flare dots along the diagonal
+  for (const [t, r, a] of [
+    [0.32, 3.5, 0.18],
+    [0.5, 6, 0.12],
+    [0.62, 2.4, 0.2],
+  ] as [number, number, number][]) {
+    ctx.fillStyle = `rgba(255,236,190,${a})`;
+    ctx.beginPath();
+    ctx.arc(iw * (0.9 - 0.9 * t), ih * (0.06 + 0.8 * t), r * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  const vg = ctx.createRadialGradient(iw / 2, ih * 0.5, Math.min(iw, ih) * 0.35, iw / 2, ih * 0.5, Math.max(iw, ih) * 0.75);
+  vg.addColorStop(0, "rgba(70,40,20,0)");
+  vg.addColorStop(1, "rgba(70,40,20,0.28)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, iw, ih);
+  grain(ctx, iw, ih, 2019, 0.07);
+  ctx.restore();
+
+  // ---- print edge + wear
+  ctx.strokeStyle = "rgba(60,40,20,0.3)";
+  ctx.lineWidth = Math.max(1, bw * 0.05);
+  ctx.strokeRect(X, Y, iw, ih);
+  const yel = ctx.createLinearGradient(0, 0, w, h);
+  yel.addColorStop(0, "rgba(200,170,110,0.12)");
+  yel.addColorStop(0.5, "rgba(200,170,110,0)");
+  yel.addColorStop(1, "rgba(180,140,90,0.18)");
+  ctx.fillStyle = yel;
+  ctx.fillRect(0, 0, w, h);
+  // handwriting on the bottom margin
+  const fs = Math.max(9, bottom * 0.46);
+  ctx.font = FONT(fs);
+  ctx.fillStyle = "#24479a";
+  ctx.textBaseline = "middle";
+  const ty2 = Y + ih + bottom * 0.52;
+  const label = "Danny, 19";
+  ctx.fillText(label, X + bw * 0.6, ty2);
+  const lw = ctx.measureText(label).width;
+  const hx2 = X + bw * 0.6 + lw + fs * 0.55;
+  const k = fs * 0.32;
+  ctx.beginPath();
+  ctx.moveTo(hx2, ty2 + k * 0.9);
+  ctx.bezierCurveTo(hx2 - k * 1.4, ty2, hx2 - k * 0.6, ty2 - k * 1.1, hx2, ty2 - k * 0.35);
+  ctx.bezierCurveTo(hx2 + k * 0.6, ty2 - k * 1.1, hx2 + k * 1.4, ty2, hx2, ty2 + k * 0.9);
+  ctx.fillStyle = "#c8424f";
+  ctx.fill();
+  ctx.restore();
+};
+
+const mix2 = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 };

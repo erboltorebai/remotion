@@ -468,7 +468,7 @@ const drawHead = (a: HeadArgs) => {
   const puff = ov.puff ?? 0;
   if (puff > 0.01) {
     const cxo = 0.4 * W * (1 - 0.3 * at);
-    const cr = 0.2 * W * puff;
+    const cr = 0.17 * W * puff;
     const cheeks = new Path2D();
     for (const k of at > 0.3 ? [s] : [-1, 1]) {
       const e = new Path2D();
@@ -714,29 +714,42 @@ const drawHead = (a: HeadArgs) => {
     pen.dot(sx - rr * 0.3, sy - rr * 0.3, rr * 0.25, "#ffffff");
   }
 
-  // ---- blowing: air streams from the lips
+  // ---- blowing: expanding puff arcs (+ short streams in side view)
   const blow = ov.blow ?? 0;
-  if (blow > 0) {
-    const grow = Math.min(1, blow * 3.5);
-    const fade = blow > 0.8 ? 1 - (blow - 0.8) / 0.2 : 1;
+  if (blow > 0 && at > 0.3) {
+    const fade = blow > 0.75 ? 1 - (blow - 0.75) / 0.25 : 1;
     ctx.save();
-    ctx.globalAlpha = 0.9 * fade;
+    ctx.lineCap = "round";
     for (let i = 0; i < 3; i++) {
-      const pts: Pt[] = [];
-      const n = 10;
-      for (let k = 0; k <= n; k++) {
-        const t = (k / n) * grow;
-        const wav = Math.sin(t * 9 - frame * 1.3 + i * 2) * 0.025 * W * t;
-        if (at > 0.3) {
-          // side: stream goes forward
-          pts.push([mX + s * (0.08 * W + t * 0.75 * W), mY + 0.03 * H + (i - 1) * 0.05 * H * (0.4 + t) + wav]);
-        } else {
-          // front: stream goes down/forward toward the candles
-          pts.push([mX + (i - 1) * 0.07 * W * (0.4 + t) + wav, mY + 0.06 * H + t * 0.75 * H]);
-        }
+      const ph = (blow * 2.2 + i / 3) % 1; // each arc travels outward and fades
+      const rad = (0.1 + 0.32 * ph) * H;
+      const al = fade * Math.sin(Math.PI * ph);
+      ctx.globalAlpha = al;
+      ctx.beginPath();
+      if (at > 0.3) {
+        const cx0 = mX + s * 0.04 * W;
+        ctx.arc(cx0, mY + 0.02 * H, rad, s > 0 ? -0.55 : Math.PI - 0.55, s > 0 ? 0.55 : Math.PI + 0.55);
+      } else {
+        ctx.ellipse(mX, mY + 0.03 * H, rad, rad * 0.55, 0, Math.PI * 0.18, Math.PI * 0.82);
       }
-      pen.line(pts, 0.03 * W, rgba(INK, 0.5), true);
-      pen.line(pts, 0.016 * W, "#ffffff", true);
+      ctx.strokeStyle = rgba(INK, 0.55);
+      ctx.lineWidth = 0.032 * W;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 0.017 * W;
+      ctx.stroke();
+    }
+    if (at > 0.3) {
+      ctx.globalAlpha = 0.85 * fade;
+      for (let i = 0; i < 2; i++) {
+        const pts: Pt[] = [];
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          pts.push([mX + s * (0.07 * W + t * 0.42 * W), mY + 0.02 * H + (i - 0.5) * 0.05 * H * (0.5 + t) + Math.sin(t * 8 - frame * 1.3 + i * 2) * 0.012 * H]);
+        }
+        pen.line(pts, 0.028 * W, rgba(INK, 0.5), true);
+        pen.line(pts, 0.014 * W, "#ffffff", true);
+      }
     }
     ctx.restore();
   }
@@ -1141,7 +1154,7 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
     pen.quad([part, -0.43 * H], [part + 0.24 * W, -0.5 * H], [0.43 * W + off, -0.18 * H], 2.4, rgba(INK, 0.38));
     pen.quad([part + 0.05 * W, -0.52 * H], [part + 0.26 * W, -0.58 * H], [0.38 * W + off, -0.38 * H], 2.1, rgba(INK, 0.3));
     pen.quad([part, -0.43 * H], [part - 0.2 * W, -0.47 * H], [-0.43 * W + off, -0.17 * H], 2.4, rgba(INK, 0.38));
-    pen.quad([-0.3 * W, -0.56 * H], [-0.08 * W, -0.66 * H], [0.14 * W, -0.62 * H], 0.028 * W, rgba("#ffffff", 0.75));
+    pen.quad([-0.32 * W + off, -0.4 * H], [-0.12 * W, -0.52 * H], [0.08 * W, -0.5 * H], 0.026 * W, rgba("#ffffff", 0.7));
   } else if (isLeo(ch)) {
     // soft dark curls on top, short sides
     const circ: [number, number, number][] = [];
@@ -1390,15 +1403,15 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
       ctx.translate(h[0], h[1]);
       ctx.rotate(a.mitt.rot);
       const palm = new Path2D();
-      palm.roundRect(-0.1 * ms, -0.15 * ms, 0.2 * ms, 0.25 * ms, 0.095 * ms);
-      const thumb = ellipse(0.1 * ms, 0.0, 0.045 * ms, 0.08 * ms, 0.55);
-      pen.fill(thumb, INK);
-      pen.fill(palm, INK);
+      palm.roundRect(-0.095 * ms, -0.15 * ms, 0.19 * ms, 0.24 * ms, 0.09 * ms);
+      const thumb = ellipse(0.095 * ms, 0.005 * ms, 0.04 * ms, 0.075 * ms, 0.55);
+      const skin = sp.skin;
+      pen.shape(thumb, skin, { ink: 4.2, heavy: 0.5 });
+      pen.shape(palm, skin, { shade: shadeOf(skin), sh: 0.03 * ms, ink: 4.6, heavy: 0.6 });
       for (let i = 1; i < 4; i++) {
-        const x = -0.1 * ms + 0.05 * ms * i;
-        pen.line([[x, -0.135 * ms], [x, -0.06 * ms]], 1.8, "#5f4866");
+        const x = -0.095 * ms + 0.0475 * ms * i;
+        pen.line([[x, -0.145 * ms], [x, -0.075 * ms]], 2.2, rgba(INK, 0.6));
       }
-      pen.quad([-0.06 * ms, 0.02 * ms], [0, 0.06 * ms], [0.06 * ms, 0.02 * ms], 1.6, "#5f4866");
       ctx.restore();
       return;
     }
@@ -1475,6 +1488,23 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
   if (!legsLate) {
     drawLeg(HF, rig.legF, 1);
     drawLeg(HN, rig.legN, -1);
+    if (sp.shorts && !rig.seated && !side) {
+      // front standing shorts read as one garment
+      const kN = rig.legN.knee ?? lerpPt(HN, [rig.legN.foot[0], rig.legN.foot[1] + 0.085], 0.52);
+      const kF = rig.legF.knee ?? lerpPt(HF, [rig.legF.foot[0], rig.legF.foot[1] + 0.085], 0.52);
+      const lN = lerpPt(HN, kN, 0.8);
+      const lF = lerpPt(HF, kF, 0.8);
+      const sh = poly([
+        X([HN[0] - 0.17, HN[1] + 0.06]),
+        X([HF[0] + 0.17, HF[1] + 0.06]),
+        X([lF[0] + 0.14, lF[1]]),
+        X([lF[0] - 0.1, lF[1] - 0.01]),
+        X([(HN[0] + HF[0]) / 2, HN[1] - 0.28]),
+        X([lN[0] + 0.1, lN[1] - 0.01]),
+        X([lN[0] - 0.14, lN[1]]),
+      ]);
+      pen.shape(sh, sp.shorts, { shade: shadeOf(sp.shorts), sh: 0.05 * hh, ink: 5 });
+    }
   }
 
   // skirt
@@ -1746,7 +1776,7 @@ const drawTorsoDetails = (
       hood.quadraticCurveTo(i4[0], i4[1], i5[0], i5[1]);
       hood.closePath();
       pen.shape(hood, mix(sp.top, "#ffffff", 0.07), { shade: shd, sh: 4, ink: 3.6 });
-      for (const k of [-1, 1]) {
+      for (const k of t > 0.5 ? [] : [-1, 1]) {
         const s0 = TX(cu + k * 0.075, 0.86);
         const s1 = TX(cu + k * 0.09 + 0.01, 0.5);
         pen.line([s0, s1], 4.6, INK);

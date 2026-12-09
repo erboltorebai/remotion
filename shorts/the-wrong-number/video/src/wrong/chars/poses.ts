@@ -39,6 +39,7 @@ export type PropR = {
   layer?: "back" | "mid" | "front";
   data?: number;
   sq?: number; // horizontal squash in prop space (3/4 views), default 1
+  sqy?: number; // vertical squash (tilted toward the viewer), default 1
 };
 export type Brow = [number, number, number]; // inner dy, outer dy, arch (H units; - = up)
 // Pose-driven face override (wins over the expression)
@@ -495,7 +496,7 @@ const P: Record<Pose, PoseFn> = {
     if (c.side) {
       r.armN = { hand, pref: [-0.4, -1] };
       r.armF = { hand: [tableX(c), tableY(c) + 0.04], behind: true };
-      r.props.push(pizza ? { kind: "slice", at: add(hand, [0.02, 0.03]), rot: -2.45, data: bitten } : fork(-2.2, add(hand, [0.04, 0.05])));
+      r.props.push(pizza ? { kind: "slice", at: add(hand, [0.02, 0.03]), rot: -2.45, data: bitten } : fork(-2.7, add(hand, [0.02, -0.01])));
     } else {
       r.armN = { hand, pref: [-0.45, -1] };
       r.armF = { hand: add(S, [0.42, -0.78]), pref: [0.45, -1] };
@@ -730,10 +731,10 @@ const P: Record<Pose, PoseFn> = {
       r.head.tilt = 0.16;
       r.head.gaze = [0.02, 0.05];
     } else {
-      const C: Pt = [0, Math.max(tableY(c) + 0.2, S[1] - 0.66)];
-      r.armN = { hand: add(C, [-0.14, -0.1 + 0.025 * tapN]), pref: [-1, -0.5] };
-      r.armF = { hand: add(C, [0.14, -0.1 + 0.025 * tapF]), pref: [1, -0.5] };
-      r.props.push({ kind: "phone", at: C, rot: -0.04, data: 1 });
+      const C: Pt = [0, Math.max(tableY(c) + 0.1, S[1] - 0.72)];
+      r.armN = { hand: add(C, [-0.14, -0.06 + 0.025 * tapN]), pref: [-1, -0.5] };
+      r.armF = { hand: add(C, [0.14, -0.06 + 0.025 * tapF]), pref: [1, -0.5] };
+      r.props.push({ kind: "phone", at: C, rot: -0.04, data: 1, sqy: 0.74 });
       r.head.off = add(r.head.off, [0, -0.04]);
       r.head.tilt = 0.04;
       r.head.gaze = [0, 0.05];
@@ -755,7 +756,7 @@ const P: Record<Pose, PoseFn> = {
     const ear = phoneAtEar(c, Hc, jit);
     const atEar = c.f >= r0 + (r1 - r0) / 2;
     if (c.side) {
-      const up: Pt = add(add(Hc, [0.62, -0.72]), jit);
+      const up: Pt = add(add(Hc, [0.46, -0.6]), jit);
       const P = lerpP(up, ear.prop.at, k);
       r.armN = { hand: lerpP(add(up, [-0.06, -0.16]), ear.hand, k), pref: [-0.4, -1] };
       r.armF = {
@@ -825,7 +826,7 @@ const P: Record<Pose, PoseFn> = {
       r.armN = { hand: ear.hand, pref: [-0.4, -1] };
       r.armF = { hand: mouth, elbow: add(S, [0.3, -0.46]), mitt: { rot: -0.25 } };
     } else {
-      const mouth = add(Hc, [0.03 * k, -0.29 * k]);
+      const mouth = add(Hc, [0.03 * k, -0.33 * k]);
       r.armN = { hand: ear.hand, pref: [-1, -0.6] };
       r.armF = { hand: mouth, elbow: add(S, [0.12, -0.5]), mitt: { rot: -0.15 } };
     }
@@ -845,10 +846,10 @@ const P: Record<Pose, PoseFn> = {
     const S = S_(r);
     // hands clasp the phone against the chest (hidden by the body), elbows out
     const lift = r.breath;
-    r.armN = { hand: [-0.04, S[1] - 0.4], elbow: [-0.44, S[1] - 0.44 + lift], behind: true };
-    r.armF = { hand: [0.04, S[1] - 0.4], elbow: [0.44, S[1] - 0.44 + lift], behind: true };
+    r.armN = { hand: [-0.04, S[1] - 0.36], elbow: [-0.54, S[1] - 0.5 + lift], behind: true };
+    r.armF = { hand: [0.04, S[1] - 0.36], elbow: [0.54, S[1] - 0.5 + lift], behind: true };
     r.head.tilt = 0.05;
-    r.head.off = add(r.head.off, [0, -0.07]);
+    r.head.off = add(r.head.off, [0, -0.12]);
     return r;
   },
 
@@ -882,19 +883,18 @@ const P: Record<Pose, PoseFn> = {
     r.head.off = add(r.head.off, [0, -0.08]);
     r.head.tilt = c.side ? 0.12 : -0.06;
     r.head.gaze = [0.02, 0.035];
-    const S = S_(r);
     const Hc = headOf(r, c.hk);
     const ear = phoneAtEar(c, Hc);
     if (c.side) {
       r.legN = { knee: [0.6, c.seatY + 0.02], foot: [0.62, 0] };
       r.legF = { knee: [0.66, c.seatY + 0.04], foot: [0.7, 0] };
       r.armN = { hand: ear.hand, elbow: [0.56, c.seatY + 0.14] };
-      r.armF = { hand: add(Hc, [-0.42, -0.5 + 0.06 * rub]), elbow: add(S, [0.18, 0.34 + 0.04 * rub]), behind: true };
+      r.armF = { hand: add(Hc, [-0.4, -0.42 + 0.06 * rub]), elbow: add(Hc, [0.56, -0.18 + 0.05 * rub]), behind: true };
     } else {
       r.legN = { knee: [-0.24, c.seatY - 0.04], foot: [-0.3, 0], front: true };
       r.legF = { knee: [0.24, c.seatY - 0.04], foot: [0.3, 0], front: true };
       r.armN = { hand: ear.hand, elbow: [-0.3, c.seatY + 0.2] };
-      r.armF = { hand: [0.26, Hc[1] - 0.42 + 0.06 * rub], elbow: [0.66, S[1] + 0.08 + 0.05 * rub], behind: true };
+      r.armF = { hand: [0.3, Hc[1] - 0.36 + 0.06 * rub], elbow: [0.72, Hc[1] - 0.12 + 0.05 * rub], behind: true };
     }
     r.props.push(ear.prop);
     r.breath = Math.sin((TAU * c.f) / 70) * 0.012;
@@ -932,22 +932,22 @@ const P: Record<Pose, PoseFn> = {
   sitAloneTable: (c) => {
     // chin on folded arms on the table; only breathing + blinks move
     const k = c.hk;
-    const r = seatedBase(c, c.side ? 0.55 : 0.35);
+    const r = seatedBase(c, c.side ? 0.7 : 0.35);
     r.breath = Math.sin((TAU * c.f) / 90) * 0.012;
     const ty = tableY(c);
     const neck = neckOf(r);
     if (c.side) {
       const tx = tableX(c);
-      r.armN = { hand: [tx + 0.36, ty + 0.08], elbow: [tx - 0.04, ty + 0.06] };
-      r.armF = { hand: [tx + 0.4, ty + 0.1], elbow: [tx + 0.02, ty + 0.08], behind: true };
-      const target: Pt = [tx + 0.18, ty + 0.1 + 0.5 * k * 0.93 - 0.06];
+      r.armN = { hand: [tx + 0.34, ty + 0.08], elbow: [tx - 0.12, ty + 0.06] };
+      r.armF = { hand: [tx + 0.38, ty + 0.1], elbow: [tx - 0.06, ty + 0.08], behind: true };
+      const target: Pt = [tx - 0.02, ty + 0.1 + 0.5 * k * 0.93];
       r.head.off = [target[0] - neck[0], target[1] - neck[1] - 0.44 * k];
       r.head.tilt = 0.1;
     } else {
       const ay = ty + 0.07;
-      r.armN = { hand: [0.14, ay], elbow: [-0.44, ay - 0.02] };
-      r.armF = { hand: [-0.14, ay + 0.03], elbow: [0.44, ay + 0.01] };
-      const target: Pt = [0, ay + 0.5 * k * 0.93 - 0.04];
+      r.armN = { hand: [0.22, ay], elbow: [-0.46, ay - 0.02] };
+      r.armF = { hand: [-0.22, ay + 0.03], elbow: [0.46, ay + 0.01] };
+      const target: Pt = [0, ay + 0.5 * k * 0.93 + 0.05];
       r.head.off = [target[0] - neck[0], target[1] - neck[1] - 0.44 * k];
       r.head.tilt = 0.06;
     }

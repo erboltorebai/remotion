@@ -31,20 +31,15 @@ export type CharacterProps = {
 let glowTex: THREE.Texture | null = null;
 const getGlowTex = () => {
   if (glowTex) return glowTex;
-  // rounded screen core with a soft halo (the quad is 1.7x the screen)
+  // rounded screen core with a soft edge (the quad is ~1.12x the screen)
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-  ctx.filter = "blur(9px)";
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.beginPath();
-  ctx.roundRect(24, 26, 80, 76, 18);
-  ctx.fill();
-  ctx.filter = "blur(2px)";
+  ctx.filter = "blur(5px)";
   ctx.fillStyle = "rgba(255,255,255,1)";
   ctx.beginPath();
-  ctx.roundRect(38, 38, 52, 52, 7);
+  ctx.roundRect(18, 18, 92, 92, 14);
   ctx.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -227,7 +222,7 @@ export const Character: React.FC<CharacterProps> = ({
     [],
   );
   const gk = phoneGlow ?? 1;
-  glowMat.color.setRGB(1.5 * gk, 1.75 * gk, 2.1 * gk);
+  glowMat.color.setRGB(0.8 * gk, 0.95 * gk, 1.15 * gk);
   const glows = gk > 0 ? glowsRef.current.slice(0, MAX_GLOWS) : [];
   glows.forEach((g, i) => {
     const x = (g.cx - CENTER_X) / PPM;
@@ -236,7 +231,7 @@ export const Character: React.FC<CharacterProps> = ({
     m.compose(
       new THREE.Vector3(x, y, 0.012),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -g.rot),
-      new THREE.Vector3((g.w / PPM) * 1.7, (g.h / PPM) * 1.45, 1),
+      new THREE.Vector3((g.w / PPM) * 1.15, (g.h / PPM) * 1.1, 1),
     );
   });
 

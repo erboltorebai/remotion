@@ -125,12 +125,12 @@ const paper = (pen: Pen, x: number, y: number, w: number, h: number, rot: number
 // mode 0: back (case), 1: lit screen (HDR glow recorded), 2: dark screen
 export const PHONE_W_M = 0.1;
 export const PHONE_H_M = 0.2;
-const phone = (pen: Pen, x: number, y: number, rot: number, mode: number, sq: number, s: number, ch: CharId, frame: number) => {
+const phone = (pen: Pen, x: number, y: number, rot: number, mode: number, sq: number, sqy: number, s: number, ch: CharId, frame: number) => {
   const c = pen.ctx;
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  c.scale(sq, 1);
+  c.scale(sq, sqy);
   const w = M(PHONE_W_M) * s;
   const h = M(PHONE_H_M) * s;
   const r = w * 0.2;
@@ -321,7 +321,7 @@ export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, fra
   void hh;
   switch (q.kind) {
     case "phone":
-      phone(pen, x, y, rot, q.data ?? 1, q.sq ?? 1, s, ch, frame);
+      phone(pen, x, y, rot, q.data ?? 1, q.sq ?? 1, q.sqy ?? 1, s, ch, frame);
       return;
     case "flowers":
       flowers(pen, x, y, rot, s);
