@@ -5,9 +5,7 @@ import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame, useVi
 import { BloomPass } from "./Bloom";
 import { CameraRig, CamKey, V3 } from "./camera";
 import { Character, CharacterProps } from "./chars";
-import { Lemon } from "./world/lemonProps";
-import { Office, OFFICE_ANCHORS } from "./world/Office";
-import { PoliceRoom, POLICE_ANCHORS } from "./world/PoliceRoom";
+import { aptPoliceTint, Apartment, APT, Bank, BANK, BankStreet, BANKST, Lemon, Office, OFFICE, PoliceRoom, POLICE, setTint } from "./world";
 import { EndCard } from "./EndCard";
 import { CctvOverlay, DKGraph, InkPaper, NewsTV, PolaroidInsert } from "./Inserts2D";
 import { Subtitles } from "./Subtitles";
@@ -47,11 +45,259 @@ const ShotCanvas: React.FC<{ r: ShotRender; f: number }> = ({ r, f }) => {
   );
 };
 
-const PO = POLICE_ANCHORS as Record<string, V3>;
-const OF = OFFICE_ANCHORS as Record<string, V3>;
-const T_POLICE = "#f0e2c6";
-const T_SPOT = "#ffe2b0";
-const T_OFFICE = "#ffe3c0";
+const PO = POLICE as Record<string, V3>;
+const OF = OFFICE as Record<string, V3>;
+const AP = APT as Record<string, V3>;
+const BK = BANK as Record<string, V3>;
+const BS = BANKST as Record<string, V3>;
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const T_APT = setTint("apartment", "day");
+const T_BANK = setTint("bank", "bank1");
+const T_CCTV = setTint("bank", "cctv");
+const T_ST = setTint("bankStreet", "bank1");
+const CCTV_LOOK = add(BK.lobbyStand, [0, 1.2, 0]);
+const MIRROR_STAND: V3 = [-2.1, 0, -1.15];
+
+// s01 0-56: struts into the bank
+const shot01 = (f: number): ShotRender => {
+  const t = clamp01(f / 56);
+  const pos = t < 0.75 ? lerp3(BK.entrance, [-0.9, 0, 1.6], t / 0.75) : lerp3([-0.9, 0, 1.6], [-1.5, 0, 1.0], (t - 0.75) / 0.25);
+  return {
+    scene: <Bank variant="bank1" frame={f} />,
+    cast: [{ char: "wheeler", pose: "strut", expr: "smug", position: pos, frame: f, facing: 1, sheen: 0.6 }],
+    cam: [
+      { f: 0, pos: [-1.7, 1.45, -0.9], look: [-0.2, 1.3, 4.6], fov: 45 },
+      { f: 56, pos: [-1.5, 1.42, -0.5], look: [-0.6, 1.3, 3.0], fov: 45 },
+    ],
+    tint: T_BANK,
+  };
+};
+
+// CCTV POV (s02 56-100, s16 925-972, also on the TV news)
+const cctvShot = (abs: number, pose: "lookUpCam" | "thumbsUp", poseFrame: number): ShotRender => ({
+  scene: <Bank variant="bank1" frame={abs} />,
+  cast: [{ char: "wheeler", pose, expr: pose === "thumbsUp" ? "laugh" : "smug", position: BK.lobbyStand, frame: poseFrame, facing: 0, sheen: 0.6 }],
+  cam: [
+    { f: 0, pos: BK.cctv, look: CCTV_LOOK, fov: 58 },
+    { f: 60, pos: BK.cctv, look: CCTV_LOOK, fov: 52 },
+  ],
+  creep: 0,
+  tint: T_CCTV,
+});
+
+// s03+s04 100-206: face CU, no mask; juice drips and stings
+const shot03 = (f: number): ShotRender => {
+  const abs = 100 + f;
+  const sting = abs >= 178;
+  return {
+    scene: <Bank variant="bank1" frame={abs} />,
+    cast: [
+      {
+        char: "wheeler",
+        pose: "lookUpCam",
+        expr: sting ? "squint" : "smug",
+        position: BK.lobbyStand,
+        frame: abs,
+        facing: 0,
+        sheen: 0.85,
+        drip: abs < EVENTS.dripStart ? null : clamp01((abs - EVENTS.dripStart) / 40),
+        res: 3,
+      },
+    ],
+    cam: [
+      { f: 0, pos: [-3.0, 1.55, 2.3], look: add(BK.lobbyStand, [0, 1.38, 0]), fov: 38 },
+      { f: 106, pos: [-3.08, 1.55, 1.75], look: add(BK.lobbyStand, [0, 1.42, 0]), fov: 36 },
+    ],
+    kicks: [178 - 100],
+    tint: T_BANK,
+  };
+};
+
+// s05 206-262: squeezes and rubs lemon on his face
+const shot05 = (f: number): ShotRender => {
+  const abs = 206 + f;
+  const rub = abs >= 236;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: rub ? "rubFace" : "squeezeLemon", expr: "smug", position: AP.cookStand, frame: rub ? abs - 236 : abs - 208, facing: 0, carry: rub ? "lemonHalves" : null, sheen: rub ? 0.6 : 0.3, res: 3 }],
+    cam: [
+      { f: 0, pos: [-1.5, 1.62, 2.1], look: [-1.65, 1.3, -1.1], fov: 40 },
+      { f: 56, pos: [-1.55, 1.6, 1.8], look: [-1.65, 1.32, -1.1], fov: 40 },
+    ],
+    tint: setTint("apartment", "kitchen"),
+  };
+};
+
+// s06 262-340: "he had a theory" - holds up the lemon
+const shot06 = (f: number): ShotRender => {
+  const abs = 262 + f;
+  const up = abs >= EVENTS.ideaDing;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: up ? "holdUpLemon" : "stand", expr: up ? "genius" : "smug", position: AP.cookStand, frame: up ? abs - EVENTS.ideaDing : abs, facing: 0, carry: up ? null : "lemon", sheen: 0.4 }],
+    cam: [
+      { f: 0, pos: [-1.55, 1.6, 1.8], look: [-1.65, 1.42, -1.3], fov: 40 },
+      { f: 78, pos: [-1.6, 1.55, 1.2], look: [-1.65, 1.45, -1.3], fov: 40 },
+    ],
+    tint: setTint("apartment", "kitchen"),
+  };
+};
+
+// s08 414-523: mirror; "cameras can't see you" -> fantasy fade at f482
+const shot08 = (f: number): ShotRender => {
+  const abs = 414 + f;
+  const fade = abs < EVENTS.invisible ? 1 : 1 - 0.78 * smooth((abs - EVENTS.invisible) / 8);
+  if (abs < 470) {
+    return {
+      scene: <Apartment variant="day" frame={abs} mirrorCam />,
+      cast: [{ char: "wheeler", pose: "rubFace", expr: "smug", position: MIRROR_STAND, frame: abs, facing: 0, carry: "lemonHalves", sheen: 0.7, res: 3 }],
+      cam: [
+        { f: 0, pos: [-3.45, 1.55, -1.15], look: [-2.0, 1.35, -1.15], fov: 56 },
+        { f: 56, pos: [-3.42, 1.55, -1.15], look: [-2.0, 1.38, -1.15], fov: 52 },
+      ],
+      tint: setTint("apartment", "mirror"),
+    };
+  }
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "holdUpLemon", expr: "genius", position: MIRROR_STAND, frame: abs - 470, facing: -1, sheen: 0.7, opacity: fade }],
+    cam: [
+      { f: 56, pos: [-0.9, 1.5, 1.5], look: [-2.1, 1.25, -1.15], fov: 44 },
+      { f: 109, pos: [-1.05, 1.48, 1.2], look: [-2.1, 1.28, -1.15], fov: 43 },
+    ],
+    tint: setTint("apartment", "mirror"),
+    bloom: 0.7,
+  };
+};
+
+// s09 523-560: picks up the Polaroid camera
+const shot09 = (f: number): ShotRender => {
+  const abs = 523 + f;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "stand", expr: "genius", position: AP.selfieStand, frame: abs, facing: 0, carry: "polaroidCam", sheen: 0.5 }],
+    cam: [
+      { f: 0, pos: [0.25, 1.45, 2.3], look: [0.4, 1.3, -0.4], fov: 42 },
+      { f: 37, pos: [0.3, 1.43, 2.0], look: [0.4, 1.3, -0.4], fov: 42 },
+    ],
+    tint: T_APT,
+  };
+};
+
+// s10 560-618: selfie, flash at pose frame 50 = f610
+const shot10 = (f: number): ShotRender => {
+  const abs = 560 + f;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "selfie", expr: "smug", position: AP.selfieStand, frame: abs - 560, facing: 0, sheen: 0.5, res: 3 }],
+    cam: [
+      { f: 0, pos: [0.45, 1.25, 1.75], look: [0.55, 1.6, -0.4], fov: 50 },
+      { f: 58, pos: [0.45, 1.27, 1.55], look: [0.55, 1.6, -0.4], fov: 48 },
+    ],
+    tint: T_APT,
+    bloom: 0.75,
+  };
+};
+
+// s12 695-770: side angle replay: camera pointed at the ceiling
+const shot12 = (f: number): ShotRender => {
+  const abs = 695 + f;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "selfie", expr: "smug", position: AP.selfieStand, frame: Math.min(44, 20 + f), facing: 1, sheen: 0.5 }],
+    cam: [
+      { f: 0, pos: [0.75, 1.3, 2.7], look: [0.7, 1.62, -0.4], fov: 48 },
+      { f: EVENTS.badAim - 695 - 6, pos: [0.75, 1.32, 2.6], look: [0.7, 1.62, -0.4], fov: 48 },
+      { f: EVENTS.badAim - 695 + 4, pos: [0.7, 1.45, 1.7], look: [0.62, 1.75, -0.4], fov: 42 },
+      { f: 75, pos: [0.7, 1.47, 1.55], look: [0.62, 1.78, -0.4], fov: 41 },
+    ],
+    kicks: [EVENTS.badAim - 695],
+    tint: T_APT,
+  };
+};
+
+// s13 770-800: happy shrug
+const shot13 = (f: number): ShotRender => {
+  const abs = 770 + f;
+  return {
+    scene: <Apartment variant="day" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "shrug", expr: "smile", position: AP.selfieStand, frame: abs - EVENTS.shrug, facing: 0, sheen: 0.5, res: 3 }],
+    cam: [
+      { f: 0, pos: [0.45, 1.42, 1.95], look: [0.35, 1.22, -0.4], fov: 40 },
+      { f: 30, pos: [0.45, 1.42, 1.75], look: [0.35, 1.24, -0.4], fov: 40 },
+    ],
+    tint: T_APT,
+  };
+};
+
+// s14 800-862: Pittsburgh street, struts to the bank
+const shot14 = (f: number): ShotRender => {
+  const abs = 800 + f;
+  const pos = lerp3([3.9, 0, 3.0], BS.walkTo, clamp01(f / 62));
+  return {
+    scene: <BankStreet variant="bank1" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "strut", expr: "smug", position: pos, frame: f, facing: -1, sheen: 0.5 }],
+    cam: [
+      { f: 0, pos: [-4.6, 1.35, 6.6], look: [9, 3.4, -0.5], fov: 46 },
+      { f: 62, pos: [-4.3, 1.35, 6.4], look: [9, 3.4, -0.5], fov: 46 },
+    ],
+    tint: T_ST,
+  };
+};
+
+// s15 862-925: low angle, looks straight up at the security camera
+const shot15 = (f: number): ShotRender => {
+  const abs = 862 + f;
+  return {
+    scene: <Bank variant="bank1" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "lookUpCam", expr: "smug", position: BK.lobbyStand, frame: abs, facing: -1, sheen: 0.6 }],
+    cam: [
+      { f: 0, pos: [-3.4, 0.32, 2.05], look: [-3.8, 1.55, -1.05], fov: 52 },
+      { f: 63, pos: [-3.38, 0.34, 1.85], look: [-3.8, 1.57, -1.05], fov: 50 },
+    ],
+    tint: T_BANK,
+  };
+};
+
+// s17 972-1022: second bank, skips out with the money bag
+const shot17 = (f: number): ShotRender => {
+  const abs = 972 + f;
+  const t = clamp01(f / 50);
+  const pos = lerp3([0, 0.45, 0.9], [-1.6, 0, 3.4], t);
+  pos[1] = 0.45 * (1 - smooth(t * 1.6));
+  return {
+    scene: <BankStreet variant="bank2" frame={abs} />,
+    cast: [{ char: "wheeler", pose: "skipBag", expr: "laugh", position: pos, frame: f, facing: 1, carry: "moneyBag", sheen: 0.5 }],
+    cam: [
+      { f: 0, pos: [-3.6, 1.35, 6.4], look: [-0.3, 1.5, 1.4], fov: 46 },
+      { f: 50, pos: [-3.8, 1.3, 6.6], look: [-0.8, 1.2, 2.2], fov: 46 },
+    ],
+    tint: setTint("bankStreet", "bank2"),
+  };
+};
+
+// s19 1110-1163: night arrest, cops walk him out
+const shot19 = (f: number): ShotRender => {
+  const abs = 1110 + f;
+  const z = -2.5 - 1.8 * clamp01(f / 53);
+  return {
+    scene: <Apartment variant="night" frame={abs} policeLights />,
+    cast: [
+      { char: "cop2", pose: "walk", expr: "neutral", position: [1.0, 0, z + 0.3], frame: f + 7, facing: -1 },
+      { char: "wheeler", pose: "escorted", expr: "confused", position: [0.35, 0, z], frame: f, facing: -1, sheen: 0.3 },
+      { char: "cop", pose: "escort", expr: "neutral", position: [0.35, 0, z + 0.75], frame: f, facing: -1 },
+    ],
+    cam: [
+      { f: 0, pos: [-4.5, 1.5, -4.6], look: [0.35, 1.15, -3.6], fov: 44 },
+      { f: 53, pos: [-4.3, 1.5, -5.0], look: [0.35, 1.15, -4.0], fov: 44 },
+    ],
+    tint: aptPoliceTint(abs),
+  };
+};
+const T_POLICE = setTint("police", "normal");
+const T_SPOT = setTint("police", "spotlight");
+const T_OFFICE = setTint("office");
 
 // s20 1163-1262: detective plays the tape; jaw drop at f1230
 const shot20 = (f: number): ShotRender => {
@@ -65,8 +311,8 @@ const shot20 = (f: number): ShotRender => {
         { char: "wheeler", pose: "sitWatch", expr: "smug", position: PO.suspectSeat, frame: abs, facing: 1, seatHeight: 0.47, sheen: 0.35 },
       ],
       cam: [
-        { f: 0, pos: [0.1, 1.5, 4.4], look: [0.1, 1.05, -0.3], fov: 45 },
-        { f: 67, pos: [0.1, 1.45, 3.9], look: [0.1, 1.05, -0.3], fov: 45 },
+        { f: 0, pos: [-0.25, 1.5, 4.6], look: [-0.15, 1.05, -0.3], fov: 47 },
+        { f: 67, pos: [-0.25, 1.46, 4.15], look: [-0.15, 1.05, -0.3], fov: 47 },
       ],
       tint: T_POLICE,
     };
@@ -175,6 +421,21 @@ const shot25 = (f: number): ShotRender => {
 
 type Def = { from: number; to: number; render: (f: number) => ShotRender; cctv?: string };
 const DEFS: Def[] = [
+  { from: 0, to: 56, render: shot01 },
+  { from: 56, to: 100, render: (f) => cctvShot(56 + f, "lookUpCam", 56 + f), cctv: "CAM 02" },
+  { from: 100, to: 206, render: shot03 },
+  { from: 206, to: 262, render: shot05 },
+  { from: 262, to: 340, render: shot06 },
+  { from: 414, to: 523, render: shot08 },
+  { from: 523, to: 560, render: shot09 },
+  { from: 560, to: 618, render: shot10 },
+  { from: 695, to: 770, render: shot12 },
+  { from: 770, to: 800, render: shot13 },
+  { from: 800, to: 862, render: shot14 },
+  { from: 862, to: 925, render: shot15 },
+  { from: 925, to: 972, render: (f) => cctvShot(925 + f, "thumbsUp", 925 + f - EVENTS.thumbsUp), cctv: "CAM 02" },
+  { from: 972, to: 1022, render: shot17 },
+  { from: 1110, to: 1163, render: shot19 },
   { from: 1163, to: 1262, render: shot20 },
   { from: 1262, to: 1330, render: shot21 },
   { from: 1330, to: 1415, render: shot22 },
@@ -198,7 +459,7 @@ type Layer = { from: number; to: number; el: (f: number) => React.ReactNode; sub
 const LAYERS: Layer[] = [
   { from: 340, to: 414, el: (f) => <InkPaper frame={f} revealAt={EVENTS.inkReveal - 340} />, subsTop: 1110 },
   { from: 618, to: 695, el: (f) => <PolaroidInsert frame={f} developFrom={EVENTS.photoDevelop - 618} fps={FPS} />, subsTop: 1400 },
-  { from: 1022, to: 1110, el: (f) => <NewsTV frame={f} screen={<AbsoluteFill style={{ background: "#567" }} />} />, subsTop: 1400 },
+  { from: 1022, to: 1110, el: (f) => <NewsTV frame={f} screen={<NewsScreen f={f} />} />, subsTop: 1400 },
   { from: 1415, to: 1565, el: (f) => <DKGraph frame={f} drawFrom={EVENTS.graphDraw - 1415} peakAt={EVENTS.graphPeak - 1415} fps={FPS} />, subsTop: 1420 },
 ];
 
@@ -227,6 +488,12 @@ export const RobberVideo: React.FC<{ music: boolean }> = ({ music }) => {
     </AbsoluteFill>
   );
 };
+
+const NewsScreen: React.FC<{ f: number }> = ({ f }) => (
+  <CctvOverlay frame={f} absFrame={940 + f} cam="CAM 02">
+    <ShotCanvas r={cctvShot(940 + f, "thumbsUp", 20 + f)} f={20 + f} />
+  </CctvOverlay>
+);
 
 const LayerHost: React.FC<{ render: (f: number) => React.ReactNode }> = ({ render }) => {
   const f = useCurrentFrame();

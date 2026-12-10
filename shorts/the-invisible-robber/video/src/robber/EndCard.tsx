@@ -17,14 +17,14 @@ export const EndCard: React.FC = () => {
       <AbsoluteFill
         style={{
           background:
-            "linear-gradient(180deg, rgba(10,6,20,0) 50%, rgba(10,6,20,0.55) 70%, rgba(10,6,20,0.7) 100%)",
+            "linear-gradient(0deg, rgba(10,6,20,0) 50%, rgba(10,6,20,0.55) 70%, rgba(10,6,20,0.7) 100%)",
           opacity: a,
         }}
       />
       <div
         style={{
           position: "absolute",
-          top: 1080,
+          top: 330,
           left: 80,
           right: 80,
           textAlign: "center",
@@ -46,7 +46,7 @@ export const EndCard: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          top: 1490,
+          top: 700,
           left: 80,
           right: 80,
           textAlign: "center",
