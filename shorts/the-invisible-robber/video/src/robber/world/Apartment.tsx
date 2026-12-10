@@ -92,10 +92,10 @@ const LOOKS: Record<ApartmentProps["variant"], Look> = {
     fog: "#141c44",
     hemiSky: "#6070b8",
     hemiGround: "#2a1c2a",
-    hemiK: 0.62,
-    ambient: "#5a5a9a",
-    ambientK: 0.16,
-    lampK: 4.2,
+    hemiK: 0.42,
+    ambient: "#4a4a8a",
+    ambientK: 0.1,
+    lampK: 1.7,
     night: true,
   },
 };
@@ -127,7 +127,7 @@ export const Apartment: React.FC<ApartmentProps> = ({ variant, frame, policeLigh
         </>
       ) : (
         <>
-          <pointLight position={[-2.2, 2.0, -0.6]} color="#ffd9a0" intensity={1.6} distance={4.2} decay={1.4} />
+          <pointLight position={[-2.2, 2.0, -0.6]} color="#ffd9a0" intensity={0.6} distance={4.2} decay={1.4} />
           <pointLight position={[0.8, 1.8, 2.4]} color="#8a94d8" intensity={0.9} distance={7} decay={1.2} />
           {/* TV glow */}
           <pointLight position={[2.0, 0.95, -1.7]} color="#9fb6ff" intensity={1.4} distance={2.6} decay={1.5} />
@@ -136,13 +136,13 @@ export const Apartment: React.FC<ApartmentProps> = ({ variant, frame, policeLigh
       {policeLights ? (
         <>
           {/* outside: wash the facade + spill through the door and blinds */}
-          <pointLight position={[0.2, 1.7, -6.6]} color="#ff2a2a" intensity={26 * red} distance={14} decay={1.2} />
-          <pointLight position={[0.9, 1.7, -6.6]} color="#2a5bff" intensity={26 * blue} distance={14} decay={1.2} />
+          <pointLight position={[0.2, 1.7, -6.6]} color="#ff2a2a" intensity={14 * red} distance={14} decay={1.2} />
+          <pointLight position={[0.9, 1.7, -6.6]} color="#2a5bff" intensity={14 * blue} distance={14} decay={1.2} />
           {/* inside wash */}
-          <pointLight position={[0.35, 1.9, -2.0]} color="#ff3030" intensity={7 * red} distance={6} decay={1.2} />
-          <pointLight position={[2.9, 1.7, -2.1]} color="#3060ff" intensity={7 * blue} distance={6} decay={1.2} />
-          <pointLight position={[0.35, 1.2, -1.2]} color="#3060ff" intensity={3.5 * blue} distance={5} decay={1.3} />
-          <pointLight position={[2.9, 1.2, -1.5]} color="#ff3030" intensity={3.5 * red} distance={5} decay={1.3} />
+          <pointLight position={[0.35, 1.9, -2.0]} color="#ff3030" intensity={2.2 * red} distance={6} decay={1.2} />
+          <pointLight position={[2.9, 1.7, -2.1]} color="#3060ff" intensity={2.2 * blue} distance={6} decay={1.2} />
+          <pointLight position={[0.35, 1.2, -1.2]} color="#3060ff" intensity={1.1 * blue} distance={5} decay={1.3} />
+          <pointLight position={[2.9, 1.2, -1.5]} color="#ff3030" intensity={1.1 * red} distance={5} decay={1.3} />
         </>
       ) : null}
 
@@ -398,7 +398,7 @@ const CeilingLamp: React.FC<{ night: boolean }> = ({ night }) => {
     pts.push(new THREE.Vector2(0.52, 0.0));
     return new THREE.LatheGeometry(pts, 28);
   });
-  const k = night ? 1.9 : 1.45;
+  const k = night ? 1.45 : 1.35;
   const brass = "#d6a23a";
   const [x, y, z] = LAMP;
   return (
@@ -428,11 +428,11 @@ const CeilingLamp: React.FC<{ night: boolean }> = ({ night }) => {
       {/* finial */}
       <M g="sphere" p={[0, -0.5, 0]} s={0.06} c={brass} ink={2} />
       <M g="cone8" p={[0, -0.55, 0]} s={[0.04, 0.06, 0.04]} r={[Math.PI, 0, 0]} c={brass} ink={1.5} />
-      <GlowSprite p={[0, -0.36, 0]} size={night ? 1.8 : 1.1} color="#ffd890" opacity={night ? 0.7 : 0.45} />
+      <GlowSprite p={[0, -0.36, 0]} size={night ? 1.3 : 1.0} color="#ffd890" opacity={night ? 0.5 : 0.4} />
       {/* warm spill on the ceiling */}
       <mesh position={[0, -0.003, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[2.4, 2.4, 1]}>
         <planeGeometry args={[1, 1]} />
-        <primitive object={glow("#ffcf80", night ? 0.35 : 0.15, glowSpriteTex(), { additive: true })} attach="material" />
+        <primitive object={glow("#ffcf80", night ? 0.2 : 0.12, glowSpriteTex(), { additive: true })} attach="material" />
       </mesh>
     </group>
   );

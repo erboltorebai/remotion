@@ -1,117 +1,165 @@
-# World sets (`src/wrong/world/`)
+# World sets (`src/robber/world/`): "The Invisible Robber"
 
-Files:
-- `index.ts`: exports.
-- `MarthaHome.tsx`, `LeoRoom.tsx`, `Street.tsx`: the sets. `LivingRoom.tsx` and `PizzaShop.tsx` are left over from Friday and unused.
-- `homeProps.tsx`: hero props (Flame, Candle, SmokeWisp, Cupcake, Cake, TablePhone, PhotoFrame, DinnerPlate, FlowerVase).
-- `paintHome.ts`: the new Canvas2D textures.
-- `props.tsx`, `toon.tsx`, `paint.ts`: shared toolkit.
-- `anchors.ts`, `tint.ts`.
-- `Preview.tsx`: comp `WorldPreview`. It has the recommended cameras, stand-in boxes and the same BloomPass (0.55) as the video.
+## Files
+- **World A:**
+  - Sets: `Apartment.tsx`, `Bank.tsx`, `BankStreet.tsx`.
+  - Helpers: `BridgeA.tsx` (the yellow arch bridge, river and hills), `propsA.tsx` (SecurityCamera, CRT, VCR, LavaLamp, PoliceCar, Sedan90, stanchions, plants, kitchen lemons), `paintA.ts` (textures).
+- **World B:** `PoliceRoom.tsx`, `Office.tsx`, `lemonProps.tsx`, `paintB.ts`, `PreviewB.tsx`. See `B_EXPORTS.md`.
+- **Shared toolkit:** `toon.tsx`, `paint.ts`, `props.tsx` (plus `paintHome.ts` for `plaidTex`; `homeProps.tsx` is a leftover and unused).
+- **Wiring:** `index.ts` (all exports), `anchors.ts`, `tint.ts`.
+- **Preview:** `Preview.tsx` is comp `WorldPreview`.
+  - It shows every set at its shot-list frames from `timing.ts`, with the cameras below, stand-ins and BloomPass 0.55.
+  - Insert frames show spare angles.
 
 ## API
-
 ```ts
-MarthaHome{ variant: "night"|"golden"|"warmNight", season: "rain"|"snow"|"golden"|"clear", frame,
-            phone?: {lit, buzz}|null, cupcake?, cakes?, candlesLit? (default true), dannyPhoto?, dinner? }
-LeoRoom{ variant: "night"|"foster", frame }
-Street{ variant: "nightRain"|"dayGray"|"nightClear"|"golden", frame, greenDoorOpen?, doorOpen?, porchLight?, ... }
-HOME, LEO, STREET anchors; setTint(set, variant)
+Apartment{ variant: "day"|"night", frame, policeLights?, mirrorCam?, doorOpen?: 0..1 /* default policeLights?1:0 */ }
+Bank{ variant: "bank1"|"bank2", frame }
+BankStreet{ variant: "bank1"|"bank2", frame }
+PoliceRoom{ frame, tvOn?, spotlight? }   Office{ frame }   Lemon{ p, rotY?, scale?, leaf?, glint?, glintSpin? }
+APT, BANK, BANKST, POLICE, OFFICE anchors; setTint(set, variant?); aptPoliceTint(frame); policeFlash(frame) -> {red, blue}
 ```
 
-**MarthaHome**
-- The window shows night for `night`/`warmNight` and day for `golden`. The season sets the weather and the backdrop.
-- `night`: cool moonlight plus a warm pendant pool on the table.
-- `golden`: low sun through the window, with a sun patch, a light shaft and dust motes.
-- `warmNight`: pendant, sideboard lamp, under-cabinet strip, fairy lights, tea lights on the sill and lit taper candles.
-- Phone: `buzz` 0..1 jitters the phone each frame (deterministic) and draws ink vibration ticks when above 0.15. `lit` shows an HDR lock screen with a "Danny / Thank you, Mom." notification and a blue glow on the cloth.
-- `candlesLit=false` shows smoke wisps.
-- `dinner` together with `cakes` hides the plates (glasses and vase stay).
-- Cakes: Danny's is chocolate with "Danny" piped on top; Leo's is pink with "Leo". Their candles sit on the back arc.
+**Apartment**
+- Layout:
+  - Kitchen on the left: an L counter with a range, a red kettle, yellow-green 70s tiles, and an almond fridge with a "BE INVISIBLE" note.
+  - The island holds the lemon station: cutting board, lemon halves, juicer, bowl of lemons and a glass of juice.
+  - The sink and a mirror cabinet with three Hollywood globe bulbs are on the left wall.
+  - Living area on the right: wood panelling, a saggy plaid couch, a coffee table with pizza, a CRT with rabbit ears on a stand with a VCR blinking 12:00, a lava lamp, and posters (lemon "BE COOL", SLAM!, BELIEVE, THE SQUEEZE).
+- The ceiling lamp is the hero prop: a frosted HDR glass bowl with a brass finial and a couple of dead bugs inside.
+- The back wall has the front door and a blinds window. Outside are a walkway, an upper walkway, the parking lot and a far apartment block.
+- `day`: sun stripes through the blinds; the TV shows a game show.
+- `night`: warm lamp, TV static, a lit porch light and a street lamp in the lot.
+- `policeLights`: deterministic red/blue strobes (16-frame double flash).
+  - The lights wash the facade and spill inside.
+  - Two cruisers with HDR lightbars park in the lot. One is framed by the open door.
+- `mirrorCam` hides the mirror cabinet, so a camera can sit on the wall and look out at him.
 
-**Street "golden"**
-- Low sun from the front-left, a peach sky and long shadows. The green house windows are lit.
-- The green house now always has hanging baskets, step and door pots, a bench, a WELCOME mat and flower beds.
+**Bank**
+- A marble checker floor, a teller line with glass windows and brass, TELLER 1/2 and CLOSED placards with NEXT lamps, and beige terminals.
+- A round vault door stands ajar behind the tellers. The big Roman-numeral clock is on the back wall, with the name plaque above it.
+- The lobby has stanchions with velvet ropes, deposit-slip stands, fluted columns, globe pendants, plants, a bench, a NEW ACCOUNTS desk, and posters (FREE CHECKING, rates board, HOME LOANS).
+- The front glass doors show a painted sunny street outside.
+- HERO: a boxy beige CCTV camera on a wall bracket.
+  - It sits high on the left wall near the teller line. It has a sun hood, a blue stripe and a blinking HDR REC LED.
+  - A yellow "SMILE! YOU'RE ON CAMERA" sign hangs below it, and the "THREE RIVERS SAVINGS" plaque is right beside it.
+- `bank2` is ALLEGHENY TRUST: blush/navy, light oak, chrome, blue rope. The vault, columns, plants, desk and posters are moved.
 
-## Anchors [x,y,z]
+**BankStreet**
+- A limestone bank with fluted columns, a pediment, steps, brass globe lamps, a flag and the name carved in the frieze.
+- West of the bank: brick shops (VIDEO RENTAL, DINER, HARDWARE). The street has 90s sedans, a newspaper box, a payphone, a mailbox, a hydrant and street lamps.
+- East of the bank: a riverfront plaza with a railing.
+- In the background, a yellow steel through-arch bridge spans a river, with green hills and little houses behind it. Look east (+X).
+- `bank2` is ALLEGHENY TRUST: rosy granite with pilasters, a flat attic with a clock and a navy awning. The shops become PHARMACY and BAKERY.
 
-**HOME** (floor y=0, back wall z=-2.4, table surface y=0.77)
+## Anchors [x, y, z] (details in `anchors.ts`)
+
+**APT** (floor 0, ceiling 2.6, back wall z=-2.6)
 
 | Anchor | Value | Note |
 |---|---|---|
-| table | [0,.77,0] | |
-| marthaSeat | [-.72,0,0] | faces +X, seat 0.47 |
-| guestSeat | [.72,0,0] | faces -X, seat 0.47 |
-| window | [0,1.575,-2.45] | |
-| windowStand | [.15,0,-1.8] | |
-| phoneTable | [-.3,.77,.17] | |
-| cupcake | [-.1,.77,-.15] | |
-| cakeA | [-.2,.77,-.02] | |
-| cakeB | [.21,.77,.03] | |
-| dannyPhotoTable | [-.46,.77,-.13] | |
-| shelf | [-1.95,1.64,-2.29] | |
+| counter | [-1.65,.92,-.45] | island top |
+| cookStand | [-1.65,0,-1.3] | behind the island, faces +Z |
+| mirrorStand | [-2.6,0,-1.15] | faces -X |
+| mirror | [-3.5,1.6,-1.15] | |
+| couchSit | [2.95,0,-1.0] | faces -X; seat 0.44 |
+| tv | [1.82,.85,-1.86] | |
+| door | [.35,0,-2.2] | |
+| doorOutside | [.35,0,-3.7] | |
+| ceilingLamp | [.9,2.25,-.4] | |
+| selfieStand | [.35,0,-.4] | face +1; the lamp is ahead and above |
+| policeCar | [.6,-.15,-7.6] | |
 
-**LEO** (back wall z=-2.2)
+**BANK**
 
 | Anchor | Value | Note |
 |---|---|---|
-| bedSit | [-.95,0,-1.42] | faces +Z with the window behind; seat 0.5 |
-| window | [-.75,1.55,-2.25] | |
-| desk | [1.45,.74,-1.85] | |
-| kidSeat | [-.32,0,-.75] | foster; faces +X toward the table; seat 0.32 |
-| fosterTable | [.12,.56,-.75] | foster |
+| entrance | [0,0,3.9] | |
+| lobbyStand | [-3.33,0,-.51] | |
+| cctv | [-4.529,3.23,-2.338] | lens |
+| cctvMount | [-5.2,3.6,-2.6] | |
+| teller | [-.4,0,-4.25] | |
+| tellerFront | [-.4,0,-2.7] | |
+| counterTop | [-.4,1.12,-3.55] | |
+| clock | [-.4,3.75,-5.35] | |
 
-**STREET:** greenDoor [14,.45,-.3], greenPorchTop [14,.45,1] (unchanged).
+**BANKST**
 
-## Recommended cameras (pos → look, fov)
+| Anchor | Value | Note |
+|---|---|---|
+| door | [0,.45,.45] | landing |
+| walkFrom | [8.5,0,3.4] | east; walk toward -X |
+| walkTo | [.6,0,2.6] | foot of the steps |
+| steps | [0,0,2.15] | |
+| stepTop | [0,.45,.95] | |
+| bridge | [128,33,-25] | arch apex |
+
+**POLICE / OFFICE**: World B's values, re-exported. See `B_EXPORTS.md`.
+
+## Recommended cameras (pos → look, fov; `a→b` = move over the shot)
 
 | Shot | Camera |
 |---|---|
-| s01 Martha + phone, 3/4 front | [.5,1.3,2.05]→[.4,1.25,1.65] push, look [-.68,1,-.05], fov 42 |
-| s04 cupcake side wide | [.25,1.38,2.75]→[.18,1.32,2.35], look [-.35,.95,-.3], fov 45 |
-| s06/s09 phone + cupcake CU | [-.2,1.2,.76]→[-.22,.79,0], fov 38 |
-| s08 window from behind | [.9,1.5,1.0]→[.75,1.47,.55], look [.08,1.38,-2.4], fov 45 |
-| s11/s16 Martha CU | [.38,1.22,1.05]→[-.75,1.05,-.05], fov 40 |
-| s18 dinner two-shot | [0,1.45,4.1]→[0,1,-.4], fov 45 (use 48 if the cards are cropped) |
-| s18 Leo 3/4 | [-.15,1.25,1.5]→[.68,1.05,-.1], fov 42 |
-| s19 Danny's cake + photo | [-.22,1.1,1.08]→[-.3,.92,-.08], fov 40 |
-| s19/s21 wide | [0,1.5,4.1]→[0,1.02,-.6], fov 45 |
-| s20 Leo's cake | [-.12,1.15,1.3]→[.38,.97,0], fov 40 |
-| s12 Leo on bed | [-.15,1.05,1.55]→[-.85,1.12,-1.6], fov 45 |
-| s15 Leo CU | [-.62,1.12,.25]→[-.95,.98,-1.4], fov 40 |
-| s14 foster pull-out | [.12,.95,1.3]→[.3,1.25,3.0], look [-.1,.68,-.8], fov 42 |
-| s17 porch | [16,1.85,6.6]→[14,1.65,.6], fov 45 |
-| street wide | [15.5,2.2,15]→[14,2.4,1], fov 48 |
-| shelf | [-1.45,1.5,-.65]→[-1.95,1.55,-2.3], fov 40 |
+| s01 bank enter | [-1.7,1.45,-.9]→[-1.5,1.42,-.5], look [-.2,1.3,4.6], fov 45 (walk entrance → [-.9,0,1.6] → lobbyStand) |
+| s02/s16 CCTV POV | pos BANK.cctv, look lobbyStand+[0,1.2,0], fov 58-60 (pitch ~38°) |
+| s03/s04 face CU, bank | [-3.05,1.52,1.25]→[-3.12,1.52,1.0], look lobbyStand+[0,1.45,0], fov 34 |
+| s15 low angle (CCTV upper-left, him right) | [-3.4,.32,2.05]→[-3.38,.34,1.9], look [-3.8,1.55,-1.05], fov 52 |
+| s05 kitchen (lemons in the foreground) | [-1.5,1.62,2.1]→[-1.55,1.6,1.85], look [-1.65,1.3,-1.1], fov 40 |
+| s06 genius push | [-1.55,1.6,1.8]→[-1.6,1.55,1.2], look [-1.65,1.42,-1.3], fov 40 |
+| s08 mirror POV (`mirrorCam`) | [-3.45,1.58,-1.15], look [-2.6,1.48,-1.15], fov 50 (couch and posters behind) |
+| s08 mirror 3/4 | [-1.15,1.55,.95], look [-3.0,1.42,-1.3], fov 42 (facing -1) |
+| s09 Polaroid pickup | [.25,1.45,2.3], look [.4,1.3,-.4], fov 42 |
+| s10 selfie front | [.45,1.25,1.75], look [.55,1.6,-.4], fov 50 (lamp at top) |
+| s11 lamp from below (Polaroid reference) | [.55,1.45,-.25], look APT.ceilingLamp, fov 40 |
+| s12 side angle, aim at the lamp | [.75,1.3,2.7] → (f746) [.7,1.45,1.7], look [.7,1.62,-.4]→[.62,1.75,-.4], fov 48→42 (facing +1) |
+| s13 shrug | [.45,1.42,1.95], look [.35,1.22,-.4], fov 40 |
+| s14 street, bridge behind | [-4.6,1.35,6.6]→[-4.3,1.35,6.4], look [9,3.4,-.5], fov 46 |
+| s17 bank2 skip out | [-3.2,1.3,5.6], look [4,2.6,.6], fov 46 (door → [-1.6,0,3.4]) |
+| bridge establishing | [24,2.2,4], look [128,16,-25], fov 40 |
+| s19 arrest, inside | [1.9,1.4,2.8], look [.3,1.1,-3.0], fov 45 (`night`, `policeLights`) |
+| s19 arrest, from the lot | [-2.4,1.75,-11.6], look [.35,1.25,-3.3], fov 40 |
+| s20-s26 | World B cameras (`B_EXPORTS.md`), also in WorldPreview f1163-1785 |
 
 ## setTint
 
 | Set | Variant | Colour |
 |---|---|---|
-| home | night | #9aa6d6 |
-| home | nightLamp (default; faces in the pendant pool) | #ffd7b0 |
-| home | phoneGlow | #cfd8ff |
-| home | golden | #ffd3a0 |
-| home | warmNight | #ffdcb8 |
-| home | candle | #ffc890 |
-| leo | night | #a8b4e6 |
-| leo | foster | #d6d8d8 |
-| street | golden | #ffd6a8 |
+| apartment | day (default) | #fff0dc |
+| apartment | kitchen | #fff3e0 |
+| apartment | mirror | #fff6e6 |
+| apartment | night | #ffd6a6 |
+| apartment | police | #c9bde6 (or `aptPoliceTint(frame)` to strobe in sync) |
+| apartment | outside | #b9b4e0 |
+| bank | bank1 (default) | #fff5e6 |
+| bank | bank2 | #f5f6ff |
+| bank | cctv | #f2f2ea |
+| bankStreet | bank1 / bank2 | #fff3dc |
+| police | normal (default) | #f0e2c6 |
+| police | spotlight | #ffe2b0 |
+| police | tv | #d3def5 |
+| office | default | #ffe3c0 |
 
 ## Caveats
 
-**Lighting**
-- One shadow light per set: the pendant at night and warm night, the sun in golden, the window light in Leo's room.
-- Sets enable shadows themselves.
-- Flames, the lock screen, the laptop, city windows, fairy lights and bulbs are HDR (x1.3 to 3), so bloom catches them.
-- warmNight close-ups are warm and bright by design. Grade down if needed.
+**Shadows and lighting**
+- One shadow light per set:
+  - Apartment `day`: sun through the blinds.
+  - Apartment `night`: the lamp (point light).
+  - Bank: sun through the front glass.
+  - Street: the sun, ±22 m around the bank.
+- The vista (bridge, river, hills) never casts shadows.
+
+**Character cards**
+- Cards are Y-axis billboards. The CCTV POV pitches down about 38°, so the card looks slightly foreshortened.
+- The low-angle shot uses an off-axis camera. With an on-axis camera, his head hides the CCTV.
 
 **Framing**
-- The pendant shade (y 1.74 to 1.95) sits in front of the window in centred wide shots.
-- Seated stand-ins are close to the frame edges in the 9:16 two-shot.
-- The cake CU camera is too low to read the piped names. Go higher and top-down to show them.
+- In the s19 inside shot the lamp bowl crowds the top of the frame. Lower the look point, or raise the camera above the lamp, if needed.
+- The bank's left plant sits in the s15 foreground. It is intentional depth.
 
-**Textures and other sets**
-- The Danny photo uses `drawPhotoDanny` (480x600, cached on first use).
-- The foster room is intentionally gray; the lead adds the grade.
-- LivingRoom and PizzaShop are untouched and still exported.
+**Street**
+- The bridge sits about 130 m away, and the hills up to about 370 m. Keep the camera far plane at 400 m or more.
+- `walkFrom` is EAST of the bank. He struts toward a camera that looks east, with the bridge behind him.
+
+**Naming**
+- `propsA` has its own kitchen `LemonHalf`. `index.ts` exports World B's `Lemon` and `LemonHalf` as the hero lemons.

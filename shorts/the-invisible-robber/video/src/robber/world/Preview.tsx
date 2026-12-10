@@ -297,7 +297,7 @@ const SEGS: Seg[] = [
     label: "s19a night arrest, inside -> open door, police lights",
     render: (f) => (
       <>
-        <Cam pos={[1.7, 1.5, 2.3]} look={[0.3, 1.15, -3.0]} fov={45} />
+        <Cam pos={[1.9, 1.4, 2.8]} look={[0.3, 1.1, -3.0]} fov={45} />
         <Apartment variant="night" frame={f} policeLights />
         <Stand p={APT.door} c={WHEELER} />
         <Stand p={add(APT.door, [-0.55, 0, 0.3])} c={OTHER} h={1.82} />
