@@ -81,7 +81,7 @@ const LOOKS: Record<BankVariant, Look> = {
     ceiling: "#fbf2de",
     column: "#f3ead6",
     vaultX: 2.0,
-    columns: [-3.4, 3.4],
+    columns: [-2.4, 2.4],
   },
   bank2: {
     name: "ALLEGHENY TRUST",
@@ -99,7 +99,7 @@ const LOOKS: Record<BankVariant, Look> = {
     ceiling: "#f6f7ff",
     column: "#f6e4da",
     vaultX: -2.6,
-    columns: [-2.4, 2.4],
+    columns: [-1.9, 1.9],
   },
 };
 
@@ -482,7 +482,7 @@ const Lobby: React.FC<{ L: Look; b2: boolean }> = ({ L, b2 }) => {
       </group>
       {/* free-standing marble columns */}
       {L.columns.map((x) => (
-        <Column key={x} p={[x, 0, b2 ? 2.4 : 1.8]} L={L} />
+        <Column key={x} p={[x, 0, b2 ? 2.6 : 1.6]} L={L} />
       ))}
       {/* deposit slip stands */}
       <SlipStand p={b2 ? [3.4, 0, 1.0] : [0.7, 0, 1.4]} rotY={b2 ? -Math.PI / 2 : 0} wood={L.wood} brass={L.metal} accent={L.accent} />
@@ -490,7 +490,7 @@ const Lobby: React.FC<{ L: Look; b2: boolean }> = ({ L, b2 }) => {
       {/* plants by the doors and in corners */}
       <PottedPlant p={[-1.45, 0, FRONT_Z - 0.5]} kind={b2 ? 1 : 0} s={1.3} pot={b2 ? "#f1f4ff" : "#c0643a"} seed={2} />
       <PottedPlant p={[1.45, 0, FRONT_Z - 0.5]} kind={b2 ? 1 : 0} s={1.3} pot={b2 ? "#f1f4ff" : "#c0643a"} seed={5} />
-      <PottedPlant p={[X0 + 0.45, 0, -2.75]} kind={b2 ? 0 : 1} s={1.45} pot={L.accent} seed={7} />
+      <PottedPlant p={[X0 + 0.45, 0, -2.75]} kind={b2 ? 0 : 1} s={1.1} pot={L.accent} seed={7} />
       <PottedPlant p={[X1 - 0.5, 0, -2.6]} kind={2} s={1.3} pot={L.accent} seed={9} />
       {/* bench on the right wall */}
       <group position={[X1 - 0.35, 0, b2 ? 0.4 : 2.9]}>

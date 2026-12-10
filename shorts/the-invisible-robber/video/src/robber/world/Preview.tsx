@@ -101,7 +101,7 @@ const SEGS: Seg[] = [
     label: "s05 kitchen: behind the island (lemons in front)",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([-1.5, 1.5, 1.35], [-1.55, 1.48, 1.1], t)} look={[-1.65, 1.2, -1.1]} fov={40} />
+        <Cam pos={mix3([-1.5, 1.62, 2.1], [-1.55, 1.6, 1.85], t)} look={[-1.65, 1.3, -1.1]} fov={40} />
         <Apartment variant="day" frame={f} />
         <Stand p={APT.cookStand} c={WHEELER} />
       </>
@@ -113,7 +113,7 @@ const SEGS: Seg[] = [
     label: "s06 kitchen: genius lemon, push in",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([-1.55, 1.48, 1.0], [-1.6, 1.46, 0.55], smooth(t))} look={[-1.65, 1.35, -1.3]} fov={40} />
+        <Cam pos={mix3([-1.55, 1.6, 1.8], [-1.6, 1.55, 1.2], smooth(t))} look={[-1.65, 1.42, -1.3]} fov={40} />
         <Apartment variant="day" frame={f} />
         <Stand p={APT.cookStand} c={WHEELER} />
       </>
@@ -224,7 +224,7 @@ const SEGS: Seg[] = [
     label: "s14 street bank1: struts in, bridge behind",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([-3.6, 1.35, 4.7], [-3.3, 1.35, 4.5], t)} look={[9, 3.2, -1.5]} fov={46} />
+        <Cam pos={mix3([-4.6, 1.35, 6.6], [-4.3, 1.35, 6.4], t)} look={[9, 3.4, -0.5]} fov={46} />
         <BankStreet variant="bank1" frame={f} />
         <Stand p={mix3(BANKST.walkFrom, BANKST.walkTo, t)} c={WHEELER} />
       </>

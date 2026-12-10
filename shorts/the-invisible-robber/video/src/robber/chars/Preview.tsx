@@ -234,7 +234,7 @@ const CARDS: Card[] = [
   },
   {
     label: "carries: lemon lemonHalves polaroidCam polaroidPhoto moneyBag",
-    cam: WIDE,
+    cam: { pos: [0, 1.0, 9.6], look: [0, 0.95, 0], fov: 36 },
     chars: [
       { char: "wheeler", pose: "stand", expr: "genius", facing: 0, x: -1.2, carry: "lemon" },
       { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.6, carry: "lemonHalves" },
