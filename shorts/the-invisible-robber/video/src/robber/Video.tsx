@@ -30,7 +30,7 @@ export const RobberVideo: React.FC<{ music: boolean }> = ({ music }) => {
       <Sequence from={EVENTS.endCard}>
         <EndCard />
       </Sequence>
-      <Audio src={staticFile(music ? "audio/mix_music.wav" : "audio/voice.mp3")} />
+      <Audio src={staticFile(music ? "audio/mix_music.wav" : "audio/mix_nomusic.wav")} />
     </AbsoluteFill>
   );
 };

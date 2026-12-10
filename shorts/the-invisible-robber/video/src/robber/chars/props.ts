@@ -447,7 +447,7 @@ const polaroidCam = (pen: Pen, x: number, y: number, rot: number, s: number, mod
   // profile: wedge body, lens barrel on the +x face, rainbow along the top
   const d = M(0.13) * s;
   const h = M(0.125) * s;
-  const lensX = d * 0.5 + M(0.035) * s;
+  const lensX = d * 0.5 + M(0.05) * s;
   const lensY = -h * 0.08;
   if (flash > 0) {
     // light cone along the lens axis (shows exactly where the camera points)
@@ -484,8 +484,11 @@ const polaroidCam = (pen: Pen, x: number, y: number, rot: number, s: number, mod
     pen.line([[-d * 0.42, -h * 0.12 + 5 + o * 0.3], [d * 0.42, -h * 0.46 + 5 + o * 0.3]], 2.6, col);
   });
   pen.shape(roundRect(d * 0.32, -h * 0.47, d * 0.16, h * 0.16, 2), "#e9f2f7", { ink: 2.4, heavy: 0.3 }); // flash window
-  pen.shape(poly([[d * 0.5, lensY - h * 0.2], [lensX, lensY - h * 0.17], [lensX, lensY + h * 0.17], [d * 0.5, lensY + h * 0.2]]), dark, { ink: 3.4 });
-  pen.shape(ellipse(lensX, lensY, M(0.008) * s, h * 0.15), "#5d8fb8", { ink: 2.2 });
+  // lens barrel (big and dark so its direction reads at a glance) + glass
+  pen.shape(poly([[d * 0.5, lensY - h * 0.27], [lensX, lensY - h * 0.22], [lensX, lensY + h * 0.22], [d * 0.5, lensY + h * 0.27]]), dark, { ink: 3.6 });
+  pen.line([[d * 0.5 + (lensX - d * 0.5) * 0.45, lensY - h * 0.24], [d * 0.5 + (lensX - d * 0.5) * 0.45, lensY + h * 0.24]], 2, rgba("#ffffff", 0.25));
+  pen.shape(ellipse(lensX, lensY, M(0.012) * s, h * 0.22), "#7fb3dc", { ink: 2.6 });
+  pen.line([[lensX, lensY - h * 0.15], [lensX, lensY - h * 0.04]], 2.4, rgba("#ffffff", 0.85));
   pen.line([[d * 0.5 - 2, h * 0.3], [d * 0.5 - 2, h * 0.4]], 3, "#0e0d12"); // slot
   pen.dot(-d * 0.25, h * 0.15, M(0.012), "#e5413a"); // shutter button
   if (flash > 0) {

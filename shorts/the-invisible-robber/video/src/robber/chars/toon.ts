@@ -1731,20 +1731,20 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
     pen.shape(cap, hair, { shade: hairSh, sh: W * 0.035, ink });
     const tex = mix(hair, "#9a8a9a", 0.35);
     const marks: Pt[] = [
-      [-0.32, -0.44],
-      [-0.12, -0.5],
-      [0.1, -0.51],
-      [0.31, -0.45],
-      [-0.2, -0.6],
-      [0.02, -0.62],
-      [0.22, -0.59],
+      [-0.33, -0.41],
+      [-0.12, -0.46],
+      [0.1, -0.47],
+      [0.31, -0.42],
+      [-0.2, -0.53],
+      [0.02, -0.55],
+      [0.22, -0.52],
     ];
     for (const [mx, my] of marks) {
       const x = mx * W + fx * 0.3 + off;
       const y = my * H;
       pen.quad([x - 0.022 * W, y + 0.004 * H], [x, y + 0.026 * H], [x + 0.022 * W, y + 0.004 * H], 2, tex);
     }
-    pen.quad([-0.34 * W + off, -0.47 * H], [-0.1 * W + off, -0.62 * H], [0.14 * W + off, -0.6 * H], 0.022 * W, rgba("#ffffff", 0.2));
+    pen.quad([-0.36 * W + off, -0.4 * H], [-0.14 * W + off, -0.56 * H], [0.1 * W + off, -0.55 * H], 0.022 * W, rgba("#ffffff", 0.2));
   } else if (ch === "teller") {
     // 90s perm: curly fringe + side puffs over the back halo
     const circ: [number, number, number][] = [];

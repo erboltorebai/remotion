@@ -1229,23 +1229,24 @@ const P: Record<Pose, PoseFn> = {
     const eject = clamp01((f - SELFIE_EJECT) / 10);
     let hand: Pt;
     if (c.side) {
-      hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.74, 0.36 + bob]), up);
+      hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.98, 0.42 + bob]), up);
       r.armN = { hand, pref: [0.3, -1] };
       r.armF = fistOnHip(c, 1, true);
       r.head.tilt = -0.14 * up;
       r.head.gaze = [0.02, -0.025 * up];
     } else {
-      hand = lerpP(add(S, [0.46, -1.0]), [0.62, S[1] + 0.46 + bob], up);
+      hand = lerpP(add(S, [0.46, -1.0]), [0.9, S[1] + 0.62 + bob], up);
       r.armF = { hand, pref: [1, -0.5] };
       r.armN = fistOnHip(c, -1);
       r.head.tilt = 0.1 * up;
-      r.head.gaze = [0.03 * up, -0.03 * up];
+      r.head.gaze = [0.035 * up, -0.03 * up];
     }
     r.props.push({
       kind: "polaroidCam",
-      at: add(hand, [0.02, 0.17]),
+      at: add(hand, [0.0, 0.26]),
       rot: lerp(0, -Math.PI / 2 - 0.12, up),
       data: 1,
+      s: 1.45,
       flash,
       eject,
     });
