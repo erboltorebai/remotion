@@ -1,7 +1,8 @@
 export { Character } from "./Character";
 export type { CharacterProps } from "./Character";
 export type { CharId, Pose, Expr, Carry, PhotoKind } from "./types";
-export { ALL_POSES, ALL_EXPRS, SEATED_POSES } from "./types";
+export { ALL_POSES, ALL_EXPRS, SEATED_POSES, FLEX_SEATED_POSES, isSeatedPose } from "./types";
+export { drawPolaroidImage } from "./props";
 export {
   drawLetter,
   drawPhotoMargaret,
@@ -21,4 +22,14 @@ export {
   SHAKE_RAISE,
   BLOW_FRAMES,
   POSE_CYCLES,
+  STRUT_CYCLE,
+  STRUT_SPEED,
+  SKIP_CYCLE,
+  SKIP_SPEED,
+  SQUEEZE_CYCLE,
+  RUB_CYCLE,
+  SELFIE_FLASH,
+  SELFIE_EJECT,
+  JAW_DROP_END,
+  REMOTE_CLICK,
 } from "./poses";

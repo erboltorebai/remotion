@@ -341,3 +341,17 @@ export const roundRect = (
   p.roundRect(x, y, w, h, r);
   return p;
 };
+
+// Four-point glint (juice sparkle, trophy lemon)
+export const drawTwinkle = (pen: Pen, x: number, y: number, r: number) => {
+  const p = new Path2D();
+  const k = 0.22;
+  p.moveTo(x, y - r);
+  p.quadraticCurveTo(x + r * k, y - r * k, x + r, y);
+  p.quadraticCurveTo(x + r * k, y + r * k, x, y + r);
+  p.quadraticCurveTo(x - r * k, y + r * k, x - r, y);
+  p.quadraticCurveTo(x - r * k, y - r * k, x, y - r);
+  p.closePath();
+  pen.shape(p, "#fffbe2", { ink: Math.max(1.6, r * 0.12), heavy: 0.2 });
+  pen.dot(x, y, r * 0.18, "#ffffff");
+};

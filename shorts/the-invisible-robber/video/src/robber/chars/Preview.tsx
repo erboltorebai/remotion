@@ -1,14 +1,14 @@
-// CharsPreview: review sheet for "The Wrong Number" characters, poses,
-// expressions and the Danny photo. Frame map: see CARDS (variable length),
-// then expression sheets (20 f each), then the Danny photo.
+// CharsPreview: review sheet for "The Invisible Robber" cast, poses, carries,
+// sheen / opacity and close-ups. Frame map: CARDS (40 f unless `len`), then
+// one expression sheet per SHEETS entry (20 f each). The card label shows
+// "index: label (f<frame in card>)".
 import React, { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Character } from "./Character";
-import { drawPhotoDanny } from "./inserts";
-import { DESIGN_W, PPM, RES, SPECS, drawCharacter, headsOf } from "./toon";
+import { CENTER_X, DESIGN_W, PPM, RES, SOLE_Y, SPECS, drawCharacter, headsOf } from "./toon";
 import type { Carry, CharId, Expr, Pose } from "./types";
 import { ALL_EXPRS } from "./types";
 
@@ -37,242 +37,292 @@ type C = {
   talking?: boolean;
   carry?: Carry;
   seat?: number | null; // chair seat height (draws a chair)
-  bed?: boolean; // draws a bed block instead of a chair
-  tableHeight?: number;
   res?: number;
   mirror?: boolean;
+  sheen?: number;
+  drip?: number | "anim"; // "anim" = 0..1 over 60 f
+  opacity?: number | "anim"; // "anim" = fades 1 -> 0.25 over 0-20
 };
-type Box = [number, number, number, number, number]; // x, z, w, d, top height
 type Card = {
   label: string;
   len?: number;
   cam: { pos: V3; look: V3; fov: number };
   chars: C[];
-  tables?: Box[];
+  backdrop?: boolean; // striped wall behind (to judge opacity)
   night?: boolean;
 };
 
+const W7 = { pos: [0, 1.0, 13] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
 const WIDE = { pos: [0, 1.0, 7.4] as V3, look: [0, 0.9, 0] as V3, fov: 36 };
-const PAIR = { pos: [0, 1.05, 5.2] as V3, look: [0, 0.85, 0] as V3, fov: 36 };
+const PAIR = { pos: [0, 1.05, 5.2] as V3, look: [0, 0.88, 0] as V3, fov: 36 };
+// wheeler head centre is ~1.46 m (head 0.55 m tall)
+const CU = { pos: [0, 1.5, 1.65] as V3, look: [0, 1.45, 0] as V3, fov: 40 };
+
+const CAST: CharId[] = ["wheeler", "teller", "cop", "cop2", "detective", "dunning", "kruger"];
+const CAST_EXPR: Expr[] = ["smug", "nervous", "neutral", "smile", "talk", "smile", "laugh"];
 
 const CARDS: Card[] = [
   {
-    label: "line-up: martha, leo, leokid",
+    label: "cast front: wheeler teller cop cop2 detective dunning kruger",
+    cam: W7,
+    chars: CAST.map((char, i) => ({ char, pose: "stand", expr: CAST_EXPR[i], facing: 0, x: -1.68 + i * 0.56 })),
+  },
+  {
+    label: "cast side (3/4)",
+    cam: W7,
+    chars: CAST.map((char, i) => ({ char, pose: "stand", expr: "neutral", facing: i % 2 ? -1 : 1, x: -1.68 + i * 0.56 })),
+  },
+  {
+    label: "strut front / side, walk side",
     cam: WIDE,
     chars: [
-      { char: "martha", pose: "stand", expr: "smile", facing: 0, x: -0.9 },
-      { char: "leo", pose: "stand", expr: "hopeful", facing: 0, x: 0.05 },
-      { char: "leokid", pose: "stand", expr: "sad", facing: 0, x: 0.95 },
+      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: -0.95 },
+      { char: "wheeler", pose: "strut", expr: "smug", facing: 1, x: 0.1 },
+      { char: "wheeler", pose: "walk", expr: "smile", facing: -1, x: 1.05 },
     ],
   },
   {
-    label: "side: walk / carries phone + flowers",
+    label: "squeezeLemon (24 f, wince 8-19)",
+    len: 48,
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "squeezeLemon", expr: "smug", facing: 0, x: -0.5, sheen: 0.6 },
+      { char: "wheeler", pose: "squeezeLemon", expr: "smug", facing: 1, x: 0.45, sheen: 0.6 },
+    ],
+  },
+  {
+    label: "rubFace (20 f) sheen 1",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 0, x: -0.5, sheen: 1 },
+      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 1, x: 0.45, sheen: 1 },
+    ],
+  },
+  {
+    label: "holdUpLemon (up 0-8, brows 10-28)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 0, x: -0.5 },
+      { char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 1, x: 0.4 },
+    ],
+  },
+  {
+    label: "selfie: lens UP, flash 50, eject 56",
+    len: 72,
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "selfie", expr: "genius", facing: 0, x: -0.55 },
+      { char: "wheeler", pose: "selfie", expr: "smug", facing: 1, x: 0.3 },
+    ],
+  },
+  {
+    label: "admirePhoto (giddy 24 f)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 0, x: -0.55 },
+      { char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 1, x: 0.35 },
+    ],
+  },
+  {
+    label: "shrug (0-6) / lookUpCam / thumbsUp (0-6)",
+    cam: W7,
+    chars: [
+      { char: "wheeler", pose: "shrug", expr: "smile", facing: 0, x: -1.6 },
+      { char: "wheeler", pose: "shrug", expr: "smug", facing: 1, x: -0.95 },
+      { char: "wheeler", pose: "lookUpCam", expr: "genius", facing: 0, x: -0.25 },
+      { char: "wheeler", pose: "lookUpCam", expr: "genius", facing: 1, x: 0.35 },
+      { char: "wheeler", pose: "thumbsUp", expr: "genius", facing: 0, x: 1.0 },
+      { char: "wheeler", pose: "thumbsUp", expr: "smug", facing: 1, x: 1.55 },
+    ],
+  },
+  {
+    label: "skipBag (18 f)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "skipBag", expr: "genius", facing: 0, x: -0.55 },
+      { char: "wheeler", pose: "skipBag", expr: "smile", facing: 1, x: 0.4 },
+    ],
+  },
+  {
+    label: "escort (cop) + escorted side",
+    cam: PAIR,
+    night: true,
+    chars: [
+      { char: "cop", pose: "escort", expr: "neutral", facing: 1, x: -0.62, z: -0.15 },
+      { char: "wheeler", pose: "escorted", expr: "confused", facing: 1, x: 0.0 },
+    ],
+  },
+  {
+    label: "escorted front + cop2 escort (mirror) + cop armsCrossed",
+    cam: WIDE,
+    night: true,
+    chars: [
+      { char: "wheeler", pose: "escorted", expr: "confused", facing: 0, x: -0.6 },
+      { char: "cop2", pose: "escort", expr: "neutral", facing: 0, x: 0.05, mirror: true },
+      { char: "cop", pose: "armsCrossed", expr: "neutral", facing: 0, x: 0.8 },
+      { char: "cop2", pose: "armsCrossed", expr: "smile", facing: -1, x: 1.4 },
+    ],
+  },
+  {
+    label: "sitWatch (seat 0.47)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "sitWatch", expr: "neutral", facing: 0, x: -0.5, seat: 0.47 },
+      { char: "wheeler", pose: "sitWatch", expr: "smile", facing: 1, x: 0.4, seat: 0.47 },
+    ],
+  },
+  {
+    label: "outraged seated front / standing side (0-5, pumps 8 f)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "outraged", expr: "outraged", facing: 0, x: -0.5, seat: 0.47, talking: true },
+      { char: "wheeler", pose: "outraged", expr: "outraged", facing: 1, x: 0.45 },
+    ],
+  },
+  {
+    label: "jawDrop seated front / standing side (0-8)",
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "jawDrop", expr: "neutral", facing: 0, x: -0.5, seat: 0.47 },
+      { char: "wheeler", pose: "jawDrop", expr: "neutral", facing: -1, x: 0.5 },
+    ],
+  },
+  {
+    label: "teller handsUpScared",
+    cam: PAIR,
+    chars: [
+      { char: "teller", pose: "handsUpScared", expr: "nervous", facing: 0, x: -0.5 },
+      { char: "teller", pose: "handsUpScared", expr: "shock", facing: 1, x: 0.45 },
+    ],
+  },
+  {
+    label: "detective pointRemote (click 10)",
+    cam: PAIR,
+    night: true,
+    chars: [
+      { char: "detective", pose: "pointRemote", expr: "neutral", facing: 0, x: -0.65 },
+      { char: "detective", pose: "pointRemote", expr: "sly", facing: 1, x: 0.25 },
+    ],
+  },
+  {
+    label: "readPaper dunning / kruger",
+    cam: PAIR,
+    chars: [
+      { char: "dunning", pose: "readPaper", expr: "talk", facing: 0, x: -0.5, talking: true },
+      { char: "kruger", pose: "readPaper", expr: "smile", facing: 1, x: 0.45 },
+    ],
+  },
+  {
+    label: "laugh / think",
     cam: WIDE,
     chars: [
-      { char: "martha", pose: "walk", expr: "tender", facing: 1, x: -1.2, carry: "phone" },
-      { char: "leo", pose: "walk", expr: "smile", facing: 1, x: -0.3, carry: "flowers" },
-      { char: "leokid", pose: "walk", expr: "neutral", facing: -1, x: 0.55 },
-      { char: "martha", pose: "stand", expr: "teary", facing: 0, x: 1.35, carry: "phone" },
+      { char: "dunning", pose: "laugh", expr: "laugh", facing: 0, x: -1.05 },
+      { char: "kruger", pose: "laugh", expr: "laugh", facing: 1, x: -0.35 },
+      { char: "dunning", pose: "think", expr: "neutral", facing: 0, x: 0.4 },
+      { char: "kruger", pose: "think", expr: "confused", facing: -1, x: 1.1 },
     ],
   },
   {
-    label: "sitPhone (typing, glow)",
-    night: true,
-    cam: PAIR,
-    tables: [[0.15, 0.62, 0.9, 0.5, 0.76], [0.95, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitPhone", expr: "sad", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "martha", pose: "sitPhone", expr: "tender", facing: 1, x: 0.5, seat: 0.47 },
-    ],
-  },
-  {
-    label: "sitPhoneShake (raise 37-47)",
-    len: 64,
-    night: true,
-    cam: PAIR,
-    tables: [[1.0, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitPhoneShake", expr: "shock", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "martha", pose: "sitPhoneShake", expr: "teary", facing: 1, x: 0.55, seat: 0.47 },
-    ],
-  },
-  {
-    label: "sitPhoneEar martha / leo",
-    cam: PAIR,
-    tables: [[1.0, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "leo", pose: "sitPhoneEar", expr: "nervous", facing: 0, x: -0.55, bed: true, seat: 0.48, talking: true },
-      { char: "martha", pose: "sitPhoneEar", expr: "hopeful", facing: 1, x: 0.55, seat: 0.47 },
-    ],
-  },
-  {
-    label: "sitHandMouth (tears)",
-    cam: PAIR,
-    tables: [[1.0, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitHandMouth", expr: "teary", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "martha", pose: "sitHandMouth", expr: "teary", facing: 1, x: 0.55, seat: 0.47 },
-    ],
-  },
-  {
-    label: "standPhoneChest back / 3-4 back",
-    night: true,
-    cam: PAIR,
-    chars: [
-      { char: "martha", pose: "standPhoneChest", expr: "sad", facing: 0, x: -0.5 },
-      { char: "martha", pose: "standPhoneChest", expr: "sad", facing: -1, x: 0.5 },
-    ],
-  },
-  {
-    label: "doorway martha",
-    cam: PAIR,
-    chars: [
-      { char: "martha", pose: "doorway", expr: "surprised", facing: 0, x: -0.5 },
-      { char: "martha", pose: "doorway", expr: "smile", facing: -1, x: 0.55, talking: true },
-    ],
-  },
-  {
-    label: "standFlowers leo",
-    cam: PAIR,
-    chars: [
-      { char: "leo", pose: "standFlowers", expr: "hopeful", facing: 0, x: -0.5 },
-      { char: "leo", pose: "standFlowers", expr: "smile", facing: 1, x: 0.55 },
-    ],
-  },
-  {
-    label: "sitBedPhone leo (rubs neck)",
-    night: true,
-    cam: PAIR,
-    chars: [
-      { char: "leo", pose: "sitBedPhone", expr: "nervous", facing: 0, x: -0.55, bed: true, seat: 0.48, talking: true },
-      { char: "leo", pose: "sitBedPhone", expr: "nervous", facing: 1, x: 0.5, bed: true, seat: 0.48 },
-    ],
-  },
-  {
-    label: "sitBedPhoneCry leo",
-    night: true,
-    cam: PAIR,
-    chars: [
-      { char: "leo", pose: "sitBedPhoneCry", expr: "teary", facing: 0, x: -0.55, bed: true, seat: 0.48 },
-      { char: "leo", pose: "sitBedPhoneCry", expr: "cry", facing: 1, x: 0.5, bed: true, seat: 0.48 },
-    ],
-  },
-  {
-    label: "sitAloneTable leokid",
-    cam: { pos: [0, 0.95, 4.2], look: [0, 0.6, 0], fov: 36 },
-    tables: [[-0.5, 0.55, 0.7, 0.5, 0.6], [0.95, 0, 0.6, 0.6, 0.6]],
-    chars: [
-      { char: "leokid", pose: "sitAloneTable", expr: "sad", facing: 0, x: -0.5, seat: 0.34, tableHeight: 0.6 },
-      { char: "leokid", pose: "sitAloneTable", expr: "sad", facing: 1, x: 0.22, seat: 0.34, tableHeight: 0.6 },
-    ],
-  },
-  {
-    label: "blowCandles leo (blow 8-22)",
-    len: 50,
-    cam: PAIR,
-    tables: [[1.0, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "leo", pose: "blowCandles", expr: "smile", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "leo", pose: "blowCandles", expr: "smile", facing: 1, x: 0.5, seat: 0.47 },
-    ],
-  },
-  {
-    label: "sitTender martha",
-    cam: PAIR,
-    tables: [[1.0, 0, 0.6, 0.7, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitTender", expr: "tender", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "martha", pose: "sitTender", expr: "teary", facing: 1, x: 0.5, seat: 0.47 },
-    ],
-  },
-  {
-    label: "dinner: sitEat / sitTalk",
-    cam: PAIR,
-    tables: [[0, 0, 0.9, 0.8, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitEat", expr: "smile", facing: 1, x: -0.82, seat: 0.47 },
-      { char: "leo", pose: "sitTalk", expr: "smile", facing: -1, x: 0.82, seat: 0.47, talking: true },
-    ],
-  },
-  {
-    label: "dinner: sitLaugh both",
-    cam: PAIR,
-    tables: [[0, 0, 0.9, 0.8, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitLaugh", expr: "laugh", facing: 1, x: -0.82, seat: 0.47 },
-      { char: "leo", pose: "sitLaugh", expr: "laugh", facing: -1, x: 0.82, seat: 0.47 },
-    ],
-  },
-  {
-    label: "dinner: sitListen / sitEat",
-    cam: PAIR,
-    tables: [[0, 0, 0.9, 0.8, 0.76]],
-    chars: [
-      { char: "martha", pose: "sitTalk", expr: "talk", facing: 1, x: -0.82, seat: 0.47, talking: true },
-      { char: "leo", pose: "sitEat", expr: "smile", facing: -1, x: 0.82, seat: 0.47 },
-    ],
-  },
-  {
-    label: "front seated: eat / listen / talk / laugh",
+    label: "pointBoard (tap 30 f) / proud",
     cam: WIDE,
     chars: [
-      { char: "martha", pose: "sitEat", expr: "smile", facing: 0, x: -1.3, seat: 0.47 },
-      { char: "leo", pose: "sitListen", expr: "tender", facing: 0, x: -0.45, seat: 0.47 },
-      { char: "martha", pose: "sitListen", expr: "hopeful", facing: 0, x: 0.45, seat: 0.47 },
-      { char: "leo", pose: "sitLaugh", expr: "laugh", facing: 0, x: 1.3, seat: 0.47 },
+      { char: "dunning", pose: "pointBoard", expr: "talk", facing: 1, x: -1.15, talking: true },
+      { char: "kruger", pose: "pointBoard", expr: "smile", facing: 0, x: -0.45 },
+      { char: "dunning", pose: "proud", expr: "smile", facing: 0, x: 0.55 },
+      { char: "kruger", pose: "proud", expr: "smug", facing: 1, x: 1.2 },
+    ],
+  },
+  {
+    label: "carries: lemon lemonHalves polaroidCam polaroidPhoto moneyBag",
+    cam: WIDE,
+    chars: [
+      { char: "wheeler", pose: "stand", expr: "genius", facing: 0, x: -1.2, carry: "lemon" },
+      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.6, carry: "lemonHalves" },
+      { char: "wheeler", pose: "stand", expr: "smile", facing: 0, x: 0.0, carry: "polaroidCam" },
+      { char: "wheeler", pose: "stand", expr: "amazed", facing: 0, x: 0.6, carry: "polaroidPhoto" },
+      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: 1.2, carry: "moneyBag" },
+    ],
+  },
+  {
+    label: "carries side: newspaper chalk coffee remote / lemonHalves polaroidCam moneyBag",
+    cam: W7,
+    chars: [
+      { char: "dunning", pose: "walk", expr: "smile", facing: 1, x: -1.7, carry: "newspaper" },
+      { char: "kruger", pose: "stand", expr: "neutral", facing: 1, x: -1.15, carry: "chalk" },
+      { char: "detective", pose: "stand", expr: "neutral", facing: 1, x: -0.6, carry: "coffee" },
+      { char: "detective", pose: "stand", expr: "sly", facing: -1, x: 0.0, carry: "remote" },
+      { char: "wheeler", pose: "stand", expr: "smug", facing: 1, x: 0.55, carry: "lemonHalves" },
+      { char: "wheeler", pose: "walk", expr: "smile", facing: 1, x: 1.1, carry: "polaroidCam" },
+      { char: "wheeler", pose: "strut", expr: "genius", facing: 1, x: 1.65, carry: "moneyBag" },
+    ],
+  },
+  {
+    label: "sheen 0 / 0.5 / 1 (drip anim) + opacity 0.25",
+    len: 60,
+    backdrop: true,
+    cam: { pos: [0, 1.4, 4.4], look: [0, 1.3, 0], fov: 36 },
+    chars: [
+      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.72, sheen: 0 },
+      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.24, sheen: 0.5 },
+      { char: "wheeler", pose: "stand", expr: "squint", facing: 0, x: 0.24, sheen: 1, drip: "anim" },
+      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: 0.72, opacity: 0.25, sheen: 1 },
+    ],
+  },
+  {
+    label: "invisible fantasy: opacity 1 -> 0.25 (0-20)",
+    backdrop: true,
+    cam: PAIR,
+    chars: [
+      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 0, x: -0.45, opacity: "anim", sheen: 1 },
+      { char: "wheeler", pose: "strut", expr: "genius", facing: 1, x: 0.45, opacity: "anim" },
     ],
   },
   // ---- close-ups (res 3)
   {
-    label: "CU martha sitPhone",
-    night: true,
-    cam: { pos: [0, 1.12, 1.55], look: [0, 1.04, 0.26], fov: 40 },
-    chars: [{ char: "martha", pose: "sitPhone", expr: "sad", facing: 0, x: 0, seat: 0.47, res: 3 }],
+    label: "CU smug, sheen 1, drip 0..1 over 60 f",
+    len: 60,
+    cam: CU,
+    chars: [{ char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: 0, res: 3, sheen: 1, drip: "anim" }],
   },
   {
-    label: "CU martha sitPhoneShake",
-    len: 64,
-    night: true,
-    cam: { pos: [0, 1.15, 1.6], look: [0, 1.08, 0.26], fov: 40 },
-    chars: [{ char: "martha", pose: "sitPhoneShake", expr: "shock", facing: 0, x: 0, seat: 0.47, res: 3 }],
+    label: "CU squint (stinging juice), sheen 1, drip",
+    len: 60,
+    cam: CU,
+    chars: [{ char: "wheeler", pose: "stand", expr: "squint", facing: 0, x: 0, res: 3, sheen: 1, drip: "anim" }],
   },
   {
-    label: "CU martha sitHandMouth teary",
-    cam: { pos: [0.1, 1.17, 1.45], look: [0.02, 1.12, 0.26], fov: 40 },
-    chars: [{ char: "martha", pose: "sitHandMouth", expr: "teary", facing: 0, x: 0, seat: 0.47, res: 3 }],
+    label: "CU jawDrop seated (0-8)",
+    cam: { pos: [0, 1.08, 1.45], look: [0, 1.02, 0.26], fov: 40 },
+    chars: [{ char: "wheeler", pose: "jawDrop", expr: "neutral", facing: 0, x: 0, seat: 0.47, res: 3 }],
   },
   {
-    label: "CU martha side sitTender",
-    cam: { pos: [0.55, 1.15, 1.55], look: [0.12, 1.08, 0], fov: 40 },
-    chars: [{ char: "martha", pose: "sitTender", expr: "tender", facing: 1, x: 0, seat: 0.47, res: 3 }],
+    label: "CU outraged 'But I wore the juice!' (talking)",
+    cam: { pos: [0, 1.38, 1.9], look: [0, 1.32, 0], fov: 40 },
+    chars: [{ char: "wheeler", pose: "outraged", expr: "outraged", facing: 0, x: 0, res: 3, talking: true }],
   },
   {
-    label: "CU leo sitBedPhone nervous talking",
-    night: true,
-    cam: { pos: [0, 1.12, 1.7], look: [0, 1.0, 0.26], fov: 40 },
-    chars: [{ char: "leo", pose: "sitBedPhone", expr: "nervous", facing: 0, x: 0, bed: true, seat: 0.48, talking: true, res: 3 }],
+    label: "CU holdUpLemon genius",
+    cam: { pos: [0.15, 1.55, 1.9], look: [0.12, 1.5, 0], fov: 40 },
+    chars: [{ char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 0, x: 0, res: 3 }],
   },
   {
-    label: "CU leo sitBedPhoneCry",
-    night: true,
-    cam: { pos: [0, 1.05, 1.6], look: [0, 0.95, 0.26], fov: 40 },
-    chars: [{ char: "leo", pose: "sitBedPhoneCry", expr: "teary", facing: 0, x: 0, bed: true, seat: 0.48, res: 3 }],
+    label: "CU selfie side (lens up; flash 50)",
+    len: 72,
+    cam: { pos: [0.35, 1.55, 2.0], look: [0.3, 1.55, 0], fov: 40 },
+    chars: [{ char: "wheeler", pose: "selfie", expr: "genius", facing: 1, x: 0, res: 3 }],
   },
   {
-    label: "CU leo standFlowers hopeful",
-    cam: { pos: [0, 1.5, 2.1], look: [0, 1.38, 0], fov: 40 },
-    chars: [{ char: "leo", pose: "standFlowers", expr: "hopeful", facing: 0, x: 0, res: 3 }],
+    label: "CU admirePhoto amazed",
+    cam: { pos: [0.12, 1.4, 1.6], look: [0.1, 1.35, 0], fov: 40 },
+    chars: [{ char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 0, x: 0, res: 3 }],
   },
   {
-    label: "CU leokid sitAloneTable",
-    cam: { pos: [0, 0.98, 1.55], look: [0, 0.8, 0.26], fov: 40 },
-    chars: [{ char: "leokid", pose: "sitAloneTable", expr: "sad", facing: 0, x: 0, seat: 0.34, tableHeight: 0.6, res: 3 }],
-  },
-  {
-    label: "CU leo blowCandles",
-    len: 50,
-    cam: { pos: [0.45, 1.2, 1.7], look: [0.1, 1.05, 0], fov: 40 },
-    chars: [{ char: "leo", pose: "blowCandles", expr: "smile", facing: 1, x: 0, seat: 0.47, res: 3 }],
+    label: "CU confused / side smug",
+    cam: { pos: [0, 1.48, 2.0], look: [0, 1.42, 0], fov: 40 },
+    chars: [
+      { char: "wheeler", pose: "stand", expr: "confused", facing: 0, x: -0.2, res: 3 },
+      { char: "wheeler", pose: "lookUpCam", expr: "smug", facing: 1, x: 0.25, res: 3, sheen: 1 },
+    ],
   },
 ];
 
@@ -313,6 +363,8 @@ const Chair: React.FC<{ x: number; z: number; facing: number; seat: number }> = 
   </group>
 );
 
+const STRIPES = ["#e85d75", "#f2b134", "#3fb0a8", "#5b6ee1"];
+
 const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
   const cam = card.cam;
   const night = !!card.night;
@@ -326,21 +378,16 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
         <planeGeometry args={[40, 40]} />
         <meshStandardMaterial color={night ? "#5b5068" : "#c9b28f"} />
       </mesh>
-      {(card.tables ?? []).map(([x, z, w, d, h], i) => (
-        <mesh key={`t${i}`} position={[x, h - 0.025, z]}>
-          <boxGeometry args={[w, 0.05, d]} />
-          <meshStandardMaterial color="#e9e0cc" />
-        </mesh>
-      ))}
+      {card.backdrop
+        ? Array.from({ length: 12 }, (_, i) => (
+            <mesh key={`s${i}`} position={[-2.75 + i * 0.5, 1.5, -0.7]}>
+              <boxGeometry args={[0.5, 3, 0.05]} />
+              <meshStandardMaterial color={STRIPES[i % 4]} />
+            </mesh>
+          ))
+        : null}
       {card.chars.map((c, i) =>
-        c.bed ? (
-          <mesh key={`b${i}`} position={[c.x, (c.seat ?? 0.48) / 2, (c.z ?? 0) - 0.45]}>
-            <boxGeometry args={[1.0, c.seat ?? 0.48, 1.0]} />
-            <meshStandardMaterial color="#6f7fa6" />
-          </mesh>
-        ) : c.seat ? (
-          <Chair key={`ch${i}`} x={c.x} z={c.z ?? 0} facing={c.facing} seat={c.seat} />
-        ) : null,
+        c.seat ? <Chair key={`ch${i}`} x={c.x} z={c.z ?? 0} facing={c.facing} seat={c.seat} /> : null,
       )}
       {card.chars.map((c, i) => (
         <Character
@@ -354,9 +401,11 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
           talking={c.talking}
           carry={c.carry ?? null}
           seatHeight={c.seat ?? undefined}
-          tableHeight={c.tableHeight ?? null}
           res={c.res ?? null}
           mirror={c.mirror}
+          sheen={c.sheen ?? null}
+          drip={c.drip === "anim" ? (f % 60) / 60 : (c.drip ?? null)}
+          opacity={c.opacity === "anim" ? 1 - 0.75 * Math.min(1, f / 20) : (c.opacity ?? null)}
           tint={night ? "#c9cbe8" : "#fff4e6"}
         />
       ))}
@@ -369,9 +418,8 @@ const Canvas2D: React.FC<{
   w: number;
   h: number;
   draw: (ctx: CanvasRenderingContext2D) => void;
-  style?: React.CSSProperties;
   deps: unknown[];
-}> = ({ w, h, draw, style, deps }) => {
+}> = ({ w, h, draw, deps }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = ref.current;
@@ -382,7 +430,7 @@ const Canvas2D: React.FC<{
     draw(ctx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return <canvas ref={ref} width={w} height={h} style={style} />;
+  return <canvas ref={ref} width={w} height={h} />;
 };
 
 const offscreen = (() => {
@@ -398,23 +446,24 @@ const offscreen = (() => {
 })();
 
 // Expression sheet: head crops of one character (4 columns)
-const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1 }> = ({ char, facing }) => {
+const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1; sheen: number }> = ({ char, facing, sheen }) => {
   const cell = 270;
   const sp = SPECS[char];
   const headPx = ((sp.height * PPM) / headsOf(sp)) * sp.headScale;
   return (
     <AbsoluteFill
-      style={{ backgroundColor: "#efe6d6", flexWrap: "wrap", flexDirection: "row", alignContent: "flex-start", paddingTop: 260 }}
+      style={{ backgroundColor: "#efe6d6", flexWrap: "wrap", flexDirection: "row", alignContent: "flex-start", paddingTop: 230 }}
     >
-      <div style={{ position: "absolute", top: 120, left: 40, fontFamily: "Inter", fontSize: 50, color: "#3a2a30" }}>
+      <div style={{ position: "absolute", top: 110, left: 40, fontFamily: "Inter", fontSize: 50, color: "#3a2a30" }}>
         {char} {facing === 0 ? "front" : "side"}
+        {sheen > 0 ? " sheen" : ""}
       </div>
       {ALL_EXPRS.map((e) => (
-        <div key={e} style={{ width: cell, height: cell + 50, position: "relative" }}>
+        <div key={e} style={{ width: cell, height: cell + 44, position: "relative" }}>
           <Canvas2D
             w={cell}
             h={cell}
-            deps={[char, e, facing]}
+            deps={[char, e, facing, sheen]}
             draw={(ctx) => {
               const off = offscreen();
               const octx = off.getContext("2d") as CanvasRenderingContext2D;
@@ -431,27 +480,36 @@ const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1 }> = ({ char, facin
                 mirror: false,
                 tableHeight: null,
                 res: RES,
+                sheen,
+                drip: null,
               });
               ctx.setTransform(1, 0, 0, 1, 0, 0);
-              const box = headPx * 1.75;
-              const top = 975 - sp.height * PPM - headPx * 0.38;
-              ctx.drawImage(off, (300 - box / 2) * RES, top * RES, box * RES, box * RES, 0, 0, cell, cell);
+              const box = headPx * 1.8;
+              const top = SOLE_Y - sp.height * PPM - headPx * 0.45;
+              ctx.drawImage(off, (CENTER_X - box / 2) * RES, top * RES, box * RES, box * RES, 0, 0, cell, cell);
             }}
           />
-          <div style={{ fontFamily: "Inter", fontSize: 30, textAlign: "center", color: "#3a2a30" }}>{e}</div>
+          <div style={{ fontFamily: "Inter", fontSize: 28, textAlign: "center", color: "#3a2a30" }}>{e}</div>
         </div>
       ))}
     </AbsoluteFill>
   );
 };
 
-const SHEETS: { char: CharId; facing: 1 | 0 | -1 }[] = [
-  { char: "martha", facing: 0 },
-  { char: "leo", facing: 0 },
-  { char: "leokid", facing: 0 },
-  { char: "martha", facing: 1 },
-  { char: "leo", facing: -1 },
+const SHEETS: { char: CharId; facing: 1 | 0 | -1; sheen: number }[] = [
+  { char: "wheeler", facing: 0, sheen: 0 },
+  { char: "wheeler", facing: 1, sheen: 0 },
+  { char: "wheeler", facing: 0, sheen: 1 },
+  { char: "teller", facing: 0, sheen: 0 },
+  { char: "cop", facing: 0, sheen: 0 },
+  { char: "cop2", facing: 0, sheen: 0 },
+  { char: "detective", facing: 0, sheen: 0 },
+  { char: "dunning", facing: 0, sheen: 0 },
+  { char: "kruger", facing: 0, sheen: 0 },
+  { char: "cop", facing: -1, sheen: 0 },
 ];
+
+export const CHARS_PREVIEW_LEN = CARDS_END + SHEETS.length * SHEET_LEN;
 
 export const CharsPreview: React.FC = () => {
   const frame = useCurrentFrame();
@@ -470,8 +528,9 @@ export const CharsPreview: React.FC = () => {
             position: "absolute",
             top: 40,
             left: 40,
+            right: 40,
             fontFamily: "Inter",
-            fontSize: 40,
+            fontSize: 38,
             color: "#1c1420",
             background: "rgba(255,255,255,0.6)",
             padding: "6px 14px",
@@ -482,20 +541,6 @@ export const CharsPreview: React.FC = () => {
       </AbsoluteFill>
     );
   }
-  const g = frame - CARDS_END;
-  const si = Math.floor(g / SHEET_LEN);
-  if (si < SHEETS.length) {
-    return <ExprSheet char={SHEETS[si].char} facing={SHEETS[si].facing} />;
-  }
-  // Danny photo: big, then small sizes (readability at 200-400 px)
-  return (
-    <AbsoluteFill style={{ backgroundColor: "#2a2230", alignItems: "center", paddingTop: 50, gap: 40 }}>
-      <Canvas2D w={1000} h={1250} deps={[]} draw={(ctx) => drawPhotoDanny(ctx, 1000, 1250)} style={{ transform: "rotate(-1.5deg)" }} />
-      <div style={{ display: "flex", gap: 40, alignItems: "flex-end" }}>
-        <Canvas2D w={400} h={500} deps={[]} draw={(ctx) => drawPhotoDanny(ctx, 400, 500)} />
-        <Canvas2D w={200} h={250} deps={[]} draw={(ctx) => drawPhotoDanny(ctx, 200, 250)} />
-        <Canvas2D w={300} h={225} deps={[]} draw={(ctx) => drawPhotoDanny(ctx, 300, 225)} />
-      </div>
-    </AbsoluteFill>
-  );
+  const si = Math.min(SHEETS.length - 1, Math.floor((frame - CARDS_END) / SHEET_LEN));
+  return <ExprSheet char={SHEETS[si].char} facing={SHEETS[si].facing} sheen={SHEETS[si].sheen} />;
 };

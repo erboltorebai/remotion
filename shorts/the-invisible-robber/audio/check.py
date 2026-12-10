@@ -1,9 +1,10 @@
-"""Analysis "listen-check" of the final mixes.
+"""Analysis "listen-check" of the final mixes of "The Invisible Robber".
 
 - duration / format via ffprobe
 - loudness + true peak via ffmpeg ebur128
 - DC offset, sample clipping
-- onset detection on the SFX spot stem, matched against the cue list
+- onset detection on the SFX spot stem, matched against the cue list (EVENTS in timing.ts)
+- slow cues by their energy peaks; the score's comic stops (true silence) and sections
 """
 import subprocess
 

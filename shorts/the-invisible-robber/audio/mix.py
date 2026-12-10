@@ -17,7 +17,7 @@ from common import (
 )
 
 TARGET_LUFS = -14.0
-TP_CEIL_DB = -1.3  # limiter ceiling (true peak, 4x oversampled) -> leaves margin under -1 dBTP
+TP_CEIL_DB = -1.1  # limiter ceiling (true peak, 4x oversampled) -> under -1 dBTP; the voice itself peaks here
 
 # ------------------------------------------------------------------ load
 voice_mp3 = os.path.join(PUBLIC_AUDIO, "voice.mp3")
@@ -75,7 +75,7 @@ Lm = integrated_lufs(music)
 # music: un-ducked integrated loudness 6 LU under the voice
 g_music = undb((Lv - 6.0) - Lm)
 # SFX stems were levelled in sfx.py against REF_LUFS (= "the voice"): one gain maps REF to the voice loudness.
-# Spots: featured events sit ~6-13 LU under the voice (the buzz ~3 LU under); beds ~16-31 LU under.
+# Spots: featured events sit ~5-12 LU under the voice (the "juice!" hit 3 LU under); beds ~19-30 LU under.
 g_sfx = undb(Lv - REF_LUFS)
 g_beds = g_sfx
 g_spots = g_sfx
@@ -124,14 +124,21 @@ for name, x in (("mix_voice", voice_st), ("mix_music_ducked", mus), ("mix_beds",
 
 
 # ------------------------------------------------------------------ mastering
-def true_peak_limit(x, ceil_db):
-    """Look-ahead true-peak limiter (4x oversampled detection, smooth gain, 120 ms release)."""
-    os_ = signal.resample_poly(x, 4, 1, axis=0)
-    pk = np.max(np.abs(os_), axis=1)
-    pk = pk[:len(x) * 4].reshape(-1, 4).max(axis=1)
-    pk = np.concatenate([pk, np.zeros(len(x) - len(pk))])
+def true_peak_limit(v, x, ceil_db):
+    """Voice-preserving look-ahead true-peak limiter (4x oversampled detection, smooth gain, 120 ms release).
+    Only the background x (music + SFX) is turned down where voice + background would pass the ceiling;
+    the voice v is never touched (it only gets the single master gain)."""
+    vo = signal.resample_poly(v, 4, 1, axis=0)
+    xo = signal.resample_poly(x, 4, 1, axis=0)
+    tot = vo + xo
     ceil = undb(ceil_db)
-    req = np.minimum(1.0, ceil / np.maximum(pk, 1e-9))
+    over = np.abs(tot) > ceil
+    k = np.ones_like(tot)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        k[over] = np.clip((np.sign(tot[over]) * ceil - vo[over]) / xo[over], 0.0, 1.0)
+    k = np.nan_to_num(k, nan=0.0).min(axis=1)
+    req = k[:len(x) * 4].reshape(-1, 4).min(axis=1)
+    req = np.concatenate([req, np.ones(len(x) - len(req))])
     L = secs(0.004)
     g = ndimage.minimum_filter1d(req, size=2 * L + 1, mode="nearest")
     g = ndimage.uniform_filter1d(g, size=L, mode="nearest")
@@ -147,7 +154,7 @@ def true_peak_limit(x, ceil_db):
         out[i] = s
     gs = np.interp(np.arange(len(g)), np.arange(nb) * blk + blk / 2, out)
     gs = np.minimum(gs, g)
-    return x * gs[:, None], db(gs.min())
+    return v + x * gs[:, None], db(gs.min())
 
 
 def ffmpeg_loudness(path):
@@ -158,18 +165,21 @@ def ffmpeg_loudness(path):
     return float(tail.split("I:")[1].split("LUFS")[0]), float(tail.split("Peak:")[1].split("dBFS")[0])
 
 
-def master(x, name):
+def master(v, x, name):
     x = x - x.mean(axis=0)
-    gain_db = TARGET_LUFS - integrated_lufs(x)
+    gain_db = TARGET_LUFS - integrated_lufs(v + x)
+    vtp = db(np.abs(signal.resample_poly(v, 4, 1, axis=0)).max())
     tmp = os.path.join(BUILD, f"{name}_tmp.wav")
-    for it in range(5):
-        y, gr = true_peak_limit(x * undb(gain_db), TP_CEIL_DB)
+    for it in range(6):
+        g = undb(gain_db)
+        y, gr = true_peak_limit(v * g, x * g, TP_CEIL_DB)
         y[:secs(0.002)] *= np.linspace(0, 1, secs(0.002))[:, None]
         y[-secs(0.02):] *= np.linspace(1, 0, secs(0.02))[:, None]
         write(tmp, y, subtype="PCM_24")
         li, tp = ffmpeg_loudness(tmp)
-        print(f"  {name} iter {it}: gain {gain_db:+.2f} dB, limiter max GR {gr:.1f} dB -> {li:.2f} LUFS, TP {tp:.2f}")
-        if abs(li - TARGET_LUFS) < 0.05 and tp <= -1.0:
+        print(f"  {name} iter {it}: gain {gain_db:+.2f} dB (voice TP {vtp + gain_db:.2f} dBTP), background limiter "
+              f"max GR {gr:.1f} dB -> {li:.2f} LUFS, TP {tp:.2f}")
+        if abs(li - TARGET_LUFS) < 0.04 and tp <= -1.0:
             break
         gain_db += TARGET_LUFS - li
     out = os.path.join(PUBLIC_AUDIO, f"{name}.wav")
@@ -177,10 +187,8 @@ def master(x, name):
     return y
 
 
-mix_m = voice_st + mus + bed + spt
-mix_n = voice_st + bed + spt
-ym = master(mix_m, "mix_music")
-yn = master(mix_n, "mix_nomusic")
+ym = master(voice_st, mus + bed + spt, "mix_music")
+yn = master(voice_st, bed + spt, "mix_nomusic")
 
 # ------------------------------------------------------------------ intelligibility check
 vb = bp(voice_st[:, 0], 300, 4000, 4)

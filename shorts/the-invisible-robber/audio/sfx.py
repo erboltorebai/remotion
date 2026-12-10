@@ -12,7 +12,7 @@ import numpy as np
 from scipy import signal as sg
 
 from common import (
-    N, REF_LUFS, SR, STEMS, as_stereo, bp, brown, convolve_stereo, env_points, expdecay, fades, fr, hp,
+    REF_LUFS, SR, STEMS, as_stereo, bp, brown, convolve_stereo, env_points, expdecay, fades, fr, hp,
     integrated_lufs, lp, make_ir, momentary_max, new_track, pan_gains, peak_eq, pink, resonator, rng,
     secs, smooth_random, stereo_widen, t_axis, undb, white, write,
 )
@@ -35,6 +35,8 @@ IR_OUT = make_ir(rt60=1.1, seed=17, bright=7000, width=1.0, early=False)
 
 
 # ------------------------------------------------------------------ placement helpers
+
+
 def pan_st(x, pan):
     if x.ndim == 1:
         gl, gr = pan_gains(pan)
@@ -107,6 +109,8 @@ def add_click(out, i, d, pan):
 
 
 # ==== KEPT GENERATORS
+
+
 def room_tone(dur, seed, warm=True, fridge=0.0):
     n = secs(dur)
     t = t_axis(n)
@@ -214,14 +218,6 @@ def birds(dur, seed):
     return with_space(out, IR_OUT, 0.35)[:n]
 
 
-def breeze(dur, seed):
-    n = secs(dur)
-    w = lp(wind(dur, seed, cutoff=1500), 1800) * 0.7
-    gust = (0.6 + 0.4 * smooth_random(n, 0.4, seed + 5)) ** 2
-    leaves = np.stack([bp(pink(n, seed + 6), 1500, 6500), bp(pink(n, seed + 7), 1500, 6500)], axis=1)
-    return w + leaves * (0.006 * gust)[:, None]
-
-
 def candle(dur, seed, rate=3.0):
     """Candle flame: soft low flutter and sparse tiny wick crackles."""
     n = secs(dur)
@@ -238,6 +234,8 @@ def candle(dur, seed, rate=3.0):
 
 
 # =============================================================== SPOT GENERATORS
+
+
 def tick(seed, strength=1.0):
     L = 0.08
     x = burst(L, 2500, 9000, 0.0009, seed) * 1.4
@@ -251,31 +249,6 @@ def tick(seed, strength=1.0):
     return out / np.abs(out).max() * strength
 
 
-def whoosh(pre, post, seed, lo=150, hi=10000):
-    n = secs(pre + post)
-    t = t_axis(n)
-    base = pink(n, seed)
-    rise = np.clip(t / pre, 0, 1) ** 3
-    fall = np.exp(-np.clip(t - pre, 0, None) / (post / 3.5))
-    env = np.where(t < pre, rise, fall)
-    mix = np.clip(t / pre, 0, 1)
-    x = bp(base, lo, 900) * (1 - mix) * 0.6 + bp(base, 700, 3000) * 0.5 + bp(base, 2500, hi) * mix * 0.6
-    return stereo_widen(x * env, seed, 0.9)
-
-
-def shimmer(freqs, seed, dur=2.2, tau=0.7, spread=0.07):
-    n = secs(dur)
-    t = t_axis(n)
-    out = np.zeros(n)
-    for k, f in enumerate(freqs):
-        dt = k * spread
-        tt = np.clip(t - dt, 0, None)
-        e = np.clip(tt / 0.03, 0, 1) * np.exp(-tt / tau) * (t >= dt)
-        trem = 1 + 0.15 * np.sin(2 * np.pi * (5.5 + k * 0.4) * t)
-        out += (np.sin(2 * np.pi * f * t) + 0.1 * np.sin(2 * np.pi * f * 2.76 * t)) * e * trem / (1 + 0.3 * k)
-    return out
-
-
 def thump(seed, f_hi=85, f_lo=48, tau=0.18, L=1.0):
     n = secs(L)
     t = t_axis(n)
@@ -286,39 +259,9 @@ def thump(seed, f_hi=85, f_lo=48, tau=0.18, L=1.0):
     return x * np.clip(t / 0.002, 0, 1)
 
 
-def creak(dur, seed, f_pts, res=(820, 1460, 2300)):
-    """Stick-slip creak: irregular pulse train through wood resonances."""
-    n = secs(dur)
-    t = t_axis(n)
-    r = rng(seed)
-    f = np.interp(t, np.linspace(0, dur, len(f_pts)), f_pts) * (1 + 0.15 * smooth_random(n, 25, seed + 1))
-    idx = np.where(np.diff(np.floor(np.cumsum(f) / SR)) > 0)[0]
-    p = np.zeros(n)
-    p[idx] = r.uniform(0.5, 1.0, len(idx))
-    x = sum(resonator(p, fr_, 9) * g for fr_, g in zip(res, (1.0, 0.7, 0.4))) + lp(p, 600) * 0.6
-    x = bp(x, 250, 4500)
-    return x * env_points(n, [(0, 0), (dur * 0.2, 1), (dur * 0.7, 0.8), (dur, 0)]) / (np.max(np.abs(x)) + 1e-9)
-
-
-def latch(seed, strength=1.0):
-    L = 0.12
-    x = modes([1850, 3120, 4410, 6230], [1, 0.7, 0.5, 0.3], [0.03, 0.02, 0.014, 0.01], L, seed, 0.05)
-    x += burst(L, 2000, 8000, 0.0015, seed + 1) * 1.5
-    x += modes([310, 520], [0.6, 0.4], [0.02, 0.015], L, seed + 2) * strength
-    return x * np.clip(t_axis(secs(L)) / 0.0005, 0, 1) * strength
-
-
-def clink(seed, freqs=(2650, 4120, 5360, 7610, 9150), taus=(0.35, 0.22, 0.15, 0.08, 0.05)):
-    L = 0.7
-    x = modes(freqs, [1, 0.8, 0.55, 0.35, 0.2], taus, L, seed, 0.03)
-    x += modes([1180], [0.25], [0.08], L, seed + 1)
-    x += burst(L, 3000, 12000, 0.0012, seed + 2) * 0.8
-    return x * np.clip(t_axis(secs(L)) / 0.0005, 0, 1)
-
-
-
-
 # =============================================================== NEW GENERATORS ("The Invisible Robber")
+
+
 def mtof(m):
     return 440.0 * 2 ** ((m - 69) / 12)
 
@@ -853,6 +796,8 @@ def tape_bed(dur, seed):
 
 # =============================================================== BEDS
 # Bank lobby (s01-s04, 0 - 6.87): marble hall air, ventilation, distant indistinct chatter, far heel clicks
+
+
 def lobby(dur, seed):
     n = secs(dur)
     air = room_tone(dur, seed, warm=False) * 1.0
@@ -926,6 +871,7 @@ bed(of, fr(1330), -25.0, [(0, 0), (0.05, 1), (fr(1415) - fr(1330), 1), (fr(1415)
 lm_d = 59.5 - fr(1628)
 lm = room_tone(lm_d, 900, warm=False) * 0.7 + fluorescent(lm_d, 910) * 0.25
 bed(lm, fr(1628), -29.0, [(0, 0), (0.1, 1), (3.5, 1), (lm_d - 0.3, 0.4), (lm_d, 0)], fout=0.2)
+
 
 # =============================================================== SPOTS
 # s01: he struts in through the doors; entry chime (f8)
@@ -1041,6 +987,7 @@ ting = bell(2349.3, 3200, 2.5, ratios=(1.0, 2.0, 3.0, 4.2), amps=(1.0, 0.25, 0.1
 ting[:secs(0.8)] += sparkle(3201, 0.8, 4000, 9000) * 0.15
 put(with_space(stereo_widen(ting, 3202, 0.4), IR_HALL, 0.35), fr(1690), -9.0, "lemon 'ting' (soft D7 bell + sparkle)",
     fin=0.0005, fout=0.6)
+
 
 # =============================================================== OUTPUT
 with open(f"{STEMS}/sfx_cues.txt", "w") as f:

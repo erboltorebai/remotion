@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GlowRect } from "./pen";
 import { CENTER_X, DESIGN_H, DESIGN_W, PPM, RES, SOLE_Y, animKey, drawCharacter } from "./toon";
 import type { Carry, CharId, Expr, PhotoKind, Pose } from "./types";
-import { SEATED_POSES } from "./types";
+import { isSeatedPose } from "./types";
 
 export type CharacterProps = {
   char: CharId;
@@ -26,6 +26,9 @@ export type CharacterProps = {
   tableHeight?: number | null; // table poses: table top height in metres (default 0.76; leokid 0.6)
   res?: number | null; // texture px per design px (default 2; use 3 for big close-ups)
   phoneGlow?: number | null; // HDR multiplier of the lit-phone glow quad (default 1, 0 = off)
+  opacity?: number | null; // 0..1 whole-card opacity ("invisible" fantasy), shadow + glows fade too (default 1)
+  sheen?: number | null; // 0..1 lemon-juice glisten on the face: highlights, twinkles, a drop (default 0)
+  drip?: number | null; // 0..1 the juice drop runs temple -> jaw (0..0.85) then falls; null = resting drop
 };
 
 let glowTex: THREE.Texture | null = null;
@@ -89,7 +92,11 @@ export const Character: React.FC<CharacterProps> = ({
   tableHeight = null,
   res = null,
   phoneGlow = null,
+  opacity = null,
+  sheen = null,
+  drip = null,
 }) => {
+  const op = Math.max(0, Math.min(1, opacity ?? 1));
   const R = res ?? RES;
   const canvas = useMemo(() => {
     const c = document.createElement("canvas");
@@ -120,8 +127,10 @@ export const Character: React.FC<CharacterProps> = ({
     mirror,
     tableHeight: tableHeight ?? null,
     res: R,
+    sheen: sheen ?? 0,
+    drip: drip ?? null,
   };
-  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${animKey(params)}`;
+  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${sheen}|${drip}|${animKey(params)}`;
   const lastKey = useRef("");
   const glowsRef = useRef<GlowRect[]>([]);
   if (lastKey.current !== key) {
@@ -153,6 +162,9 @@ export const Character: React.FC<CharacterProps> = ({
     [texture],
   );
   material.color.set(tint);
+  material.opacity = op;
+  material.alphaTest = Math.max(0.02, 0.3 * op);
+  material.depthWrite = op > 0.99;
 
   const shadowMat = useMemo(
     () =>
@@ -168,9 +180,9 @@ export const Character: React.FC<CharacterProps> = ({
       }),
     [],
   );
-  shadowMat.opacity = shadowOpacity;
+  shadowMat.opacity = shadowOpacity * op;
 
-  const seated = SEATED_POSES.includes(pose);
+  const seated = isSeatedPose(pose, seatHeight);
   const offRef = useRef(0);
   offRef.current = frontOffset ?? (seated && facing === 0 ? 0.26 : 0);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -221,7 +233,7 @@ export const Character: React.FC<CharacterProps> = ({
       }),
     [],
   );
-  const gk = phoneGlow ?? 1;
+  const gk = (phoneGlow ?? 1) * op;
   glowMat.color.setRGB(0.8 * gk, 0.95 * gk, 1.15 * gk);
   const glows = gk > 0 ? glowsRef.current.slice(0, MAX_GLOWS) : [];
   glows.forEach((g, i) => {

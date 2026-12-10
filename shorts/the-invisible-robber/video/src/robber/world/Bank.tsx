@@ -81,7 +81,7 @@ const LOOKS: Record<BankVariant, Look> = {
     ceiling: "#fbf2de",
     column: "#f3ead6",
     vaultX: 2.0,
-    columns: [-1.9, 2.9],
+    columns: [-3.4, 3.4],
   },
   bank2: {
     name: "ALLEGHENY TRUST",
@@ -99,7 +99,7 @@ const LOOKS: Record<BankVariant, Look> = {
     ceiling: "#f6f7ff",
     column: "#f6e4da",
     vaultX: -2.6,
-    columns: [-2.6, 1.6],
+    columns: [-2.4, 2.4],
   },
 };
 
@@ -302,7 +302,7 @@ const TellerLine: React.FC<{ L: Look; frame: number }> = ({ L }) => {
   const cz = CTR_Z - CTR_D / 2;
   const glassMat = glow("#e6f6ff", 1, null, { opacity: 0.16, side: THREE.DoubleSide });
   const glassStreak = glow("#ffffff", 1, glassStreakTex(), { transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-  const posts = [X0 + 0.05, ...TELLER_X.map((x, i) => (i < 2 ? (x + TELLER_X[i + 1]) / 2 : null)).filter((x): x is number => x !== null), TELLER_X[0] - 1.1, CTR_X1 - 0.05];
+  const posts = [X0 + 0.05, TELLER_X[0] - 0.72, (TELLER_X[0] + TELLER_X[1]) / 2, (TELLER_X[1] + TELLER_X[2]) / 2, TELLER_X[2] + 0.72, CTR_X1 - 0.05];
   return (
     <group>
       {/* counter body */}
@@ -361,7 +361,7 @@ const TellerLine: React.FC<{ L: Look; frame: number }> = ({ L }) => {
       {/* frieze above the glass with the bank name */}
       <M g={boxUV(cw, FRIEZE_TOP - GLASS_TOP, 0.3)} p={[cx, (GLASS_TOP + FRIEZE_TOP) / 2, cz]} c={L.wood} ink={2.5} />
       <M p={[cx, FRIEZE_TOP + 0.03, cz]} s={[cw + 0.1, 0.06, 0.4]} c={L.metal} ink={2} />
-      <mesh position={[(TELLER_X[0] + TELLER_X[1]) / 2 - 1.45, GLASS_TOP + 0.3, CTR_Z - 0.2]} scale={[1.55, 0.24, 1]}>
+      <mesh position={[-4.3, GLASS_TOP + 0.3, CTR_Z - 0.2]} scale={[1.45, 0.24, 1]}>
         <planeGeometry args={[1, 1]} />
         <primitive object={toon("#ffffff", bankPlaqueTex({ name: L.name, plaque: L.plaque, letter: L.letter, accent: L.accent }, `bankPlaqueSm_${L.name}`))} attach="material" />
       </mesh>
@@ -471,7 +471,7 @@ const Lobby: React.FC<{ L: Look; b2: boolean }> = ({ L, b2 }) => {
       ))}
       <VelvetRope a={ropeA[3]} b={ropeB[2]} color={L.rope} />
       {/* wait sign on a post */}
-      <group position={[-2.7, 0, -0.4]}>
+      <group position={[-1.9, 0, 0.45]}>
         <M g="cyl" p={[0, 0.03, 0]} s={[0.34, 0.06, 0.34]} c={L.metal} ink={2} />
         <M g="cyl8" p={[0, 0.7, 0]} s={[0.04, 1.4, 0.04]} c={L.metal} ink={1.5} />
         <M p={[0, 1.45, 0]} s={[0.56, 0.36, 0.03]} c={L.metal} ink={2} />
@@ -482,7 +482,7 @@ const Lobby: React.FC<{ L: Look; b2: boolean }> = ({ L, b2 }) => {
       </group>
       {/* free-standing marble columns */}
       {L.columns.map((x) => (
-        <Column key={x} p={[x, 0, 1.55]} L={L} />
+        <Column key={x} p={[x, 0, b2 ? 2.4 : 1.8]} L={L} />
       ))}
       {/* deposit slip stands */}
       <SlipStand p={b2 ? [3.4, 0, 1.0] : [0.7, 0, 1.4]} rotY={b2 ? -Math.PI / 2 : 0} wood={L.wood} brass={L.metal} accent={L.accent} />
@@ -538,9 +538,7 @@ const Column: React.FC<{ p: V3; L: Look }> = ({ p, L }) => {
       <M p={[0, 0.15, 0]} s={[0.9, 0.3, 0.9]} c={L.wainscot} ink={2} />
       <M g="cyl" p={[0, 0.38, 0]} s={[0.78, 0.16, 0.78]} c={L.metal} ink={2} />
       <M g="cyl" p={[0, 2.3, 0]} s={[0.6, 3.6, 0.6]} c={L.column} ink={2.5} />
-      <group position={[p[0] * 0, 0, 0]}>
-        <Inst items={flutes} g="cyl8" c="#e2d6bc" ink={false} />
-      </group>
+      <Inst items={flutes} g="cyl8" c="#e2d6bc" ink={false} />
       <M g="cyl" p={[0, 4.18, 0]} s={[0.76, 0.16, 0.76]} c={L.metal} ink={2} />
       <M p={[0, 4.4, 0]} s={[0.92, 0.3, 0.92]} c={L.wainscot} ink={2} />
     </group>

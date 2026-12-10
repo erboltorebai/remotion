@@ -1,5 +1,5 @@
 // Hand props drawn in design px (anchor already converted), sized in metres.
-import { INK, Pen, type Pt, ellipse, mix, poly, rgba, roundRect, shadeOf } from "./pen";
+import { INK, Pen, type Pt, drawTwinkle, ellipse, mix, poly, rgba, roundRect, shadeOf } from "./pen";
 import type { PropR } from "./poses";
 import { drawPhotoMargaret, drawPhotoWar } from "./inserts";
 import type { CharId } from "./types";
@@ -313,13 +313,542 @@ const fork = (pen: Pen, x: number, y: number, rot: number, bite: boolean) => {
   c.restore();
 };
 
+
+// ============================================================ The Invisible Robber
+const LEMON = "#ffd93a";
+const LEMON_SH = "#eeb021";
+const PITH = "#fff6c9";
+const PULP = "#ffe46a";
+
+const lemonPath = (a: number, b: number) => {
+  const p = new Path2D();
+  p.moveTo(-a * 1.14, 0);
+  p.bezierCurveTo(-a * 0.95, -b * 0.36, -a * 0.75, -b * 1.02, 0, -b);
+  p.bezierCurveTo(a * 0.75, -b * 1.02, a * 0.95, -b * 0.36, a * 1.14, 0);
+  p.bezierCurveTo(a * 0.95, b * 0.36, a * 0.75, b * 1.02, 0, b);
+  p.bezierCurveTo(-a * 0.75, b * 1.02, -a * 0.95, b * 0.36, -a * 1.14, 0);
+  p.closePath();
+  return p;
+};
+
+const lemon = (pen: Pen, x: number, y: number, rot: number, s: number, leaf: boolean) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const a = M(0.064) * s;
+  const b = M(0.046) * s;
+  if (leaf) {
+    const lf = "#5aa04a";
+    pen.shape(ellipse(a * 0.75, -b * 1.05, a * 0.42, b * 0.24, -0.5), lf, { shade: shadeOf(lf), sh: 2, ink: 3.2 });
+    pen.line([[a * 0.42, -b * 0.85], [a * 1.08, -b * 1.25]], 1.6, rgba(INK, 0.5));
+  }
+  pen.shape(lemonPath(a, b), LEMON, { shade: LEMON_SH, sh: b * 0.38, ink: 4.2 });
+  // dimpled skin
+  const dots: Pt[] = [
+    [-0.5, -0.2],
+    [-0.2, 0.35],
+    [0.15, -0.05],
+    [0.45, 0.3],
+    [0.3, -0.5],
+    [-0.35, 0.6],
+    [0.6, -0.1],
+  ];
+  for (const [u, v] of dots) pen.dot(u * a, v * b, 0.06 * b, rgba("#c98f12", 0.45));
+  c.fillStyle = rgba("#ffffff", 0.85);
+  c.beginPath();
+  c.ellipse(-a * 0.32, -b * 0.48, a * 0.3, b * 0.15, -0.2, 0, Math.PI * 2);
+  c.fill();
+  pen.dot(-a * 0.66, -b * 0.3, b * 0.08, "#ffffff");
+  pen.dot(-a * 1.12, 0, 2.2, INK);
+  pen.dot(a * 1.12, 0, 2.2, INK);
+  c.restore();
+};
+
+// data 0: dome / rind (cut edge along local +y bottom); 1: cut face (wheel)
+const lemonHalf = (pen: Pen, x: number, y: number, rot: number, s: number, mode: number, sq: number, sqy: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, sqy);
+  const a = M(0.062) * s;
+  const b = M(0.05) * s;
+  if (mode === 0) {
+    const dome = new Path2D();
+    dome.moveTo(-a, 0);
+    dome.bezierCurveTo(-a, -b * 0.9, -a * 0.5, -b * 1.25, 0, -b * 1.25);
+    dome.bezierCurveTo(a * 0.5, -b * 1.25, a, -b * 0.9, a, 0);
+    dome.closePath();
+    pen.shape(dome, LEMON, { shade: LEMON_SH, sh: b * 0.35, ink: 4 });
+    // cut edge: pith rim + juicy pulp
+    pen.shape(ellipse(0, 0, a * 0.98, b * 0.2), PITH, { ink: 2.6, heavy: 0.3 });
+    pen.shape(ellipse(0, 0.01 * b, a * 0.82, b * 0.13), PULP, { ink: 0 });
+    c.fillStyle = rgba("#ffffff", 0.8);
+    c.beginPath();
+    c.ellipse(-a * 0.4, -b * 0.7, a * 0.22, b * 0.12, -0.5, 0, Math.PI * 2);
+    c.fill();
+  } else {
+    const R = a * 0.95;
+    pen.shape(ellipse(0, 0, R, R), LEMON, { ink: 4 });
+    pen.shape(ellipse(0, 0, R * 0.86, R * 0.86), PITH, { ink: 0 });
+    pen.shape(ellipse(0, 0, R * 0.76, R * 0.76), PULP, { ink: 0 });
+    for (let i = 0; i < 8; i++) {
+      const an = (i / 8) * Math.PI * 2;
+      pen.line([[0, 0], [Math.cos(an) * R * 0.76, Math.sin(an) * R * 0.76]], 2.4, PITH);
+    }
+    pen.dot(0, 0, R * 0.1, PITH);
+    pen.dot(-R * 0.35, -R * 0.35, R * 0.1, rgba("#ffffff", 0.9));
+  }
+  c.restore();
+};
+
+// Boxy instant camera. data 0 = front (lens toward the viewer); 1 = profile, lens toward local +x.
+// flash 0..1: burst + light cone along the lens axis (HDR glow recorded); eject 0..1: photo out of the slot.
+const polaroidCam = (pen: Pen, x: number, y: number, rot: number, s: number, mode: number, flash: number, eject: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const body = "#f3f0e8";
+  const dark = "#2a2930";
+  const rainbow = ["#e5413a", "#f39a2b", "#f7d43b", "#4fb24f", "#3d7fd6"];
+  if (mode === 0) {
+    const w = M(0.16) * s;
+    const h = M(0.125) * s;
+    pen.shape(roundRect(-w / 2, -h / 2, w, h, w * 0.08), body, { shade: shadeOf(body, 0.6), sh: 4, ink: 4.4 });
+    pen.shape(roundRect(-w * 0.44, -h * 0.18, w * 0.88, h * 0.6, w * 0.05), dark, { ink: 3 });
+    rainbow.forEach((col, i) => {
+      c.fillStyle = col;
+      c.fillRect(-w * 0.06 + i * w * 0.024, -h * 0.5 + 3, w * 0.024, h * 0.32 - 3);
+    });
+    pen.shape(ellipse(0, h * 0.1, w * 0.17, w * 0.17), "#3c3b44", { ink: 3.4 });
+    pen.shape(ellipse(0, h * 0.1, w * 0.11, w * 0.11), "#14131a", { ink: 2 });
+    pen.dot(-w * 0.035, h * 0.06, w * 0.035, rgba("#9fd4ff", 0.8));
+    pen.shape(roundRect(-w * 0.42, -h * 0.42, w * 0.24, h * 0.18, 3), "#e9f2f7", { ink: 2.6, heavy: 0.3 });
+    pen.shape(roundRect(w * 0.24, -h * 0.4, w * 0.14, h * 0.14, 2), "#4a4a55", { ink: 2.4, heavy: 0.3 });
+    pen.line([[-w * 0.3, h * 0.36], [w * 0.3, h * 0.36]], 3, "#0e0d12");
+    pen.dot(w * 0.36, -h * 0.05, w * 0.035, "#e5413a");
+    if (flash > 0) {
+      const fx = -w * 0.3;
+      const fy = -h * 0.33;
+      const g = c.createRadialGradient(fx, fy, 0, fx, fy, M(0.22) * flash);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(fx, fy, M(0.22) * flash, 0, Math.PI * 2);
+      c.fill();
+      pen.recordGlow(fx, fy, M(0.2), M(0.2));
+    }
+    c.restore();
+    return;
+  }
+  // profile: wedge body, lens barrel on the +x face, rainbow along the top
+  const d = M(0.13) * s;
+  const h = M(0.125) * s;
+  const lensX = d * 0.5 + M(0.035) * s;
+  const lensY = -h * 0.08;
+  if (flash > 0) {
+    // light cone along the lens axis (shows exactly where the camera points)
+    const L = M(0.75);
+    const g = c.createLinearGradient(lensX, 0, lensX + L, 0);
+    g.addColorStop(0, rgba("#ffffff", 0.85 * flash));
+    g.addColorStop(1, rgba("#fff6d8", 0));
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(lensX, lensY - h * 0.2);
+    c.lineTo(lensX + L, lensY - M(0.3));
+    c.lineTo(lensX + L, lensY + M(0.3));
+    c.lineTo(lensX, lensY + h * 0.2);
+    c.closePath();
+    c.fill();
+  }
+  if (eject > 0) {
+    // the photo slides out of the slot under the lens, along the lens axis
+    const len = M(0.11) * eject;
+    const ph = roundRect(d * 0.5 - M(0.01), h * 0.24, len + M(0.01), M(0.04) * s, 2);
+    pen.shape(ph, "#fbfaf5", { ink: 3, heavy: 0.3 });
+    if (len > M(0.03)) pen.shape(roundRect(d * 0.5 + M(0.015), h * 0.24 + M(0.008), len - M(0.025), M(0.022) * s, 1), "#4b5a5e", { ink: 0 });
+  }
+  const wedge = poly([
+    [-d * 0.5, h * 0.5],
+    [-d * 0.5, -h * 0.12],
+    [d * 0.5, -h * 0.5],
+    [d * 0.5, h * 0.5],
+  ]);
+  pen.shape(wedge, body, { shade: shadeOf(body, 0.6), sh: 4, ink: 4.4 });
+  // rainbow stripe up the sloping top
+  rainbow.forEach((col, i) => {
+    const o = (i - 2) * 2.6;
+    pen.line([[-d * 0.42, -h * 0.12 + 5 + o * 0.3], [d * 0.42, -h * 0.46 + 5 + o * 0.3]], 2.6, col);
+  });
+  pen.shape(roundRect(d * 0.32, -h * 0.47, d * 0.16, h * 0.16, 2), "#e9f2f7", { ink: 2.4, heavy: 0.3 }); // flash window
+  pen.shape(poly([[d * 0.5, lensY - h * 0.2], [lensX, lensY - h * 0.17], [lensX, lensY + h * 0.17], [d * 0.5, lensY + h * 0.2]]), dark, { ink: 3.4 });
+  pen.shape(ellipse(lensX, lensY, M(0.008) * s, h * 0.15), "#5d8fb8", { ink: 2.2 });
+  pen.line([[d * 0.5 - 2, h * 0.3], [d * 0.5 - 2, h * 0.4]], 3, "#0e0d12"); // slot
+  pen.dot(-d * 0.25, h * 0.15, M(0.012), "#e5413a"); // shutter button
+  if (flash > 0) {
+    const rays = 10;
+    c.save();
+    c.lineCap = "round";
+    for (let i = 0; i < rays; i++) {
+      const an = (i / rays) * Math.PI * 2;
+      const r1 = M(0.03);
+      const r2 = M(0.08 + 0.06 * (i % 2)) * flash;
+      c.strokeStyle = rgba("#ffffff", flash);
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(lensX + Math.cos(an) * r1, lensY + Math.sin(an) * r1);
+      c.lineTo(lensX + Math.cos(an) * (r1 + r2), lensY + Math.sin(an) * (r1 + r2));
+      c.stroke();
+    }
+    const g = c.createRadialGradient(lensX, lensY, 0, lensX, lensY, M(0.14));
+    g.addColorStop(0, rgba("#ffffff", flash));
+    g.addColorStop(1, rgba("#ffffff", 0));
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(lensX, lensY, M(0.14), 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    pen.recordGlow(lensX + M(0.02), lensY, M(0.2), M(0.2));
+  }
+  c.restore();
+};
+
+// Instant photo: develop 0 = murky, 1 = the ceiling lamp (no face!)
+export const drawPolaroidImage = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, develop: number) => {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, w);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + w);
+  g.addColorStop(0, "#6b4a35");
+  g.addColorStop(1, "#3b2a22");
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, w);
+  const lx = x + w * 0.5;
+  const ly = y + w * 0.5;
+  const pool = ctx.createRadialGradient(lx, ly + w * 0.08, 0, lx, ly + w * 0.08, w * 0.55);
+  pool.addColorStop(0, "rgba(255,226,160,0.75)");
+  pool.addColorStop(1, "rgba(255,226,160,0)");
+  ctx.fillStyle = pool;
+  ctx.fillRect(x, y, w, w);
+  ctx.strokeStyle = "#1e1512";
+  ctx.lineWidth = w * 0.025;
+  ctx.beginPath();
+  ctx.moveTo(lx, y);
+  ctx.lineTo(lx, ly - w * 0.1);
+  ctx.stroke();
+  ctx.fillStyle = "#f2dfae";
+  ctx.strokeStyle = "#1e1512";
+  ctx.lineWidth = w * 0.02;
+  ctx.beginPath();
+  ctx.moveTo(lx - w * 0.07, ly - w * 0.1);
+  ctx.lineTo(lx + w * 0.07, ly - w * 0.1);
+  ctx.lineTo(lx + w * 0.2, ly + w * 0.06);
+  ctx.lineTo(lx - w * 0.2, ly + w * 0.06);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const bulb = ctx.createRadialGradient(lx, ly + w * 0.08, 0, lx, ly + w * 0.08, w * 0.12);
+  bulb.addColorStop(0, "#ffffff");
+  bulb.addColorStop(0.5, "#fff3c2");
+  bulb.addColorStop(1, "rgba(255,243,194,0)");
+  ctx.fillStyle = bulb;
+  ctx.beginPath();
+  ctx.arc(lx, ly + w * 0.08, w * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(76,92,96,${1 - Math.max(0, Math.min(1, develop))})`;
+  ctx.fillRect(x, y, w, w);
+  ctx.restore();
+};
+
+const polaroidPhoto = (pen: Pen, x: number, y: number, rot: number, s: number, develop: number, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, 1);
+  const w = M(0.15) * s;
+  const h = M(0.18) * s;
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 3), "#fbfaf5", { shade: "#e4e0d4", sh: 3, ink: 4 });
+  const iw = w * 0.84;
+  drawPolaroidImage(c, -iw / 2, -h / 2 + w * 0.08, iw, develop);
+  c.strokeStyle = INK;
+  c.lineWidth = 2;
+  c.strokeRect(-iw / 2, -h / 2 + w * 0.08, iw, iw);
+  c.restore();
+};
+
+const moneyBag = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const u = M(0.01) * s;
+  const cloth = "#dcc79b";
+  pen.blob([[-3.5 * u, -15.5 * u, 3.2 * u], [0, -16.5 * u, 3.4 * u], [3.5 * u, -15.5 * u, 3.2 * u]], cloth, { shade: shadeOf(cloth, 0.7), sh: 2, ink: 3.6 });
+  const body = new Path2D();
+  body.moveTo(-4.5 * u, -12 * u);
+  body.bezierCurveTo(-18 * u, -6 * u, -17 * u, 14 * u, 0, 14 * u);
+  body.bezierCurveTo(17 * u, 14 * u, 18 * u, -6 * u, 4.5 * u, -12 * u);
+  body.closePath();
+  pen.shape(body, cloth, { shade: shadeOf(cloth, 0.8), sh: 5 * u, ink: 4.4 });
+  pen.quad([-9 * u, -4 * u], [-6 * u, 4 * u], [-8 * u, 10 * u], 1.8, rgba(INK, 0.3));
+  pen.quad([9 * u, -2 * u], [7 * u, 5 * u], [9 * u, 9 * u], 1.8, rgba(INK, 0.3));
+  pen.text("$", 0, 2.5 * u, `900 ${Math.round(17 * u)}px Georgia, serif`, "#2f7a3a", { stroke: "#f4ead0", lw: 2.6 * u });
+  // rope tie + dangling end
+  pen.tube([[-5 * u, -12.5 * u], [5 * u, -12.5 * u]], 2 * u, "#8b5a2b", 2);
+  pen.line([[3 * u, -12 * u], [6 * u, -7 * u], [5 * u, -4 * u]], 1.6 * u, "#8b5a2b", true);
+  c.restore();
+};
+
+const newspaper = (pen: Pen, x: number, y: number, rot: number, s: number, open: boolean, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, 1);
+  const paperC = "#f1ece0";
+  const inkC = "#2e2a33";
+  if (!open) {
+    const w = M(0.17) * s;
+    const h = M(0.25) * s;
+    pen.shape(roundRect(-w / 2, -h / 2, w, h, 2), paperC, { shade: "#ddd5c4", sh: 3, ink: 3.8 });
+    c.fillStyle = inkC;
+    c.fillRect(-w * 0.4, -h * 0.42, w * 0.8, h * 0.07);
+    for (let i = 0; i < 2; i++) c.fillRect(-w * 0.4, -h * 0.28 + i * h * 0.08, w * (0.8 - i * 0.2), h * 0.045);
+    for (let i = 0; i < 6; i++) pen.line([[-w * 0.4, h * (-0.04 + i * 0.075)], [w * (0.4 - (i % 3) * 0.1), h * (-0.04 + i * 0.075)]], 1.6, rgba(inkC, 0.45));
+    c.restore();
+    return;
+  }
+  const w = M(0.56) * s;
+  const h = M(0.38) * s;
+  const sheet = new Path2D();
+  sheet.moveTo(-w / 2, -h / 2 + 3);
+  sheet.quadraticCurveTo(-w / 4, -h / 2 - 4, 0, -h / 2);
+  sheet.quadraticCurveTo(w / 4, -h / 2 - 4, w / 2, -h / 2 + 3);
+  sheet.lineTo(w / 2, h / 2);
+  sheet.quadraticCurveTo(w / 4, h / 2 - 5, 0, h / 2 + 2);
+  sheet.quadraticCurveTo(-w / 4, h / 2 - 5, -w / 2, h / 2);
+  sheet.closePath();
+  pen.shape(sheet, paperC, { shade: "#ddd5c4", sh: 4, ink: 4.2 });
+  pen.text("THE DAILY NEWS", 0, -h * 0.4, `bold ${Math.round(h * 0.075)}px Georgia, serif`, inkC);
+  pen.line([[-w * 0.44, -h * 0.33], [w * 0.44, -h * 0.33]], 1.6, inkC);
+  pen.text("LEMON JUICE BANDIT!", 0, -h * 0.22, `900 ${Math.round(h * 0.13)}px Georgia, serif`, "#151219", { maxW: w * 0.9 });
+  // mugshot box: a grinning guy
+  const bx = -w * 0.42;
+  const by = -h * 0.11;
+  const bw = w * 0.26;
+  const bh = h * 0.42;
+  c.fillStyle = "#d8d2c4";
+  c.fillRect(bx, by, bw, bh);
+  c.strokeStyle = inkC;
+  c.lineWidth = 2;
+  c.strokeRect(bx, by, bw, bh);
+  const hx = bx + bw / 2;
+  const hy = by + bh * 0.48;
+  pen.dot(hx, hy - bh * 0.24, bw * 0.24, "#3b302c");
+  pen.dot(hx, hy, bw * 0.24, "#6f5546");
+  pen.quad([hx - bw * 0.12, hy + bw * 0.06], [hx, hy + bw * 0.18], [hx + bw * 0.12, hy + bw * 0.06], 2.4, "#f4f0e6");
+  pen.dot(hx - bw * 0.08, hy - bw * 0.04, 2, "#151219");
+  pen.dot(hx + bw * 0.08, hy - bw * 0.04, 2, "#151219");
+  c.fillStyle = "#6f5546";
+  c.fillRect(bx + bw * 0.2, by + bh * 0.8, bw * 0.6, bh * 0.2);
+  // text columns
+  for (let col = 0; col < 3; col++) {
+    const cx0 = -w * 0.12 + col * w * 0.19;
+    for (let i = 0; i < 7; i++) {
+      const ly = -h * 0.09 + i * h * 0.065;
+      pen.line([[cx0, ly], [cx0 + w * (0.16 - ((i + col) % 3 === 2 ? 0.05 : 0)), ly]], 1.8, rgba(inkC, 0.5));
+    }
+  }
+  pen.line([[0, -h * 0.5], [0, h * 0.5]], 1.4, rgba(inkC, 0.18));
+  c.restore();
+};
+
+const chalk = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const L = M(0.09) * s;
+  const t = M(0.018) * s;
+  pen.shape(roundRect(-L / 2, -t / 2, L, t, t / 2), "#fbfbf6", { shade: "#e1e1da", sh: 2, ink: 3 });
+  for (const [dx, dy] of [
+    [0.62, -0.5],
+    [0.75, 0.6],
+    [0.9, -0.1],
+  ]) {
+    pen.dot(L * dx, t * dy * 2, 1.6, rgba("#ffffff", 0.85));
+  }
+  c.restore();
+};
+
+const coffee = (pen: Pen, x: number, y: number, s: number, frame: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  const w = M(0.085) * s;
+  const h = M(0.1) * s;
+  // steam
+  c.save();
+  c.lineCap = "round";
+  for (let i = 0; i < 2; i++) {
+    const pts: Pt[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      pts.push([(i - 0.5) * w * 0.4 + Math.sin(t * 5 + frame * 0.2 + i * 2) * w * 0.12, -h / 2 - t * h * 0.9]);
+    }
+    pen.line(pts, 3.2, rgba("#ffffff", 0.55), true);
+  }
+  c.restore();
+  c.save();
+  c.lineWidth = 0.035 * h + 6;
+  c.strokeStyle = INK;
+  c.beginPath();
+  c.ellipse(w * 0.55, 0, w * 0.22, h * 0.24, 0, -Math.PI / 2, Math.PI / 2);
+  c.stroke();
+  c.lineWidth = 0.035 * h;
+  c.strokeStyle = "#f4f1ea";
+  c.stroke();
+  c.restore();
+  const mug = "#f4f1ea";
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, w * 0.12), mug, { shade: shadeOf(mug, 0.6), sh: 3, ink: 4 });
+  c.fillStyle = "#c8392f";
+  c.fillRect(-w / 2 + 2, -h * 0.12, w - 4, h * 0.14);
+  pen.shape(ellipse(0, -h / 2 + 2, w * 0.42, h * 0.07), "#5a3420", { ink: 2.2, heavy: 0.2 });
+  c.restore();
+};
+
+const remote = (pen: Pen, x: number, y: number, rot: number, s: number, flash: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const L = M(0.17) * s;
+  const t = M(0.048) * s;
+  pen.shape(roundRect(-L / 2, -t / 2, L, t, t * 0.35), "#2a2830", { shade: "#1a1920", sh: 2, ink: 3.6 });
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 2; j++) pen.dot(-L * 0.3 + i * L * 0.12, (j - 0.5) * t * 0.4, t * 0.1, "#8d8a96");
+  }
+  pen.dot(L * 0.26, 0, t * 0.16, "#d8473b");
+  const led = flash > 0 ? "#ff5a4a" : "#7a2a28";
+  pen.dot(L / 2 - 2, 0, t * 0.16, led);
+  if (flash > 0) {
+    const g = c.createRadialGradient(L / 2, 0, 0, L / 2, 0, t * 1.2);
+    g.addColorStop(0, rgba("#ff7060", 0.9 * flash));
+    g.addColorStop(1, rgba("#ff7060", 0));
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(L / 2, 0, t * 1.2, 0, Math.PI * 2);
+    c.fill();
+    c.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      c.strokeStyle = rgba("#ffffff", 0.85 * flash);
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(L / 2, 0, t * (0.9 + 0.7 * i), -0.6, 0.6);
+      c.stroke();
+    }
+  }
+  c.restore();
+};
+
+const cash = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const w = M(0.16) * s;
+  const h = M(0.07) * s;
+  const bill = "#a6d494";
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 3), bill, { shade: shadeOf(bill, 0.7), sh: 3, ink: 3.8 });
+  for (let i = 1; i < 4; i++) pen.line([[-w / 2 + 3, h / 2 - i * 3], [w / 2 - 3, h / 2 - i * 3]], 1.2, rgba("#3f7a3a", 0.6));
+  pen.shape(roundRect(-w * 0.1, -h / 2 - 1, w * 0.2, h + 2, 1), "#f4e7c4", { ink: 2.4, heavy: 0.3 });
+  pen.text("$", -w * 0.32, -h * 0.05, `900 ${Math.round(h * 0.6)}px Georgia, serif`, "#2f6a34");
+  pen.text("$", w * 0.32, -h * 0.05, `900 ${Math.round(h * 0.6)}px Georgia, serif`, "#2f6a34");
+  c.restore();
+};
+
+const juiceDrops = (pen: Pen, x: number, y: number, len: number, ph: number) => {
+  // two drops per squeeze: born at frames 3 and 7, fall for 9 frames
+  for (let k = 0; k < 3; k++) {
+    const age = ph - (3 + k * 4);
+    if (age < 0 || age >= 9) continue;
+    const v = age / 9;
+    const dx = x + (k - 1) * M(0.012);
+    const dy = y + v * v * len;
+    const rr = M(0.011);
+    const c = pen.ctx;
+    c.save();
+    c.globalAlpha = 1 - Math.max(0, v - 0.8) / 0.2;
+    const d = new Path2D();
+    d.moveTo(dx, dy - rr * 2.3);
+    d.quadraticCurveTo(dx + rr * 1.15, dy - rr * 0.1, dx, dy + rr);
+    d.quadraticCurveTo(dx - rr * 1.15, dy - rr * 0.1, dx, dy - rr * 2.3);
+    pen.shape(d, "#fff3a0", { ink: 2.2, heavy: 0.3 });
+    pen.dot(dx - rr * 0.3, dy - rr * 0.3, rr * 0.3, "#ffffff");
+    c.restore();
+  }
+};
+
+const sparkles = (pen: Pen, x: number, y: number, frame: number, s: number) => {
+  const pts: [number, number, number][] = [
+    [-0.09, -0.07, 0],
+    [0.1, -0.03, 2.1],
+    [0.03, 0.1, 4.2],
+    [-0.06, 0.07, 1.1],
+  ];
+  for (const [dx, dy, ph] of pts) {
+    const k = Math.max(0, Math.sin(frame * 0.4 + ph));
+    if (k > 0.05) drawTwinkle(pen, x + M(dx) * s, y + M(dy) * s, M(0.035) * k * s);
+  }
+};
+
 export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, frame: number) => {
   const c = pen.ctx;
   const [x, y] = at;
   const s = q.s ?? 1;
   const rot = q.rot ?? 0;
-  void hh;
   switch (q.kind) {
+    case "lemon":
+      lemon(pen, x, y, rot, s, (q.data ?? 0) === 1);
+      return;
+    case "lemonHalf":
+      lemonHalf(pen, x, y, rot, s, q.data ?? 0, q.sq ?? 1, q.sqy ?? 1);
+      return;
+    case "polaroidCam":
+      polaroidCam(pen, x, y, rot, s, q.data ?? 0, q.flash ?? 0, q.eject ?? 0);
+      return;
+    case "polaroidPhoto":
+      polaroidPhoto(pen, x, y, rot, s, q.data ?? 1, q.sq ?? 1);
+      return;
+    case "moneyBag":
+      moneyBag(pen, x, y, rot, s);
+      return;
+    case "newspaper":
+      newspaper(pen, x, y, rot, s, (q.data ?? 0) === 1, q.sq ?? 1);
+      return;
+    case "chalk":
+      chalk(pen, x, y, rot, s);
+      return;
+    case "coffee":
+      coffee(pen, x, y, s, frame);
+      return;
+    case "remote":
+      remote(pen, x, y, rot, s, q.flash ?? 0);
+      return;
+    case "cash":
+      cash(pen, x, y, rot, s);
+      return;
+    case "drops":
+      juiceDrops(pen, x, y, (q.len ?? 0.3) * hh, q.data ?? 0);
+      return;
+    case "sparkle":
+      sparkles(pen, x, y, q.data ?? 0, s);
+      return;
     case "phone":
       phone(pen, x, y, rot, q.data ?? 1, q.sq ?? 1, q.sqy ?? 1, s, ch, frame);
       return;

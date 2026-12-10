@@ -3,6 +3,7 @@
 import {
   type GlowRect,
   INK,
+  drawTwinkle,
   Pen,
   type Pt,
   ellipse,
@@ -1128,20 +1129,6 @@ const drawHead = (a: HeadArgs) => {
   }
 };
 
-// Four-point glint (juice sparkle, trophy lemon)
-export const drawTwinkle = (pen: Pen, x: number, y: number, r: number) => {
-  const p = new Path2D();
-  const k = 0.22;
-  p.moveTo(x, y - r);
-  p.quadraticCurveTo(x + r * k, y - r * k, x + r, y);
-  p.quadraticCurveTo(x + r * k, y + r * k, x, y + r);
-  p.quadraticCurveTo(x - r * k, y + r * k, x - r, y);
-  p.quadraticCurveTo(x - r * k, y - r * k, x, y - r);
-  p.closePath();
-  pen.shape(p, "#fffbe2", { ink: Math.max(1.6, r * 0.12), heavy: 0.2 });
-  pen.dot(x, y, r * 0.18, "#ffffff");
-};
-
 const drawEye = (
   pen: Pen,
   x: number,
@@ -1728,29 +1715,29 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
     pen.quad([part, -0.43 * H], [part - 0.2 * W, -0.47 * H], [-0.43 * W + off, -0.17 * H], 2.4, rgba(INK, 0.38));
     pen.quad([-0.32 * W + off, -0.4 * H], [-0.12 * W, -0.52 * H], [0.08 * W, -0.5 * H], 0.026 * W, rgba("#ffffff", 0.7));
   } else if (ch === "wheeler") {
-    // short crop with a soft squared hairline and short sideburns
+    // short crop: rounded hairline with a high forehead, short sideburns
     const off = -s * 0.035 * W * at;
-    const sb = (k: number) => (k === s && at > 0.3 ? -0.16 : 0.02) * H;
+    const sb = (k: number) => (k === s && at > 0.3 ? -0.2 : -0.03) * H;
     const cap = new Path2D();
-    cap.moveTo(-0.545 * W + off, -0.1 * H);
-    cap.bezierCurveTo(-0.6 * W + off, -0.77 * H, 0.6 * W + off, -0.77 * H, 0.545 * W + off, -0.1 * H);
-    cap.lineTo(0.53 * W + off, sb(1));
-    cap.lineTo(0.45 * W + off, sb(1));
-    cap.quadraticCurveTo(0.43 * W + off * 0.5, -0.22 * H, 0.33 * W + fx * 0.4, -0.29 * H);
-    cap.quadraticCurveTo(fx * 0.6, -0.355 * H, -0.33 * W + fx * 0.4, -0.29 * H);
-    cap.quadraticCurveTo(-0.43 * W + off * 0.5, -0.22 * H, -0.45 * W + off, sb(-1));
-    cap.lineTo(-0.53 * W + off, sb(-1));
+    cap.moveTo(-0.53 * W + off, -0.08 * H);
+    cap.bezierCurveTo(-0.58 * W + off, -0.75 * H, 0.58 * W + off, -0.75 * H, 0.53 * W + off, -0.08 * H);
+    cap.lineTo(0.515 * W + off, sb(1));
+    cap.lineTo(0.46 * W + off, sb(1));
+    cap.quadraticCurveTo(0.45 * W + off * 0.5, -0.27 * H, 0.35 * W + fx * 0.4, -0.35 * H);
+    cap.quadraticCurveTo(fx * 0.6, -0.43 * H, -0.35 * W + fx * 0.4, -0.35 * H);
+    cap.quadraticCurveTo(-0.45 * W + off * 0.5, -0.27 * H, -0.46 * W + off, sb(-1));
+    cap.lineTo(-0.515 * W + off, sb(-1));
     cap.closePath();
-    pen.shape(cap, hair, { shade: hairSh, sh: W * 0.04, ink });
+    pen.shape(cap, hair, { shade: hairSh, sh: W * 0.035, ink });
     const tex = mix(hair, "#9a8a9a", 0.35);
     const marks: Pt[] = [
-      [-0.3, -0.42],
-      [-0.1, -0.49],
-      [0.12, -0.49],
-      [0.32, -0.42],
-      [-0.2, -0.58],
-      [0.02, -0.61],
-      [0.22, -0.57],
+      [-0.32, -0.44],
+      [-0.12, -0.5],
+      [0.1, -0.51],
+      [0.31, -0.45],
+      [-0.2, -0.6],
+      [0.02, -0.62],
+      [0.22, -0.59],
     ];
     for (const [mx, my] of marks) {
       const x = mx * W + fx * 0.3 + off;
