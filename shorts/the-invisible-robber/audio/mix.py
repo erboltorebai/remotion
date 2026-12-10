@@ -1,6 +1,6 @@
-"""Final mix: voice (unchanged, centre) + SFX beds/spots + ducked piano score.
+"""Final mix for "The Invisible Robber": voice (unchanged, centre) + SFX beds/spots + ducked heist-comedy score.
 
-Outputs (48 kHz, stereo, 24-bit PCM, exactly 47.500 s, -14 LUFS integrated, TP <= -1 dBTP):
+Outputs (48 kHz, stereo, 24-bit PCM, exactly 59.500 s, -14 LUFS integrated, TP <= -1 dBTP):
   video/public/audio/mix_music.wav
   video/public/audio/mix_nomusic.wav
 Stems at mix level: audio/stems/mix_*.wav
@@ -62,18 +62,18 @@ BED_DUCK_DB = -3.0
 music_duck = undb(MUSIC_DUCK_DB * duck_ctrl)
 bed_duck = undb(BED_DUCK_DB * duck_ctrl)
 
-PHRASES = [  # from video/src/wrong/timing.ts (seconds, voice offset included)
-    (0.2, 2.88), (3.23, 3.82), (4.02, 5.13), (5.63, 7.4), (7.65, 10.85), (11.15, 12.37), (12.57, 13.28),
-    (13.73, 14.39), (14.54, 15.23), (15.48, 16.2), (16.35, 16.83), (17.08, 20.52), (21.02, 21.85), (22.2, 23.12),
-    (23.57, 24.33), (24.93, 25.9), (26.05, 26.93), (27.33, 29.82), (30.02, 31.27), (31.57, 32.82), (33.02, 34.69),
-    (34.99, 35.54), (35.89, 37.15), (37.85, 39.76), (40.16, 42.13), (42.33, 43.13), (43.38, 44.11),
+PHRASES = [  # from video/src/robber/timing.ts (seconds, voice offset included)
+    (0.2, 3.27), (3.65, 4.79), (6.88, 8.2), (8.62, 11.13), (11.56, 13.21), (14.06, 17.19), (17.5, 18.34),
+    (18.6, 20.17), (20.62, 22.79), (23.23, 25.3), (25.63, 26.38), (26.75, 30.61), (30.96, 31.77), (32.17, 34.1),
+    (34.1, 36.73), (37.0, 38.56), (38.89, 41.82), (42.35, 44.1), (44.64, 47.09), (47.5, 51.8), (52.13, 53.94),
+    (54.2, 56.31),
 ]
 
 # ------------------------------------------------------------------ levels (relative to the voice)
 Lv = integrated_lufs(voice_st)
 Lm = integrated_lufs(music)
-# music: un-ducked integrated loudness 8 LU under the voice
-g_music = undb((Lv - 8.0) - Lm)
+# music: un-ducked integrated loudness 6 LU under the voice
+g_music = undb((Lv - 6.0) - Lm)
 # SFX stems were levelled in sfx.py against REF_LUFS (= "the voice"): one gain maps REF to the voice loudness.
 # Spots: featured events sit ~6-13 LU under the voice (the buzz ~3 LU under); beds ~16-31 LU under.
 g_sfx = undb(Lv - REF_LUFS)

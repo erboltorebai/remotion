@@ -1,133 +1,100 @@
-// World anchor positions (metres, Y up). Ground contact points unless noted.
+// World anchor positions (metres, Y up). Floor / ground contact points unless noted.
+// "faces" = which way a character standing there looks (cards are billboards; use `facing` to match).
 export type Anchors = Record<string, [number, number, number]>;
 
 /**
- * STREET (street runs along X, facades on z=0 facing +Z, road z 7.55..14, ground y=0, road y=-0.14)
- * - haroldDoor:    Harold standing just inside his open doorway (porch floor height 0.6).
- * - porchTop:      where Jake stands on the porch facing the door (deck y=0.6).
- * - stepSit:       ground point under Jake sitting on the porch steps (he sits on the 0.45 m tread; seat = y+0.47).
- * - yardPath:      on the flagstone path in Harold's front yard (between fence gate and steps).
- * - sidewalk:      sidewalk in front of Harold's gate.
- * - scooterStop:   where the scooter parks on the road at the curb (road surface).
- * - greenDoor:     the old woman standing in the green house's open doorway (porch y=0.45).
- * - greenPorchTop: where Jake stands on the green house porch facing the door.
- * - neighborStand: neighbour handing the envelope, in Harold's yard beside the path (faces +X toward yardPath).
- * - forSaleSign:   base of the FOR SALE sign (Harold's yard, left of the path).
- * - haroldDoorHinge / greenDoorHinge: hinge side x of each front door (info only).
- * - interiorTable: centre of the table (top y=1.35) seen through Harold's open door.
+ * APT = Apartment (floor y=0, ceiling 2.6, back wall z=-2.6 with the front door + blinds window,
+ * left wall x=-3.6 with sink + mirror, right wall x=3.6 with the couch; open toward +Z).
+ * - counter:     centre of the kitchen ISLAND top (y=0.92): cutting board, lemon halves, juicer, bowl of lemons.
+ * - cookStand:   floor point behind the island; Wheeler faces +Z (camera), island + lemons in the foreground.
+ * - mirrorStand: floor point in front of the sink; faces -X toward the mirror on the left wall.
+ * - mirror:      centre of the mirror glass (0.64 x 0.82 m, faces +X). Use `mirrorCam` to hide it for a mirror-POV camera.
+ * - couchSit:    floor point under the middle seat of the couch (faces -X). Seat height 0.44 (saggy).
+ * - tv:          centre of the CRT screen (turned 0.55 rad from +Z toward +X, i.e. toward the couch).
+ * - tvBase:      floor point of the TV stand (info).
+ * - door:        floor point just inside the front door (door in the back wall, x -0.1..0.8, 2.05 high).
+ * - doorOutside: floor point on the outside walkway in front of the door (faces -Z = away from the door).
+ * - ceilingLamp: centre of the glowing glass bowl of the hero ceiling lamp (bottom finial at y~2.05).
+ * - selfieStand: floor point under/beside the lamp for the selfie (face +X; the lamp is ~0.55 m ahead, above).
+ * - window:      centre of the blinds window (info). policeCar: centre of the lot police car (y = lot -0.15).
  */
-export const STREET: Anchors = {
-  haroldDoor: [0, 0.6, -0.3],
-  porchTop: [0, 0.6, 1.05],
-  stepSit: [0, -0.02, 2.36],
-  yardPath: [0, 0, 4.4],
-  sidewalk: [0, 0.03, 6.7],
-  scooterStop: [1.9, -0.14, 8.6],
-  greenDoor: [14, 0.45, -0.3],
-  greenPorchTop: [14, 0.45, 1.0],
-  neighborStand: [-1.15, 0, 4.25],
-  forSaleSign: [-2.5, 0, 4.4],
-  haroldDoorHinge: [-0.5, 0.6, 0],
-  greenDoorHinge: [13.5, 0.45, 0],
-  interiorTable: [0.3, 1.35, -3.3],
+export const APT: Anchors = {
+  counter: [-1.65, 0.92, -0.45],
+  cookStand: [-1.65, 0, -1.3],
+  mirrorStand: [-2.82, 0, -1.15],
+  mirror: [-3.5, 1.6, -1.15],
+  couchSit: [2.95, 0, -1.0],
+  tv: [1.82, 0.85, -1.86],
+  tvBase: [1.75, 0, -2.1],
+  door: [0.35, 0, -2.2],
+  doorOutside: [0.35, 0, -3.7],
+  ceilingLamp: [0.9, 2.25, -0.4],
+  selfieStand: [0.35, 0, -0.4],
+  window: [2.9, 1.5, -2.6],
+  policeCar: [0.6, -0.15, -7.6],
+};
+
+// Security camera geometry (shared by Bank.tsx and the anchors below).
+export const CCTV_PLATE: [number, number, number] = [-5.2, 3.55, -2.6]; // wall plate on the left wall
+export const CCTV_NORMAL: [number, number, number] = [1, 0, 0];
+export const CCTV_AIM: [number, number, number] = [-3.35, 1.15, -1.35]; // where the housing points
+const cctvLens = (): [number, number, number] => {
+  const head = [CCTV_PLATE[0] + 0.5, CCTV_PLATE[1] - 0.06, CCTV_PLATE[2]];
+  const d = [CCTV_AIM[0] - head[0], CCTV_AIM[1] - head[1], CCTV_AIM[2] - head[2]];
+  const l = Math.hypot(d[0], d[1], d[2]);
+  const k = 0.42 / l;
+  return [
+    +(head[0] + d[0] * k).toFixed(3),
+    +(head[1] + d[1] * k - 0.03).toFixed(3),
+    +(head[2] + d[2] * k).toFixed(3),
+  ];
 };
 
 /**
- * LIVING (room floor y=0, back wall z=-3 with window, left wall x=-4 with front door, open toward +Z)
- * - table:       table centre (top surface y=0.77).
- * - jakeSeat:    floor point under Jake's chair (screen right, faces -X toward Harold). Seat height 0.47.
- * - haroldSeat:  floor point under Harold's chair (screen left, faces +X toward Jake).
- * - window:      centre of the window glass (back wall).
- * - windowStand: floor point where Harold stands looking out of the window (back to camera at +Z).
- * - phone:       rotary phone on the side table (top of base).
- * - phoneStand:  floor point where Harold stands holding the receiver.
- * - frontDoor:   floor point inside the front door (left wall).
- * - armchair / lamp / clock / shelf: centres of those props (info only).
+ * BANK = Bank lobby (both variants share the layout). Floor y=0, ceiling 4.6, left wall x=-5.2,
+ * right wall x=5.2, front wall z=4.6 (glass doors at x -0.95..0.95), teller counter front z=-3.2
+ * (counter top y=1.12, glass partition up to 2.55), back wall z=-5.4 behind the tellers.
+ * - entrance:   floor point just inside the front doors (faces -Z into the lobby).
+ * - lobbyStand: floor point where he stops right under the security camera (camera is up-left-behind him).
+ * - cctv:       the security camera LENS (POV camera position). cctvMount: wall plate. cctvAim: where it points.
+ * - teller:     floor point of the teller behind window 2 (faces +Z).
+ * - tellerFront: customer floor point in front of window 2 (faces -Z).
+ * - counterTop: deal-tray point on the counter at window 2 (y=1.12).
+ * - clock:      centre of the big wall clock (back wall, r=0.55).
+ * - doorsOutside: floor point just outside the doors (info).
  */
-export const LIVING: Anchors = {
-  table: [0, 0.77, 0],
-  jakeSeat: [0.85, 0, 0],
-  haroldSeat: [-0.85, 0, 0],
-  window: [0, 1.6, -2.95],
-  windowStand: [0.55, 0, -2.35],
-  phone: [-2.75, 0.68, -1.75],
-  phoneStand: [-2.2, 0, -1.25],
-  frontDoor: [-3.6, 0, 1.6],
-  armchair: [-2.9, 0, -0.55],
-  lamp: [-3.4, 0, -2.3],
-  clock: [-1.9, 2.15, -2.94],
-  shelf: [2.5, 1.2, -2.85],
+export const BANK: Anchors = {
+  entrance: [0, 0, 3.9],
+  lobbyStand: [-3.75, 0, -1.75],
+  cctv: cctvLens(),
+  cctvMount: CCTV_PLATE,
+  cctvAim: CCTV_AIM,
+  teller: [-0.4, 0, -4.25],
+  tellerFront: [-0.4, 0, -2.7],
+  counterTop: [-0.4, 1.12, -3.55],
+  clock: [-0.4, 3.75, -5.35],
+  doorsOutside: [0, 0, 5.4],
 };
 
 /**
- * SHOP (floor y=0, back wall z=-3.2, counter front face z=-0.55, open toward +Z)
- * - counter:   centre of the counter top (y=1.05).
- * - jakeStand: floor point where Jake waits in front of the order screen (customer side).
- * - clock:     centre of the big wall clock face (back wall).
- * - screen:    centre of the glowing order screen (on the counter, facing +Z).
- * - oven / neon: centres (info only).
+ * BANKST = BankStreet (Pittsburgh, sunny). Bank facade at z=0 facing +Z, x -5.6..5.6. Steps from the
+ * sidewalk (y=0) up to a landing (y=0.45) at z 0..0.9; doors in the facade at x=0. Sidewalk z 0..5.2,
+ * road z 5.4..12.4 (y=-0.14). East of the bank (x>7) the street opens to the riverfront: river,
+ * the yellow arch bridge and green hills (look toward +X/-Z).
+ * - door:     landing floor point right in front of the doors (y=0.45). Faces +Z when coming out.
+ * - walkFrom: sidewalk point west of the bank where the strut starts (walk toward +X).
+ * - walkTo:   sidewalk point at the foot of the steps (then up to `door`).
+ * - steps:    foot of the steps (y=0, centre). stepTop: top step edge (y=0.45).
+ * - bridge:   apex of the bridge arch (far away, world position, for look-at).
+ * - newsBox / lamp: props (info).
  */
-export const SHOP: Anchors = {
-  counter: [0, 1.05, -1.0],
-  jakeStand: [2.05, 0, 0.3],
-  clock: [0.2, 2.55, -3.12],
-  screen: [1.3, 1.44, -0.98],
-  oven: [-2.4, 1.2, -2.6],
-  neon: [0.2, 3.38, -3.14],
-};
-
-/**
- * HOME = MarthaHome (floor y=0, back wall z=-2.4 with the window behind the table, side walls x=+-3.2,
- * open toward +Z). Table surfaces are the tablecloth top (y=0.77).
- * - table:           centre of the round table top (cloth surface y=0.77, cloth radius 0.62).
- * - marthaSeat:      floor point under Martha's chair (screen left, faces +X toward the guest). Seat height 0.47.
- * - guestSeat:       floor point under the guest chair (screen right, faces -X toward Martha). Seat height 0.47.
- * - window:          centre of the window glass (back wall, glass 1.4 x 1.25 m, sill 0.95, top 2.2).
- * - windowStand:     floor point where Martha stands looking out of the window (back to a camera at +Z).
- * - phoneTable:      where the smartphone lies face-up on the table (table surface), in front of Martha.
- * - cupcake:         base of the single cupcake (table surface), between Martha and the window.
- * - cakeA:           base of Danny's cake stand (chocolate, "Danny"), Martha's side.
- * - cakeB:           base of Leo's cake stand (pink, "Leo"), guest side.
- * - dannyPhotoTable: base of Danny's standing photo frame on the table, left of cakeA on Martha's side (faces +Z, turned 0.25 rad to +X).
- * - shelf:           top surface centre of the wall shelf of framed photos (Danny's big photo stands at its centre).
- * - sideboard / counter / fridge / pendant: info only.
- */
-export const HOME: Anchors = {
-  table: [0, 0.77, 0],
-  marthaSeat: [-0.72, 0, 0],
-  guestSeat: [0.72, 0, 0],
-  window: [0, 1.575, -2.45],
-  windowStand: [0.15, 0, -1.8],
-  phoneTable: [-0.3, 0.77, 0.17],
-  cupcake: [-0.1, 0.77, -0.15],
-  cakeA: [-0.2, 0.77, -0.02],
-  cakeB: [0.21, 0.77, 0.03],
-  dannyPhotoTable: [-0.46, 0.77, -0.13],
-  shelf: [-1.95, 1.64, -2.29],
-  sideboard: [-1.95, 0.87, -2.18],
-  counter: [1.72, 0.92, -2.1],
-  fridge: [2.84, 0, -2.06],
-  pendant: [0, 1.74, 0],
-};
-
-/**
- * LEO = LeoRoom. Floor y=0, back wall z=-2.2, side walls x=+-2.4, open toward +Z.
- * night (studio):
- * - bedSit:  floor point under Leo sitting on the bed's front edge, facing +Z (window right behind him).
- *            Seat height 0.5 (mattress top). The bed runs along X with its head against the left wall.
- * - window:  centre of the big window glass (back wall, 2.3 x 1.6 m, sill 0.75).
- * - desk:    centre of the desk top (y=0.74), right side of the back wall, laptop + lamp on it.
- * foster (memory bedroom, same coordinate frame):
- * - kidSeat:     floor point under the child chair (screen left of the table, faces +X). Seat height 0.32.
- * - fosterTable: centre of the small table top (y=0.56). Nothing on it.
- * - fosterBed / fosterWindow: info only.
- */
-export const LEO: Anchors = {
-  bedSit: [-0.95, 0, -1.42],
-  window: [-0.75, 1.55, -2.25],
-  desk: [1.45, 0.74, -1.85],
-  kidSeat: [-0.32, 0, -0.75],
-  fosterTable: [0.12, 0.56, -0.75],
-  fosterBed: [1.5, 0, -1.6],
-  fosterWindow: [-0.6, 1.55, -2.25],
+export const BANKST: Anchors = {
+  door: [0, 0.45, 0.45],
+  walkFrom: [-7.5, 0, 3.4],
+  walkTo: [-0.6, 0, 2.6],
+  steps: [0, 0, 2.15],
+  stepTop: [0, 0.45, 0.95],
+  bridge: [128, 33, -25],
+  newsBox: [-3.3, 0, 4.4],
+  lamp: [3.6, 0, 4.7],
 };

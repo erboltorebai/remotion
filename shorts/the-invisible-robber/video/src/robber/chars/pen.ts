@@ -252,6 +252,33 @@ export class Pen {
     c.fill();
   }
 
+  // Text that never reads mirrored (un-flips the canvas mirror locally)
+  text(
+    str: string,
+    x: number,
+    y: number,
+    font: string,
+    fill: string,
+    o: { stroke?: string; lw?: number; align?: CanvasTextAlign; base?: CanvasTextBaseline; maxW?: number } = {},
+  ) {
+    const c = this.ctx;
+    c.save();
+    c.translate(x, y);
+    c.scale(this.mir, 1);
+    c.font = font;
+    c.textAlign = o.align ?? "center";
+    c.textBaseline = o.base ?? "middle";
+    if (o.stroke) {
+      c.lineJoin = "round";
+      c.strokeStyle = o.stroke;
+      c.lineWidth = o.lw ?? 3;
+      c.strokeText(str, 0, 0, o.maxW);
+    }
+    c.fillStyle = fill;
+    c.fillText(str, 0, 0, o.maxW);
+    c.restore();
+  }
+
   fill(path: Path2D, color: string) {
     this.ctx.fillStyle = color;
     this.ctx.fill(path);

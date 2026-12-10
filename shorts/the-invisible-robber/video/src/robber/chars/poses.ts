@@ -10,6 +10,7 @@ export type ArmR = {
   behind?: boolean; // drawn behind the torso
   open?: boolean; // open palm (slightly bigger hand)
   mitt?: { rot: number; s?: number } | null; // flat hand shape (fingers toward local -y, rotated clockwise)
+  thumb?: boolean; // fist with the thumb up
 };
 export type LegR = {
   foot: Pt; // sole point under the ankle
@@ -30,7 +31,20 @@ export type PropKind =
   | "receiver"
   | "phone" // data: 0 back/case, 1 lit screen, 2 dark screen
   | "flowers"
-  | "fork";
+  | "fork"
+  // ---- "The Invisible Robber"
+  | "lemon" // data 1 = with a leaf
+  | "lemonHalf" // data 0 = dome / rind side (cut edge at local +y), 1 = cut face toward the viewer
+  | "polaroidCam" // data 0 = front (lens toward viewer), 1 = profile (lens toward local +x); flash, eject
+  | "polaroidPhoto" // data = develop 0..1 (1 = the ceiling lamp)
+  | "moneyBag"
+  | "newspaper" // data 0 = folded, 1 = open spread
+  | "chalk"
+  | "coffee"
+  | "remote" // flash = IR click
+  | "cash"
+  | "drops" // falling juice drops: data = frame in the squeeze cycle, len = fall (HH)
+  | "sparkle"; // twinkles around a point: data = frame
 export type PropR = {
   kind: PropKind;
   at: Pt;
@@ -40,6 +54,9 @@ export type PropR = {
   data?: number;
   sq?: number; // horizontal squash in prop space (3/4 views), default 1
   sqy?: number; // vertical squash (tilted toward the viewer), default 1
+  len?: number; // length in HH (drops: fall distance)
+  flash?: number; // 0..1 camera flash / remote click
+  eject?: number; // 0..1 Polaroid photo out of the slot
 };
 export type Brow = [number, number, number]; // inner dy, outer dy, arch (H units; - = up)
 // Pose-driven face override (wins over the expression)
@@ -51,6 +68,8 @@ export type FaceOv = {
   puff?: number; // 0..1 puffed cheeks
   blow?: number; // 0..1 air stream phase (blowing), 0 = none
   glow?: number; // 0..1 cool screen light on the face from below
+  jaw?: number; // 0..1+ jaw drop (stretches the chin and the "drop" mouth)
+  lift?: number; // face features shifted up (H units): looking up in front view
 };
 export type Rig = {
   turn: number; // 0 front .. 1 profile
@@ -81,6 +100,7 @@ export type PoseCtx = {
   hunch: number;
   hk: number; // head scale (1 adults, bigger for the kid)
   tableH: number; // table height in metres (side/front table poses)
+  flexSeat: boolean; // a seatHeight was given: flex poses (outraged, jawDrop) sit
 };
 
 export const WALK_CYCLE = 24;
@@ -97,6 +117,19 @@ export const SHAKE_RAISE: [number, number] = [37, 47];
 // blowCandles: wind-up 0..[0], blow [0]..[1], then sits back laughing (settled by [1]+10)
 export const BLOW_FRAMES: [number, number] = [8, 22];
 export const HANDOFF_FRAME = 16;
+// ---- "The Invisible Robber"
+export const STRUT_CYCLE = 20;
+export const STRUT_HALF_STRIDE_M = 0.24;
+export const STRUT_SPEED = (2 * STRUT_HALF_STRIDE_M) / (STRUT_CYCLE / 2 / 30); // 1.44 m/s
+export const SKIP_CYCLE = 18;
+export const SKIP_HALF_STRIDE_M = 0.3;
+export const SKIP_SPEED = (2 * SKIP_HALF_STRIDE_M) / (SKIP_CYCLE / 2 / 30); // 2.0 m/s
+export const SQUEEZE_CYCLE = 24; // squeeze 0-6, drops land ~7-16, release 12-22
+export const RUB_CYCLE = 20;
+export const SELFIE_FLASH = 50; // flash frames 50-54 (s10 starts at 560 -> EVENTS.flash 610)
+export const SELFIE_EJECT = 56; // photo slides out 56-66 (EVENTS.photoEject 616)
+export const JAW_DROP_END = 8; // jaw fully open (one-shot 0-8, then holds)
+export const REMOTE_CLICK = 10; // remote LED + IR arcs 10-14
 
 const TAU = Math.PI * 2;
 export const cyc = (f: number, n: number) => (((f % n) + n) % n) / n;
@@ -111,6 +144,11 @@ const lerpP = (a: Pt, b: Pt, t: number): Pt => [
   lerp(a[1], b[1], t),
 ];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
+// overshooting ease (snappy cartoon accents)
+const easeBack = (x: number) => {
+  const t = clamp01(x) - 1;
+  return 1 + 2.70158 * t * t * t + 1.70158 * t * t;
+};
 
 export const HIP_Y = 1.38;
 export const TORSO_LEN = 1.02;
@@ -208,8 +246,79 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
     r.armN = { hand: add(C, c.side ? [-0.02, -0.2] : [0.0, -0.2]), pref: c.side ? [-0.4, -1] : [-1, -0.4] };
     r.props.push({ kind: "flowers", at: C, rot: c.side ? 0.2 : -0.12 });
     r.caneArm = "f";
+  } else if (carry === "lemonHalves") {
+    if (c.side) {
+      const A = add(S, [0.36, -0.62]);
+      const B = add(S, [0.52, -0.58]);
+      r.armN = { hand: A, pref: [-0.4, -1] };
+      r.armF = { hand: B, behind: true };
+      r.props.push({ kind: "lemonHalf", at: add(B, [0.02, 0.08]), rot: 0.1, data: 1, sq: 0.7, layer: "back" });
+      r.props.push({ kind: "lemonHalf", at: add(A, [0.02, 0.08]), rot: 0.1, data: 1, sq: 0.7 });
+    } else {
+      const A = add(S, [-0.44, -0.74]);
+      const B = add(S, [0.44, -0.74]);
+      r.armN = { hand: A, pref: [-1, -0.5] };
+      r.armF = { hand: B, pref: [1, -0.5] };
+      r.props.push({ kind: "lemonHalf", at: add(A, [0, 0.09]), rot: -0.1, data: 1 });
+      r.props.push({ kind: "lemonHalf", at: add(B, [0, 0.09]), rot: 0.1, data: 1 });
+    }
+  } else if (carry === "moneyBag") {
+    // slung over the shoulder: fist at the shoulder, sack hanging behind the back
+    const bob = 0.03 * Math.sin((TAU * c.f) / 24);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.12, 0.1]), elbow: add(S, [0.36, -0.32]) };
+      r.props.push({ kind: "moneyBag", at: add(S, [-0.36, -0.2 + bob]), rot: 0.55, layer: "back" });
+    } else {
+      r.armF = { hand: add(S, [0.3, 0.12]), elbow: add(S, [0.62, -0.3]) };
+      r.props.push({ kind: "moneyBag", at: add(S, [0.58, -0.18 + bob]), rot: -0.25, layer: "back" });
+    }
+  } else if (carry) {
+    // single small prop in the near hand
+    const C: Pt = c.side ? add(S, [0.34, -0.62]) : add(S, [-0.36, -0.74]);
+    r.armN = { hand: C, pref: c.side ? [-0.4, -1] : [-1, -0.5] };
+    if (carry === "lemon") r.props.push({ kind: "lemon", at: add(C, [0.02, 0.1]), rot: -0.35 });
+    else if (carry === "polaroidCam")
+      r.props.push({ kind: "polaroidCam", at: add(C, [0.04, 0.14]), rot: 0, data: c.side ? 1 : 0, s: 0.9 });
+    else if (carry === "polaroidPhoto") r.props.push({ kind: "polaroidPhoto", at: add(C, [0.04, 0.17]), rot: -0.12, data: 1 });
+    else if (carry === "newspaper") r.props.push({ kind: "newspaper", at: add(C, [0.05, 0.12]), rot: c.side ? 0.25 : -0.2, data: 0 });
+    else if (carry === "chalk") r.props.push({ kind: "chalk", at: add(C, [0.06, 0.04]), rot: -0.8 });
+    else if (carry === "coffee") r.props.push({ kind: "coffee", at: add(C, [0.0, 0.1]) });
+    else if (carry === "remote") r.props.push({ kind: "remote", at: add(C, [0.07, 0.02]), rot: -0.35 });
   }
 };
+
+// Walk legs shared by walk / escorted / escort (side: stance + swing, front: lifts)
+const walkLegs = (c: PoseCtx, p: number, L: number, liftK = 1): { legN: LegR; legF: LegR } => {
+  if (c.side) {
+    const leg = (q: number): LegR => {
+      if (q < 0.5) {
+        const s = q / 0.5;
+        return { foot: [L - 2 * L * s, 0], toe: s > 0.8 ? (s - 0.8) * -1.2 : 0 };
+      }
+      const s = (q - 0.5) / 0.5;
+      return {
+        foot: [-L + 2 * L * ease(s), 0.2 * liftK * Math.sin(Math.PI * s)],
+        toe: s < 0.5 ? -0.5 * Math.sin(Math.PI * s * 2) : 0.35 * Math.sin(Math.PI * (s - 0.5) * 2),
+      };
+    };
+    return { legN: leg(p), legF: leg((p + 0.5) % 1) };
+  }
+  const lift = (q: number) => Math.max(0, Math.sin(TAU * q)) * 0.14 * liftK;
+  return { legN: { foot: [-0.15, lift(p)], front: true }, legF: { foot: [0.15, lift(p + 0.5)], front: true } };
+};
+
+// Swinging arm with a bent elbow (side view): a = upper-arm angle from down (+ forward)
+const swingArm = (S: Pt, a: number, bend: number, behind: boolean): ArmR => {
+  const el: Pt = add(S, [Math.sin(a) * 0.5, -Math.cos(a) * 0.5]);
+  const b = a + bend;
+  return { hand: add(el, [Math.sin(b) * 0.46, -Math.cos(b) * 0.46]), elbow: el, behind };
+};
+
+// Fist on the hip (elbow out)
+const fistOnHip = (c: PoseCtx, sgn: number, behind = false): ArmR =>
+  c.side
+    ? { hand: [0.12, HIP_Y + 0.12], elbow: [-0.3, HIP_Y + 0.5], behind }
+    : { hand: [sgn * 0.35, HIP_Y + 0.1], elbow: [sgn * 0.74, HIP_Y + 0.5], behind };
 
 // Deterministic tremble (HH): sums of incommensurate sines sampled per frame
 const tremble = (f: number, amp: number, seed = 0): Pt => [
@@ -270,27 +379,12 @@ const P: Record<Pose, PoseFn> = {
     const bob = 0.05 * Math.cos(TAU * 2 * (p - 0.25));
     const r = base(c, HIP_Y - 0.05 + bob, 0.07);
     const S = S_(r);
+    Object.assign(r, walkLegs(c, p, L, 1));
     if (c.side) {
-      const leg = (q: number): LegR => {
-        if (q < 0.5) {
-          const s = q / 0.5;
-          return { foot: [L - 2 * L * s, 0], toe: s > 0.8 ? (s - 0.8) * -1.2 : 0 };
-        }
-        const s = (q - 0.5) / 0.5;
-        return {
-          foot: [-L + 2 * L * ease(s), 0.2 * Math.sin(Math.PI * s)],
-          toe: s < 0.5 ? -0.5 * Math.sin(Math.PI * s * 2) : 0.35 * Math.sin(Math.PI * (s - 0.5) * 2),
-        };
-      };
-      r.legN = leg(p);
-      r.legF = leg((p + 0.5) % 1);
       const sw = Math.cos(TAU * p);
       r.armN = { hand: add(S, [-0.38 * sw - 0.04, -0.94 + 0.08 * Math.abs(sw)]) };
       r.armF = { hand: add(S, [0.38 * sw + 0.04, -0.94 + 0.08 * Math.abs(sw)]), behind: true };
     } else {
-      const lift = (q: number) => Math.max(0, Math.sin(TAU * q)) * 0.14;
-      r.legN = { foot: [-0.15, lift(p)], front: true };
-      r.legF = { foot: [0.15, lift(p + 0.5)], front: true };
       r.hip = [0.025 * Math.sin(TAU * p), r.hip[1]];
       const S2 = S_(r);
       const sw = Math.sin(TAU * p);
@@ -1003,6 +1097,581 @@ const P: Record<Pose, PoseFn> = {
     }
     return r;
   },
+  // ------------------------------------------------------------ The Invisible Robber
+  strut: (c) => {
+    // cocky walk: big bounce, chest out, swinging bent arms, head bob
+    const p = cyc(c.f, STRUT_CYCLE);
+    const L = STRUT_HALF_STRIDE_M / c.m;
+    const bob = 0.1 * Math.pow(Math.abs(Math.sin(TAU * p)), 0.7);
+    const r = base(c, HIP_Y - 0.07 + bob, -0.05);
+    Object.assign(r, walkLegs(c, p, L, 1.5));
+    if (c.side) {
+      const S = S_(r);
+      const sw = Math.cos(TAU * p);
+      r.armN = swingArm(S, -0.8 * sw, 0.45 + 0.6 * Math.max(0, -sw), false);
+      r.armF = swingArm(S, 0.8 * sw, 0.45 + 0.6 * Math.max(0, sw), true);
+      r.head.tilt = -0.1 + 0.05 * Math.sin(TAU * 2 * p);
+    } else {
+      const sw = Math.sin(TAU * p);
+      r.hip = [0.05 * sw, r.hip[1]];
+      const S = S_(r);
+      r.armN = { hand: add(S, [-0.56 - 0.05 * sw, -0.86 + 0.16 * sw]), pref: [-1, -0.3] };
+      r.armF = { hand: add(S, [0.56 - 0.05 * sw, -0.86 - 0.16 * sw]), pref: [1, -0.3] };
+      r.head.off = add(r.head.off, [0.04 * sw, 0]);
+      r.head.tilt = 0.08 * sw;
+    }
+    applyCarry(r, c, c.carry);
+    return r;
+  },
+
+  squeezeLemon: (c) => {
+    // lemon half held over the upturned face; squeeze 0-6, drops fall, release
+    const ph = cyc(c.f, SQUEEZE_CYCLE) * SQUEEZE_CYCLE;
+    const sq = ph < 6 ? ease(ph / 6) : ph < 12 ? 1 : 1 - ease((ph - 12) / 10);
+    const r = base(c, HIP_Y, -0.06);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const k = c.hk;
+    if (c.side) {
+      r.head.tilt = -0.34;
+      r.head.off = add(r.head.off, [-0.04, -0.02]);
+    } else {
+      r.head.tilt = 0.04;
+    }
+    const Hc = headOf(r, k);
+    const S = S_(r);
+    const lem: Pt = c.side ? add(Hc, [0.44 * k, 0.34 * k]) : add(Hc, [-0.1 * k, 0.6 * k]);
+    const hand = add(lem, [0.01, 0.06 - 0.015 * sq]);
+    if (c.side) {
+      r.armN = { hand, pref: [1, -0.4] };
+      r.armF = { hand: add(S, [0.28, -0.78]), behind: true };
+    } else {
+      r.armN = { hand, pref: [-1, -0.2] };
+      r.armF = { hand: add(S, [0.44, -0.86]), pref: [1, -0.5] };
+      r.props.push({ kind: "lemonHalf", at: add(S, [0.46, -0.77]), rot: 0.15, data: 1, s: 0.9 });
+    }
+    r.props.push({ kind: "lemonHalf", at: lem, rot: c.side ? -0.34 : 0, data: 0, sq: 1 + 0.18 * sq, sqy: 1 - 0.3 * sq, layer: "mid" });
+    r.props.push({ kind: "drops", at: add(lem, [0, -0.04]), data: ph, len: c.side ? 0.26 * k : 0.5 * k, layer: "front" });
+    const wince = ph >= 8 && ph < 19;
+    r.face = { lift: c.side ? 0 : 0.07, eyes: wince ? "sting" : null };
+    return r;
+  },
+
+  rubFace: (c) => {
+    // lemon halves rubbed on both cheeks in circles; eyes shut, smug
+    const a = TAU * cyc(c.f, RUB_CYCLE);
+    const r = base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    r.head.tilt = 0.05 * Math.sin(a);
+    const k = c.hk;
+    const Hc = headOf(r, k);
+    const S = S_(r);
+    const circ = (sgn: number): Pt => [0.04 * Math.cos(a * sgn), 0.045 * Math.sin(a * sgn)];
+    if (c.side) {
+      const hN = add(add(Hc, [0.18 * k, -0.2 * k]), circ(1));
+      r.armN = { hand: hN, elbow: add(S, [0.34, -0.44]) };
+      r.armF = { hand: add(add(Hc, [-0.06 * k, -0.18 * k]), circ(-1)), elbow: add(S, [0.42, -0.4]), behind: true };
+      r.props.push({ kind: "lemonHalf", at: add(hN, [0.08, 0.02]), rot: Math.PI / 2, data: 0, s: 0.9 });
+    } else {
+      const hN = add(add(Hc, [-0.46 * k, -0.17 * k]), circ(1));
+      const hF = add(add(Hc, [0.46 * k, -0.17 * k]), circ(-1));
+      r.armN = { hand: hN, pref: [-1, -0.7] };
+      r.armF = { hand: hF, pref: [1, -0.7] };
+      r.props.push({ kind: "lemonHalf", at: add(hN, [-0.07, 0.03]), rot: -Math.PI / 2, data: 0, s: 0.9 });
+      r.props.push({ kind: "lemonHalf", at: add(hF, [0.07, 0.03]), rot: Math.PI / 2, data: 0, s: 0.9 });
+    }
+    r.face = { eyes: "soft", mouth: "smugGrin" };
+    return r;
+  },
+
+  holdUpLemon: (c) => {
+    // one-shot: lemon raised 0-8 (overshoot), then held like a trophy; brow waggle 10-28
+    const f = c.f;
+    const up = easeBack(f / 8);
+    const r = base(c, HIP_Y, -0.05);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    let hand: Pt;
+    if (c.side) {
+      hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.44, 0.9]), up);
+      r.armN = { hand, pref: [1, -0.3] };
+      r.armF = fistOnHip(c, 1, true);
+      r.head.tilt = -0.1 * up;
+      r.head.gaze = [0.02, -0.03 * up];
+    } else {
+      hand = lerpP(add(S, [0.46, -1.0]), [0.62, Hc[1] + 0.28], up);
+      r.armF = { hand, pref: [1, -0.2] };
+      r.armN = fistOnHip(c, -1);
+      r.head.tilt = 0.07 * up;
+      r.head.gaze = [0.035 * up, -0.03 * up];
+    }
+    const lem = add(hand, [0.02, 0.15]);
+    r.props.push({ kind: "lemon", at: lem, rot: -0.35, data: 1, s: 1.1 });
+    if (f >= 6) r.props.push({ kind: "sparkle", at: lem, data: f, layer: "front" });
+    if (f >= 10 && f < 28) {
+      const w = Math.sin(((f - 10) / 18) * TAU * 2);
+      r.face = { brows: [-0.13 - 0.05 * w, -0.11 - 0.05 * w, 0.06] };
+    }
+    return r;
+  },
+
+  selfie: (c) => {
+    // arm out with the Polaroid; the LENS POINTS UP at the ceiling.
+    // raise 0-10, flash SELFIE_FLASH..+4, photo ejects SELFIE_EJECT..+10
+    const f = c.f;
+    const up = ease(f / 10);
+    const bob = 0.012 * Math.sin((TAU * f) / 40);
+    const r = base(c, HIP_Y, -0.04 * up);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    const flash = f >= SELFIE_FLASH && f < SELFIE_FLASH + 5 ? 1 - (f - SELFIE_FLASH) / 5 : 0;
+    const eject = clamp01((f - SELFIE_EJECT) / 10);
+    let hand: Pt;
+    if (c.side) {
+      hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.74, 0.36 + bob]), up);
+      r.armN = { hand, pref: [0.3, -1] };
+      r.armF = fistOnHip(c, 1, true);
+      r.head.tilt = -0.14 * up;
+      r.head.gaze = [0.02, -0.025 * up];
+    } else {
+      hand = lerpP(add(S, [0.46, -1.0]), [0.62, S[1] + 0.46 + bob], up);
+      r.armF = { hand, pref: [1, -0.5] };
+      r.armN = fistOnHip(c, -1);
+      r.head.tilt = 0.1 * up;
+      r.head.gaze = [0.03 * up, -0.03 * up];
+    }
+    r.props.push({
+      kind: "polaroidCam",
+      at: add(hand, [0.02, 0.17]),
+      rot: lerp(0, -Math.PI / 2 - 0.12, up),
+      data: 1,
+      flash,
+      eject,
+    });
+    if (flash > 0.5) r.face = { eyes: "sting" };
+    return r;
+  },
+
+  admirePhoto: (c) => {
+    // photo held up in both hands, giddy little bounces (12 f)
+    const b = Math.abs(Math.sin(TAU * cyc(c.f, 24)));
+    const r = base(c, HIP_Y + 0.03 * b, 0.04);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      const C = add(S, [0.62, 0.0 + 0.02 * b]);
+      r.armN = { hand: add(C, [-0.1, -0.17]), pref: [-0.2, -1] };
+      r.armF = { hand: add(C, [0.08, -0.16]), behind: true };
+      r.props.push({ kind: "polaroidPhoto", at: C, rot: 0.12, data: 1, sq: 0.82 });
+      r.head.tilt = 0.08;
+      r.head.gaze = [0.02, 0.02];
+    } else {
+      const C: Pt = [0.44, S[1] - 0.1 + 0.02 * b];
+      r.armN = { hand: add(C, [-0.15, -0.16]), pref: [-1, -0.6] };
+      r.armF = { hand: add(C, [0.15, -0.16]), pref: [1, -0.5] };
+      r.props.push({ kind: "polaroidPhoto", at: C, rot: 0.1, data: 1 });
+      r.head.tilt = 0.12;
+      r.head.gaze = [0.035, 0.02];
+    }
+    return r;
+  },
+
+  shrug: (c) => {
+    // one-shot: shoulders up + palms up 0-6 (overshoot), then holds with a tiny bob
+    const up = easeBack(c.f / 6);
+    const hold = c.f > 6 ? 0.012 * Math.sin((TAU * (c.f - 6)) / 24) : 0;
+    const r = base(c, HIP_Y, -0.03 * up);
+    r.head.off = add(r.head.off, [0, -0.08 * up + hold]);
+    r.head.tilt = (c.side ? -0.06 : 0.12) * up;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = {
+        hand: lerpP(add(S, [-0.15, -0.95]), add(S, [0.5, -0.36 + hold]), up),
+        elbow: lerpP(add(S, [-0.06, -0.5]), add(S, [0.04, -0.47]), up),
+        mitt: up > 0.5 ? { rot: 1.45 } : null,
+      };
+      r.armF = { hand: add(S, [0.4, -0.3 + hold]), elbow: add(S, [0.1, -0.45]), mitt: up > 0.5 ? { rot: 1.4 } : null, behind: true };
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(S, [sgn * 0.86, -0.38 + hold]), up),
+          elbow: lerpP(add(S, [sgn * 0.5, -0.5]), add(S, [sgn * 0.5, -0.5]), up),
+          mitt: up > 0.5 ? { rot: sgn * 1.25 } : null,
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+    }
+    return r;
+  },
+
+  lookUpCam: (c) => {
+    // standing, head tilted up toward a camera above
+    const sway = Math.sin((TAU * c.f) / 60);
+    const r = base(c, HIP_Y, -0.06);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      r.head.tilt = -0.44 + 0.02 * sway;
+      r.head.off = add(r.head.off, [-0.05, -0.02]);
+      r.head.gaze = [0.02, -0.03];
+      r.armN = { hand: add(S, [-0.12, -0.96]) };
+    } else {
+      r.face = { lift: 0.075 };
+      r.head.gaze = [0, -0.045];
+      r.head.tilt = 0.04 * sway;
+      r.armN = { hand: add(S, [-0.5, -0.97]) };
+      r.armF = { hand: add(S, [0.5, -0.97]) };
+    }
+    return r;
+  },
+
+  thumbsUp: (c) => {
+    // one-shot: thumb up 0-6 (overshoot), pump 6-14, hold; face up at the camera
+    const f = c.f;
+    const up = easeBack(f / 6);
+    const pump = f > 6 && f < 14 ? Math.sin(((f - 6) / 8) * Math.PI) * 0.07 : 0;
+    const r = base(c, HIP_Y, -0.05);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: lerpP(add(S, [0.1, -0.95]), add(S, [0.56, 0.1 + pump]), up), pref: [0.2, -1], thumb: up > 0.4 };
+      r.head.tilt = -0.32;
+      r.head.off = add(r.head.off, [-0.03, -0.01]);
+      r.head.gaze = [0.02, -0.03];
+    } else {
+      r.armF = { hand: lerpP(add(S, [0.46, -1.0]), add(S, [0.64, 0.14 + pump]), up), pref: [1, -0.6], thumb: up > 0.4 };
+      r.face = { lift: 0.06 };
+      r.head.gaze = [0.0, -0.04];
+    }
+    return r;
+  },
+
+  skipBag: (c) => {
+    // happy skip (hop every 9 f), money bag slung over the shoulder
+    const p = cyc(c.f, SKIP_CYCLE);
+    const L = SKIP_HALF_STRIDE_M / c.m;
+    const hop = Math.sin(Math.PI * cyc(c.f, SKIP_CYCLE / 2));
+    const lag = Math.sin(Math.PI * cyc(c.f - 3, SKIP_CYCLE / 2));
+    const r = base(c, HIP_Y - 0.06 + 0.22 * hop, 0.06);
+    const sup = Math.max(0, 0.22 * hop - 0.05);
+    if (c.side) {
+      const leg = (q: number): LegR => {
+        if (q < 0.5) {
+          const s = q / 0.5;
+          return { foot: [L - 2 * L * s, sup], toe: -0.2 * hop };
+        }
+        const s = (q - 0.5) / 0.5;
+        return { foot: [-L + 2 * L * ease(s), sup + 0.55 * Math.sin(Math.PI * s)], toe: 0.3 * Math.sin(Math.PI * s) };
+      };
+      r.legN = leg(p);
+      r.legF = leg((p + 0.5) % 1);
+      const S = S_(r);
+      const sw = Math.cos(TAU * p);
+      r.armF = swingArm(S, 1.0 * sw, 0.9, true);
+      r.armN = { hand: add(S, [0.12, 0.1]), elbow: add(S, [0.36, -0.32]) };
+      r.props.push({ kind: "moneyBag", at: add(S, [-0.38, -0.18 - 0.07 * lag]), rot: 0.55 + 0.12 * lag, layer: "back" });
+      r.head.tilt = -0.08;
+    } else {
+      const lift = (q: number) => Math.max(0, Math.sin(TAU * q)) * 0.45;
+      r.legN = { foot: [-0.16, sup + lift(p)], front: true };
+      r.legF = { foot: [0.16, sup + lift(p + 0.5)], front: true };
+      const S = S_(r);
+      const sw = Math.sin(TAU * p);
+      r.armN = { hand: add(S, [-0.5, -0.72 + 0.3 * sw]), pref: [-1, -0.3] };
+      r.armF = { hand: add(S, [0.3, 0.12]), elbow: add(S, [0.62, -0.3]) };
+      r.props.push({ kind: "moneyBag", at: add(S, [0.58, -0.16 - 0.07 * lag]), rot: -0.25 - 0.1 * lag, layer: "back" });
+      r.head.tilt = 0.06 * sw;
+    }
+    return r;
+  },
+
+  escorted: (c) => {
+    // walking (walk cycle/speed), hands behind the back, looking around confused
+    const p = cyc(c.f, WALK_CYCLE);
+    const bob = 0.05 * Math.cos(TAU * 2 * (p - 0.25));
+    const r = base(c, HIP_Y - 0.05 + bob, 0.1);
+    Object.assign(r, walkLegs(c, p, WALK_HALF_STRIDE_M / c.m, 1));
+    const look = Math.sin((TAU * c.f) / 48);
+    if (c.side) {
+      r.armN = { hand: [-0.38, HIP_Y + 0.12], elbow: [-0.2, HIP_Y + 0.5] };
+      r.armF = { hand: [-0.32, HIP_Y + 0.14], elbow: [-0.08, HIP_Y + 0.52], behind: true };
+      r.head.tilt = 0.04 + 0.05 * look;
+    } else {
+      r.armN = { hand: [-0.06, HIP_Y + 0.14], elbow: [-0.47, HIP_Y + 0.5], behind: true };
+      r.armF = { hand: [0.06, HIP_Y + 0.14], elbow: [0.47, HIP_Y + 0.5], behind: true };
+      r.head.turnAdd = 0.22 * look;
+      r.head.tilt = 0.05 * look;
+    }
+    r.head.gaze = [0.025 * look, 0];
+    return r;
+  },
+
+  sitWatch: (c) => {
+    // seated, leaning forward on the knees, hands clasped, eyes on the screen
+    const r = seatedBase(c, 0.36);
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.01;
+    if (c.side) {
+      r.armN = { hand: [0.76, c.seatY + 0.46], elbow: [0.5, c.seatY + 0.2] };
+      r.armF = { hand: [0.82, c.seatY + 0.48], elbow: [0.56, c.seatY + 0.22], behind: true };
+      r.head.off = add(r.head.off, [0.04, -0.05]);
+      r.head.tilt = -0.06;
+      r.head.gaze = [0.02, -0.005];
+    } else {
+      r.armN = { hand: [-0.04, c.seatY + 0.36], elbow: [-0.38, c.seatY + 0.14] };
+      r.armF = { hand: [0.04, c.seatY + 0.38], elbow: [0.38, c.seatY + 0.14] };
+      r.head.off = add(r.head.off, [0, -0.1]);
+    }
+    return r;
+  },
+
+  outraged: (c) => {
+    // "But I wore the juice!": arms thrown out 0-5, palms up, then indignant pumps (8 f)
+    const f = c.f;
+    const out = easeBack(f / 5);
+    const pump = f > 5 ? Math.sin((TAU * (f - 5)) / 8) : 0;
+    const r = c.flexSeat ? seatedBase(c, 0.12) : base(c, HIP_Y, 0.08);
+    const S = S_(r);
+    r.head.off = add(r.head.off, [c.side ? 0.04 : 0, -0.05 * out]);
+    r.head.tilt = (c.side ? 0.02 : 0.08) * out + 0.025 * pump;
+    if (c.side) {
+      r.armN = {
+        hand: lerpP(add(S, [-0.1, -0.95]), add(S, [0.64, -0.26 + 0.06 * pump]), out),
+        pref: [-0.3, -1],
+        mitt: out > 0.5 ? { rot: 1.35 } : null,
+      };
+      r.armF = { hand: add(S, [0.5, -0.16 - 0.06 * pump]), pref: [-0.3, -1], mitt: { rot: 1.25 }, behind: true };
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(S, [sgn * 0.96, -0.2 + sgn * 0.06 * pump]), out),
+          elbow: lerpP(add(S, [sgn * 0.5, -0.5]), add(S, [sgn * 0.6, -0.55]), out),
+          mitt: out > 0.5 ? { rot: sgn * 1.2 } : null,
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+    }
+    r.breath = 0.015 * pump;
+    return r;
+  },
+
+  jawDrop: (c) => {
+    // one-shot 0-JAW_DROP_END: jaw drops (overshoot), eyes huge, recoil; then holds
+    const f = c.f;
+    const j = easeBack(f / JAW_DROP_END);
+    const r = c.flexSeat ? seatedBase(c, 0.08 - 0.14 * j) : base(c, HIP_Y, -0.1 * j);
+    const S = S_(r);
+    r.head.off = add(r.head.off, [c.side ? -0.03 * j : 0, 0.04 * j]);
+    r.head.tilt = c.side ? -0.06 * j : 0;
+    if (c.flexSeat) {
+      if (c.side) {
+        r.armN = { hand: [0.56, c.seatY + 0.12], pref: [-0.4, -1], open: true };
+        r.armF = { hand: [0.62, c.seatY + 0.14], behind: true };
+      } else {
+        r.armN = { hand: [-0.26, c.seatY + 0.1], pref: [-1, -0.3], open: true };
+        r.armF = { hand: [0.26, c.seatY + 0.1], pref: [1, -0.3], open: true };
+      }
+    } else if (c.side) {
+      r.armN = { hand: add(S, [-0.26, -0.92]), open: true };
+    } else {
+      r.armN = { hand: add(S, [-0.58, -0.92]), open: true };
+      r.armF = { hand: add(S, [0.58, -0.92]), open: true };
+    }
+    r.face = { eyes: "huge", mouth: "drop", jaw: Math.max(0, j), brows: [-0.15, -0.12, 0.07] };
+    return r;
+  },
+
+  handsUpScared: (c) => {
+    // teller: one hand up, the other pushing a cash stack forward, trembling
+    const jit = tremble(c.f, 0.018);
+    const jitF = tremble(c.f + 11, 0.018, 1.7);
+    const r = base(c, HIP_Y, -0.04);
+    r.breath = Math.sin((TAU * c.f) / 20) * 0.015;
+    const S = S_(r);
+    if (c.side) {
+      const hand = add(add(S, [0.62, -0.32]), jit);
+      r.armN = { hand, pref: [-0.3, -1] };
+      r.armF = { hand: add(add(S, [0.18, 0.5]), jitF), mitt: { rot: -0.25 }, behind: true };
+      r.props.push({ kind: "cash", at: add(hand, [0.1, 0.03]), rot: -0.1, layer: "mid" });
+      r.head.tilt = 0.06;
+      r.head.off = add(r.head.off, [-0.03, -0.04]);
+    } else {
+      const hand = add(add(S, [0.34, -0.46]), jitF);
+      r.armN = { hand: add(add(S, [-0.62, 0.42]), jit), mitt: { rot: -0.25 }, pref: [-1, -0.3] };
+      r.armF = { hand, pref: [1, -0.5] };
+      r.props.push({ kind: "cash", at: add(hand, [0.04, 0.06]), rot: -0.08, layer: "mid" });
+      r.head.off = add(r.head.off, [0, -0.05]);
+    }
+    r.head.gaze = [0.035, 0];
+    return r;
+  },
+
+  escort: (c) => {
+    // cop: walk cycle, one hand gripping the arm of the person in front (side) / beside (front)
+    const p = cyc(c.f, WALK_CYCLE);
+    const bob = 0.05 * Math.cos(TAU * 2 * (p - 0.25));
+    const r = base(c, HIP_Y - 0.05 + bob, 0.05);
+    Object.assign(r, walkLegs(c, p, WALK_HALF_STRIDE_M / c.m, 1));
+    const S = S_(r);
+    const sw = Math.cos(TAU * p);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.64, -0.6]), pref: [-0.2, -1] };
+      r.armF = { hand: add(S, [0.38 * sw + 0.04, -0.94]), behind: true };
+    } else {
+      r.armF = { hand: add(S, [0.74, -0.7]), pref: [1, -0.4] };
+      r.armN = { hand: add(S, [-0.46, -0.99 + 0.06 * sw]) };
+    }
+    r.head.tilt = 0.03;
+    applyCarry(r, c, c.carry);
+    return r;
+  },
+
+  armsCrossed: (c) => {
+    const r = base(c, HIP_Y, -0.02);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.014;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.36, -0.37]), elbow: add(S, [0.14, -0.52]) };
+      r.armF = { hand: add(S, [0.3, -0.32]), elbow: add(S, [0.3, -0.54]), behind: true };
+    } else {
+      r.armF = { hand: add(S, [-0.26, -0.4]), elbow: add(S, [0.42, -0.56]) };
+      r.armN = { hand: add(S, [0.28, -0.36]), elbow: add(S, [-0.42, -0.56]) };
+    }
+    r.head.tilt = 0.03 * Math.sin((TAU * c.f) / 96);
+    return r;
+  },
+
+  pointRemote: (c) => {
+    // detective: remote raised 0-6 toward the TV, click at REMOTE_CLICK; coffee in the other hand
+    const f = c.f;
+    const up = ease(f / 6);
+    const click = f >= REMOTE_CLICK && f < REMOTE_CLICK + 5 ? 1 - (f - REMOTE_CLICK) / 5 : 0;
+    const r = base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      const hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.86, -0.02 - 0.015 * click]), up);
+      r.armN = { hand, pref: [0, -1] };
+      r.armF = { hand: add(S, [0.32, -0.64]), pref: [-0.5, -1] };
+      r.props.push({ kind: "remote", at: add(hand, [0.06, 0.02]), rot: -0.05, flash: click });
+      r.props.push({ kind: "coffee", at: add(S, [0.34, -0.55]), s: 0.95 });
+    } else {
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [1.0, -0.02 - 0.015 * click]), up);
+      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = { hand: add(S, [-0.32, -0.68]), pref: [-1, -0.5] };
+      r.props.push({ kind: "remote", at: add(hand, [0.07, 0.02]), rot: 0, flash: click });
+      r.props.push({ kind: "coffee", at: add(S, [-0.32, -0.58]) });
+      r.head.turnAdd = 0.32 * up;
+      r.head.gaze = [0.03, 0];
+    }
+    return r;
+  },
+
+  readPaper: (c) => {
+    // open newspaper held in both hands, gentle sway (60 f); use talking for reading aloud
+    const sway = Math.sin((TAU * c.f) / 60);
+    const r = base(c, HIP_Y, 0.03);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      const C = add(S, [0.58, -0.24 + 0.012 * sway]);
+      r.armN = { hand: add(C, [-0.14, -0.06]), pref: [-0.3, -1] };
+      r.armF = { hand: add(C, [0.0, -0.03]), behind: true };
+      r.props.push({ kind: "newspaper", at: C, rot: 0.06 + 0.02 * sway, data: 1, sq: 0.55 });
+      r.head.tilt = 0.1;
+      r.head.gaze = [0.02, 0.03];
+    } else {
+      const C: Pt = [0, S[1] - 0.43 + 0.012 * sway];
+      r.armN = { hand: add(C, [-0.5, 0.06]), pref: [-1, -0.6] };
+      r.armF = { hand: add(C, [0.5, 0.06]), pref: [1, -0.6] };
+      r.props.push({ kind: "newspaper", at: C, rot: 0.02 * sway, data: 1 });
+      r.head.tilt = 0.04 * sway;
+      r.head.gaze = [0, 0.035];
+    }
+    return r;
+  },
+
+  laugh: (c) => {
+    // standing belly laugh, 10 f bounce
+    const b = Math.abs(Math.sin(Math.PI * cyc(c.f, 10)));
+    const r = base(c, HIP_Y + 0.02 * b, -0.12 + 0.05 * b);
+    const S = S_(r);
+    r.head.tilt = c.side ? -0.18 + 0.06 * b : -0.03 + 0.06 * b;
+    r.head.off = add(r.head.off, [0, 0.02 * b]);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.3, -0.8]), elbow: add(S, [0.06, -0.5]), mitt: { rot: 0.5 } };
+      r.armF = { hand: add(S, [0.18, -0.88 + 0.1 * b]), behind: true };
+    } else {
+      r.armN = { hand: [-0.06, HIP_Y + 0.36], elbow: add(S, [-0.52, -0.5]), mitt: { rot: 1.0 } };
+      r.armF = { hand: add(S, [0.64, -0.62 + 0.14 * b]), pref: [1, -0.4], open: true };
+    }
+    return r;
+  },
+
+  think: (c) => {
+    // hand on the chin, other arm across the chest; finger taps (20 f) for half of each 80 f
+    const tap = Math.max(0, Math.sin((TAU * c.f) / 20)) * 0.02 * (cyc(c.f, 80) < 0.5 ? 1 : 0);
+    const sway = Math.sin((TAU * c.f) / 80);
+    const r = base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    r.head.tilt = (c.side ? -0.06 : 0.1) + 0.03 * sway;
+    const Hc = headOf(r, k);
+    if (c.side) {
+      r.armN = { hand: add(Hc, [0.24 * k, -0.47 * k + tap]), elbow: add(S, [0.3, -0.62]) };
+      r.armF = { hand: add(S, [0.3, -0.62]), elbow: add(S, [-0.05, -0.6]), behind: true };
+    } else {
+      r.armF = { hand: add(Hc, [0.1 * k, -0.5 * k + tap]), elbow: add(S, [0.3, -0.66]) };
+      r.armN = { hand: add(S, [0.3, -0.68]), elbow: add(S, [-0.42, -0.6]) };
+    }
+    r.head.gaze = [-0.03, -0.035];
+    return r;
+  },
+
+  pointBoard: (c) => {
+    // chalk raised toward a board (side: forward, front: screen-right; mirror flips); tap every 30 f
+    const ph = cyc(c.f, 30);
+    const tapA = ph < 0.2 ? Math.sin((ph / 0.2) * Math.PI) : 0;
+    const up = ease(c.f / 6);
+    const r = base(c, HIP_Y, -0.02);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    let hand: Pt;
+    if (c.side) {
+      hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.8 + 0.05 * tapA, 0.42]), up);
+      r.armN = { hand, pref: [0.4, -1] };
+      r.armF = fistOnHip(c, 1, true);
+      r.head.tilt = -0.08;
+    } else {
+      hand = lerpP(add(S, [0.46, -1.0]), add(S, [1.0 + 0.05 * tapA, 0.4]), up);
+      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = fistOnHip(c, -1);
+      r.head.turnAdd = 0.34 * up;
+      r.head.gaze = [0.03, -0.02];
+    }
+    r.props.push({ kind: "chalk", at: add(hand, [0.08, 0.05]), rot: -0.6, layer: "mid" });
+    return r;
+  },
+
+  proud: (c) => {
+    // hands on hips, chest out, chin up; big chest-puff breath (90 f)
+    const br = Math.sin((TAU * c.f) / 90);
+    const r = base(c, HIP_Y, -0.06);
+    r.breath = 0.022 * br;
+    if (c.side) {
+      r.armN = fistOnHip(c, 1);
+      r.armF = { hand: [0.04, HIP_Y + 0.12], elbow: [0.4, HIP_Y + 0.5], behind: true };
+      r.head.tilt = -0.1;
+    } else {
+      r.armN = fistOnHip(c, -1);
+      r.armF = fistOnHip(c, 1);
+      r.face = { lift: 0.03 };
+    }
+    return r;
+  },
 };
 
 export const poseRig = (pose: Pose, c: PoseCtx): Rig => P[pose](c);
@@ -1032,4 +1701,27 @@ export const POSE_CYCLES: Partial<Record<Pose, number>> = {
   sitAloneTable: 90,
   blowCandles: 0,
   sitTender: 100,
+  strut: STRUT_CYCLE,
+  squeezeLemon: SQUEEZE_CYCLE,
+  rubFace: RUB_CYCLE,
+  holdUpLemon: 0,
+  selfie: 0,
+  admirePhoto: 24,
+  shrug: 0,
+  lookUpCam: 60,
+  thumbsUp: 0,
+  skipBag: SKIP_CYCLE,
+  escorted: WALK_CYCLE,
+  sitWatch: 90,
+  outraged: 0,
+  jawDrop: 0,
+  handsUpScared: 0,
+  escort: WALK_CYCLE,
+  armsCrossed: 96,
+  pointRemote: 0,
+  readPaper: 60,
+  laugh: 10,
+  think: 80,
+  pointBoard: 30,
+  proud: 90,
 };

@@ -13,13 +13,15 @@ from scipy import ndimage
 from common import PUBLIC_AUDIO, SR, STEMS, bp, db, read, secs
 
 F = 1 / 30  # one video frame
-EXPECTED = [  # transient spot cues (s); picture events from video/src/wrong/timing.ts
-    ("taps s05 first", 11.17), ("taps s05 second run", 12.48), ("typing bubble f121", 121 * F),
-    ("year hit f412", 412 * F), ("year hit f463", 463 * F), ("year hit f505", 505 * F),
-    ("year hit f616", 616 * F), ("clock tick", 20.75), ("clock tick", 21.75), ("buzz pulse 1 f675", 675 * F), ("BUZZ pulse 2 f693", 693 * F),
-    ("message pop f707", 707 * F), ("earpiece click", 26.30),
-    ("pickup click", 27.22), ("door latch + bolt f1140", 1140 * F + 0.045),
-    ("fork on plate", 39.30), ("knife tap", 39.58), ("glass clink", 39.90), ("candle puff f1312", 1312 * F),
+EXPECTED = [  # transient spot cues (s); picture events from video/src/robber/timing.ts (EVENTS)
+    ("glass door", 0.01), ("door chime f8", 8 * F), ("REC beep f56", 56 * F), ("drop plink f160", 160 * F),
+    ("chin plip f192", 192 * F), ("idea ding f300", 300 * F), ("camera clack f530", 530 * F),
+    ("SHUTTER+FLASH f610", 610 * F), ("record scratch f746", 746 * F - 0.03), ("bank door f850", 850 * F - 0.25),
+    ("door chime f850", 850 * F), ("REC beep f925", 925 * F + 0.01), ("gleam ting f940", 940 * F),
+    ("coin jingle f985", 985 * F), ("news jingle f1024", 1024 * F),
+    ("knock 1", 37.02), ("knock 2", 37.24), ("knock 3", 37.46), ("VCR clunk f1180", 1180 * F),
+    ("slide whistle f1230", 1230 * F), ("JUICE HIT f1317", 1317 * F), ("newspaper f1340", 1340 * F),
+    ("chalk tap f1490", 1490 * F), ("spotlight f1628", 1628 * F - 0.03), ("lemon ting f1690", 1690 * F),
 ]
 
 
@@ -77,22 +79,23 @@ print(f"{ok}/{len(EXPECTED)} transient cues confirmed within 30 ms")
 
 # slow-attack cues: check the time of maximum band energy instead
 full = read(f"{STEMS}/mix_spots.wav").mean(axis=1)
-for label, t, lo, hi, win in (("flash whoosh peak (f155)", 155 * F, 300, 8000, (4.75, 5.4)),
-                              ("sent swoosh 1 (f368, peak +0.11)", 368 * F + 0.11, 800, 6000, (12.2, 12.6)),
-                              ("sent swoosh 2 (f400, peak +0.11)", 400 * F + 0.11, 800, 6000, (13.3, 13.65)),
-                              ("ringing tone (f790)", 790 * F, 380, 480, (26.2, 26.8)),
-                              ("warm whoosh peak (f1135)", 1135 * F, 300, 8000, (37.2, 37.98)),
-                              ("door creak", 1140 * F + 0.1, 500, 2500, (38.09, 38.8)),
-                              ("blow (onset f1312 - 0.13)", 1312 * F - 0.13, 300, 3000, (43.45, 44.1))):
+for label, t, lo, hi, win in (("invisibility sparkle peak (f482)", 482 * F, 2500, 12000, (15.3, 16.7)),
+                              ("flash whine -> peak at flash (f610)", 610 * F, 2000, 9000, (19.6, 20.32)),
+                              ("squeeze squish (f214)", 214 * F, 250, 1500, (7.0, 7.7)),
+                              ("eject whirr (f616)", 616 * F, 150, 5000, (20.5, 21.4)),
+                              ("chalk first squeak (f1430)", 1430 * F, 2000, 4000, (47.6, 47.9))):
     seg = bp(full, lo, hi)[secs(win[0]):secs(win[1])]
     env = ndimage.uniform_filter1d(seg ** 2, secs(0.02))
     tp_ = win[0] + np.argmax(env) / SR
     on = win[0] + np.argmax(env > env.max() * 0.25) / SR
-    print(f"  {label:34s} cue {t:6.2f}: energy onset {on:6.3f}, peak {tp_:6.3f}")
+    print(f"  {label:38s} cue {t:6.2f}: energy onset {on:6.3f}, peak {tp_:6.3f}")
 
-# music structure: silence for the buzz, near drop-out for the foster lines, bloom into golden, tail
+# music structure: comic stops are true silence; sections play
 m = read(f"{STEMS}/mix_music_ducked.wav")
-for label, a, b in (("lonely first half", 0.3, 20.5), ("buzz silence", 22.47, 23.55), ("hope build", 24.0, 31.4),
-                    ("foster drop-out", 32.3, 36.9), ("golden bloom", 37.9, 44.4), ("end card", 44.5, 46.5),
-                    ("last 50 ms", 47.45, 47.5)):
-    print(f"  music {label:18s} {a:5.2f}-{b:5.2f}: rms {db(np.sqrt(np.mean(m[secs(a):secs(b)] ** 2))):6.1f} dBFS")
+for label, a, b in (("A cold open", 0.3, 4.9), ("STOP pause f150-206", 5.5, 6.84), ("B kitchen", 7.0, 20.2),
+                    ("stop-time flash f610", 20.7, 20.84), ("B polaroid", 20.9, 24.8), ("STOP scratch f746", 24.9, 25.85),
+                    ("bwomp shrug f776", 25.88, 26.3), ("C street/bank", 26.7, 33.6), ("STOP news jingle", 34.1, 35.95),
+                    ("D police/tape", 36.0, 40.95), ("STOP 'But I wore the juice!'", 41.2, 44.6),
+                    ("E scientists/graph", 44.7, 52.1), ("STOP effect name", 52.6, 54.2), ("F lemon resolve", 54.3, 59.2),
+                    ("last 50 ms", 59.45, 59.5)):
+    print(f"  music {label:28s} {a:5.2f}-{b:5.2f}: rms {db(np.sqrt(np.mean(m[secs(a):secs(b)] ** 2))):7.1f} dBFS")

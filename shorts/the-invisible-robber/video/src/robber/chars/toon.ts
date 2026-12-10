@@ -1,5 +1,5 @@
 // Canvas2D character drawing engine. Draws one character on a 600x1000
-// design canvas (rendered at RES x), soles at y=975, centred at x=300.
+// design canvas (760x1000, rendered at RES x), soles at y=975, centred at x=380.
 import {
   type GlowRect,
   INK,
@@ -27,10 +27,10 @@ import { drawProp } from "./props";
 import type { FaceOv } from "./poses";
 import type { Carry, CharId, EyeT, Expr, MouthT, PhotoKind, Pose } from "./types";
 
-export const DESIGN_W = 600;
+export const DESIGN_W = 760; // wide enough for arms-out poses and props
 export const DESIGN_H = 1000;
 export const SOLE_Y = 975;
-export const CENTER_X = 300;
+export const CENTER_X = 380;
 export const RES = 2;
 export const PPM = 470; // design px per metre (same for every character)
 const HEADS = 3.42; // figure height in head-heights (crown, excluding hats)
@@ -62,9 +62,14 @@ export type Spec = {
   skirtHem: number; // standing skirt hem height (HH)
   cuff: string | null; // sleeve cuff colour
   shortSleeve: boolean; // T-shirt: bare forearms
+  stache: "thin" | "bushy" | null; // moustache
+  stubble: number; // 0..1 jaw stubble
+  rolled: boolean; // sleeves rolled up past the elbow
 };
 
-const OLD = { headScale: 1, blush: 0, eyeShine: false, shorts: null, skirtHem: 0.58, cuff: null, shortSleeve: false };
+const NEW = { stache: null, stubble: 0, rolled: false };
+const OLD = { ...NEW, headScale: 1, blush: 0, eyeShine: false, shorts: null, skirtHem: 0.58, cuff: null, shortSleeve: false };
+const ROBBER = { ...NEW, hunch: 0, hump: 0, cane: false, shawl: null, shorts: null, skirt: null, skirtHem: 0.58, shortSleeve: false, eyeShine: true, glasses: 0 };
 
 export const SPECS: Record<CharId, Spec> = {
   jake: {
@@ -156,6 +161,7 @@ export const SPECS: Record<CharId, Spec> = {
     legW: 0.066,
   },
   martha: {
+    ...NEW,
     height: 1.55,
     skin: "#f4d0b5",
     hair: "#eeebf0",
@@ -184,6 +190,7 @@ export const SPECS: Record<CharId, Spec> = {
     shortSleeve: false,
   },
   leo: {
+    ...NEW,
     height: 1.8,
     skin: "#9c6244",
     hair: "#1f1519",
@@ -212,6 +219,7 @@ export const SPECS: Record<CharId, Spec> = {
     shortSleeve: false,
   },
   leokid: {
+    ...NEW,
     height: 1.25,
     skin: "#9c6244",
     hair: "#1f1519",
@@ -239,7 +247,153 @@ export const SPECS: Record<CharId, Spec> = {
     cuff: null,
     shortSleeve: true,
   },
+  // ---------------------------------------------------- The Invisible Robber
+  wheeler: {
+    ...ROBBER,
+    height: 1.78,
+    skin: "#8d5a3b",
+    hair: "#1c1416",
+    top: "#22b3a4", // teal windbreaker body
+    sleeve: "#7b4fc9", // purple sleeves
+    legs: "#9cc0e4", // light-wash jeans
+    shoes: "#f7f5f0",
+    sh: 0.37,
+    hb: 0.34,
+    belly: 0.03,
+    faceDy: 0.035,
+    armW: 0.058,
+    legW: 0.074,
+    headScale: 1.08,
+    blush: 0.3,
+    cuff: "#5a36a0",
+    stache: "thin",
+  },
+  teller: {
+    ...ROBBER,
+    height: 1.65,
+    skin: "#ebbd98",
+    hair: "#8a3a26",
+    top: "#d23f6e", // fuchsia blazer
+    sleeve: "#d23f6e",
+    legs: "#dcae8f",
+    shoes: "#2b2140",
+    sh: 0.45, // shoulder pads
+    hb: 0.35,
+    belly: 0,
+    faceDy: 0.04,
+    armW: 0.054,
+    legW: 0.062,
+    headScale: 1.03,
+    blush: 0.5,
+    cuff: "#b5325c",
+    skirt: "#2c3459",
+    skirtHem: 0.42,
+  },
+  cop: {
+    ...ROBBER,
+    height: 1.86,
+    skin: "#e7b28c",
+    hair: "#5b3a26",
+    top: "#26386a",
+    sleeve: "#26386a",
+    legs: "#1f2b4d",
+    shoes: "#17151b",
+    sh: 0.41,
+    hb: 0.36,
+    belly: 0.02,
+    faceDy: 0.05,
+    armW: 0.062,
+    legW: 0.078,
+    headScale: 1,
+    blush: 0.2,
+    cuff: null,
+  },
+  cop2: {
+    ...ROBBER,
+    height: 1.74,
+    skin: "#a66b47",
+    hair: "#1f1618",
+    top: "#26386a",
+    sleeve: "#26386a",
+    legs: "#1f2b4d",
+    shoes: "#17151b",
+    sh: 0.42,
+    hb: 0.45,
+    belly: 0.11,
+    faceDy: 0.05,
+    armW: 0.066,
+    legW: 0.086,
+    headScale: 1.02,
+    blush: 0.25,
+    cuff: null,
+    stache: "bushy",
+  },
+  detective: {
+    ...ROBBER,
+    height: 1.77,
+    skin: "#ecbf9c",
+    hair: "#6a5a52",
+    top: "#c3d8ee", // pale blue shirt
+    sleeve: "#c3d8ee",
+    legs: "#57525e",
+    shoes: "#5b3a2a",
+    hunch: 0.04,
+    sh: 0.37,
+    hb: 0.38,
+    belly: 0.07,
+    faceDy: 0.035,
+    armW: 0.058,
+    legW: 0.076,
+    headScale: 1,
+    blush: 0.15,
+    cuff: "#e4edf7",
+    stubble: 1,
+    rolled: true,
+  },
+  dunning: {
+    ...ROBBER,
+    height: 1.75,
+    skin: "#f2cba9",
+    hair: "#4a3123",
+    top: "#c99a35", // mustard sweater vest
+    sleeve: "#f4f1ea", // white shirt sleeves
+    legs: "#6d5a46",
+    shoes: "#4a3226",
+    sh: 0.36,
+    hb: 0.35,
+    belly: 0.03,
+    glasses: 0.112,
+    faceDy: 0.035,
+    armW: 0.054,
+    legW: 0.07,
+    headScale: 1,
+    blush: 0.3,
+    cuff: "#e6e1d6",
+  },
+  kruger: {
+    ...ROBBER,
+    height: 1.83,
+    skin: "#f4d3b8",
+    hair: "#a0784a",
+    top: "#b8412f", // red flannel
+    sleeve: "#b8412f",
+    legs: "#4e6d9e",
+    shoes: "#e9e3d6",
+    sh: 0.32,
+    hb: 0.29,
+    belly: 0,
+    glasses: 0.125,
+    faceDy: 0.035,
+    armW: 0.048,
+    legW: 0.062,
+    headScale: 1,
+    blush: 0.35,
+    cuff: "#8f2f22",
+  },
 };
+
+const ROBBER_CAST: CharId[] = ["wheeler", "teller", "cop", "cop2", "detective", "dunning", "kruger"];
+const isCop = (ch: CharId) => ch === "cop" || ch === "cop2";
 
 // Head-heights of the whole figure (the head is scaled for the kid)
 export const headsOf = (sp: Spec) => HEADS + 0.96 * (sp.headScale - 1);
@@ -282,6 +436,7 @@ type FaceDef = {
   gaze?: Pt;
   blush?: number; // extra blush
   sweat?: boolean;
+  mark?: boolean; // floating "?" (confused)
 };
 const FACES: Record<Expr, FaceDef> = {
   neutral: { eyes: "dot", bl: [0, 0, 0.015], mouth: "line" },
@@ -297,6 +452,13 @@ const FACES: Record<Expr, FaceDef> = {
   teary: { eyes: "wet", bl: [-0.085, 0.03, -0.01], mouth: "pressed", blush: 0.25 },
   shock: { eyes: "shock", bl: [-0.12, -0.1, 0.06], mouth: "gasp" },
   hopeful: { eyes: "hope", bl: [-0.085, -0.03, 0.03], mouth: "shy", blush: 0.35 },
+  // ---- The Invisible Robber
+  smug: { eyes: "smug", bl: [-0.03, -0.02, 0.025], br: [-0.13, -0.11, 0.06], mouth: "smugGrin", gaze: [0.015, 0] },
+  genius: { eyes: "spark", bl: [-0.14, -0.12, 0.06], mouth: "grin", blush: 0.1 },
+  amazed: { eyes: "spark", bl: [-0.13, -0.11, 0.07], mouth: "openGrin", blush: 0.25 },
+  outraged: { eyes: "wide", bl: [0.035, -0.06, 0.0], br: [-0.15, -0.12, 0.07], mouth: "yell" },
+  squint: { eyes: "sting", bl: [0.04, -0.02, 0.0], mouth: "grin" },
+  confused: { eyes: "dot", bl: [0.02, 0.0, 0.01], br: [-0.13, -0.11, 0.06], mouth: "skew", gaze: [0.03, -0.012], mark: true },
 };
 
 const MOUTH = "#5b1d2b";
@@ -317,16 +479,20 @@ type HeadArgs = {
   blink: boolean;
   gaze: Pt;
   ov: FaceOv | null;
+  sheen: number; // 0..1 lemon-juice glisten
+  drip: number | null; // 0..1 running drop (null = a resting drop)
 };
 
-const beanPath = (W: number, H: number, ft: number) => {
+const beanPath = (W: number, H: number, ft: number, jaw = 0) => {
   const p = new Path2D();
   const cx = 0.03 * W * ft;
   const chin = 0.06 * W * ft;
+  const cy = (0.5 + 0.15 * jaw) * H; // jaw drop stretches the chin
+  const ly = (0.24 + 0.08 * jaw) * H;
   p.moveTo(cx, -0.52 * H);
   p.bezierCurveTo(0.34 * W + cx * 0.5, -0.53 * H, 0.5 * W, -0.3 * H, 0.5 * W, -0.02 * H);
-  p.bezierCurveTo(0.5 * W, 0.24 * H, 0.33 * W + chin, 0.5 * H, chin, 0.5 * H);
-  p.bezierCurveTo(-0.33 * W + chin, 0.5 * H, -0.5 * W, 0.24 * H, -0.5 * W, -0.02 * H);
+  p.bezierCurveTo(0.5 * W, ly, 0.33 * W + chin, cy, chin, cy);
+  p.bezierCurveTo(-0.33 * W + chin, cy, -0.5 * W, ly, -0.5 * W, -0.02 * H);
   p.bezierCurveTo(-0.5 * W, -0.3 * H, -0.34 * W + cx * 0.5, -0.53 * H, cx, -0.52 * H);
   p.closePath();
   return p;
@@ -351,19 +517,28 @@ const drawHead = (a: HeadArgs) => {
   const fx = 0.17 * W * ft;
 
   // ---- back hair layer
-  if (ch === "neighbor") {
+  if (ch === "neighbor" || ch === "teller") {
+    const k = ch === "teller" ? 1.14 : 1; // 90s perm: more volume
     const circ: [number, number, number][] = [];
     for (let i = 0; i <= 12; i++) {
       const ang = Math.PI * (1.08 + (0.84 * i) / 12);
-      circ.push([Math.cos(ang) * 0.6 * W - s * 0.04 * W * at, Math.sin(ang) * 0.6 * H - 0.02 * H, 0.15 * W]);
+      circ.push([Math.cos(ang) * 0.6 * W * k - s * 0.04 * W * at, Math.sin(ang) * 0.6 * H * k - 0.02 * H, 0.15 * W * k]);
     }
-    circ.push([-0.55 * W - s * 0.05 * W * at, 0.22 * H, 0.14 * W]);
-    circ.push([0.55 * W - s * 0.05 * W * at, 0.22 * H, 0.14 * W]);
-    circ.push([-0.5 * W - s * 0.06 * W * at, 0.4 * H, 0.12 * W]);
-    circ.push([0.5 * W - s * 0.06 * W * at, 0.4 * H, 0.12 * W]);
-    circ.push([-0.6 * W, 0.04 * H, 0.15 * W]);
-    circ.push([0.6 * W, 0.04 * H, 0.15 * W]);
+    circ.push([-0.55 * W * k - s * 0.05 * W * at, 0.22 * H, 0.14 * W * k]);
+    circ.push([0.55 * W * k - s * 0.05 * W * at, 0.22 * H, 0.14 * W * k]);
+    circ.push([-0.5 * W * k - s * 0.06 * W * at, 0.4 * H, 0.12 * W * k]);
+    circ.push([0.5 * W * k - s * 0.06 * W * at, 0.4 * H, 0.12 * W * k]);
+    circ.push([-0.6 * W * k, 0.04 * H, 0.15 * W * k]);
+    circ.push([0.6 * W * k, 0.04 * H, 0.15 * W * k]);
     pen.blob(circ, hair, { shade: hairSh, sh: W * 0.05, ink });
+    if (ch === "teller") {
+      for (let i = 0; i < 9; i++) {
+        const ang = Math.PI * (1.1 + (0.8 * i) / 8);
+        const x = Math.cos(ang) * 0.62 * W * k - s * 0.04 * W * at;
+        const y = Math.sin(ang) * 0.62 * H * k;
+        pen.quad([x - 0.03 * W, y], [x, y + 0.04 * H], [x + 0.03 * W, y], 2.2, rgba(INK, 0.35));
+      }
+    }
   }
   if (ch === "oldwoman") {
     const bx = back ? 0 : -0.16 * W * ft;
@@ -428,6 +603,19 @@ const drawHead = (a: HeadArgs) => {
       ink,
     });
     pen.quad([x - 0.02 * W * Math.sign(x), -0.02 * H], [x + 0.03 * W * Math.sign(x), 0.05 * H], [x - 0.01 * W * Math.sign(x), 0.1 * H], 2.4, rgba(INK, 0.7));
+    if (ch === "teller" && !back) {
+      // big gold hoop earrings
+      ctx.save();
+      ctx.lineWidth = 0.034 * W;
+      ctx.strokeStyle = INK;
+      ctx.beginPath();
+      ctx.arc(x, 0.24 * H, 0.06 * W, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 0.016 * W;
+      ctx.strokeStyle = "#f2c443";
+      ctx.stroke();
+      ctx.restore();
+    }
   };
   if (back) {
     ear(-0.49 * W + 0.06 * W * at * s);
@@ -440,7 +628,7 @@ const drawHead = (a: HeadArgs) => {
   }
 
   // ---- head shape
-  const bean = beanPath(W, H, back ? -ft * 0.5 : ft);
+  const bean = beanPath(W, H, back ? -ft * 0.5 : ft, back ? 0 : (ov.jaw ?? 0));
   const headSkin = back ? mix(sp.skin, skinSh, 0.35) : sp.skin;
   pen.shape(bean, headSkin, { shade: shadeOf(headSkin), sh: W * 0.09, ink: ink * 1.1 });
 
@@ -491,7 +679,7 @@ const drawHead = (a: HeadArgs) => {
   const bl: Brow = ov.brows ?? def.bl;
   const br: Brow = ov.brows ?? def.br ?? def.bl;
   const tears = !!(ov.tears || def.tears);
-  const faceDy = sp.faceDy * H;
+  const faceDy = sp.faceDy * H - (ov.lift ?? 0) * H;
   const eY = 0.03 * H + faceDy;
   const es = 0.27 * W * (1 - 0.25 * at);
   const er = 0.043 * W;
@@ -522,6 +710,55 @@ const drawHead = (a: HeadArgs) => {
       ctx.ellipse(bx, by, 0.1 * W, 0.065 * H, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // ---- lemon-juice sheen: yellow wash + glossy highlights (cheeks, forehead)
+  const sheen = a.sheen;
+  if (sheen > 0.01) {
+    ctx.save();
+    ctx.clip(bean);
+    ctx.fillStyle = rgba("#ffe95a", 0.12 * sheen);
+    ctx.fillRect(-W, -H, 2 * W, 2 * H);
+    const gloss = (x: number, y: number, rx: number, ry: number, rot: number, al: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, rgba("#fffbe6", al));
+      g.addColorStop(0.55, rgba("#fffbe6", al * 0.45));
+      g.addColorStop(1, rgba("#fffbe6", 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    for (const [ex, side] of eyes) {
+      if (side === s && at > 0.55) continue;
+      const cxh = ex + side * 0.07 * W;
+      const cyh = eY + 0.13 * H;
+      gloss(cxh, cyh, 0.1 * W, 0.055 * H, -0.35 * side, 0.75 * sheen);
+      // crisp specular streak
+      ctx.fillStyle = rgba("#ffffff", 0.95 * sheen);
+      ctx.beginPath();
+      ctx.ellipse(cxh - side * 0.025 * W, cyh - 0.012 * H, 0.04 * W, 0.013 * H, -0.45 * side, 0, Math.PI * 2);
+      ctx.fill();
+      pen.dot(cxh + side * 0.035 * W, cyh + 0.012 * H, 0.009 * W, rgba("#ffffff", 0.9 * sheen));
+    }
+    // forehead
+    const fy = eY - 0.25 * H;
+    gloss(fx - 0.04 * W, fy, 0.2 * W, 0.05 * H, -0.12, 0.6 * sheen);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = rgba("#ffffff", 0.9 * sheen);
+    ctx.lineWidth = 0.028 * W;
+    ctx.beginPath();
+    ctx.moveTo(fx - 0.19 * W, fy + 0.025 * H);
+    ctx.quadraticCurveTo(fx - 0.06 * W, fy - 0.03 * H, fx + 0.1 * W, fy - 0.005 * H);
+    ctx.stroke();
+    // chin
+    gloss(fx + 0.06 * W * ft, (0.42 + 0.12 * (ov.jaw ?? 0)) * H + faceDy * 0.3, 0.07 * W, 0.03 * H, 0, 0.5 * sheen);
+    ctx.restore();
   }
 
   // ---- cool phone light from below
@@ -593,12 +830,70 @@ const drawHead = (a: HeadArgs) => {
     }
   }
 
+  // ---- stubble (detective)
+  if (sp.stubble > 0) {
+    ctx.save();
+    ctx.clip(bean);
+    const jy = 0.36 * H + faceDy * 0.5;
+    const g = ctx.createRadialGradient(fx + 0.04 * W * ft, jy + 0.08 * H, 0.05 * W, fx, jy, 0.5 * W);
+    g.addColorStop(0, rgba("#4a3a48", 0.2 * sp.stubble));
+    g.addColorStop(0.7, rgba("#4a3a48", 0.12 * sp.stubble));
+    g.addColorStop(1, rgba("#4a3a48", 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(fx + 0.04 * W * ft, jy + 0.06 * H, 0.5 * W, 0.24 * H, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const rnd = mulberry32(77);
+    for (let i = 0; i < 70; i++) {
+      const u = rnd() * 2 - 1;
+      const v = rnd();
+      const x = fx + u * 0.4 * W;
+      const y = jy - 0.02 * H + v * 0.2 * H + Math.abs(u) * -0.06 * H;
+      pen.dot(x, y, 0.0045 * W, rgba(INK, 0.32 * sp.stubble));
+    }
+    ctx.restore();
+  }
+
   // ---- mouth
   const mX = fx + 0.025 * W * ft;
   const mY = (ch === "harold" ? 0.315 : 0.265) * H + faceDy;
   const tk = a.talking || expr === "talk";
   const open = tk ? talkOpen(frame, hashStr(ch) % 13) : 0;
-  drawMouth(pen, mouthT, mX, mY, W, H, open, tk, frame, ft);
+  drawMouth(pen, mouthT, mX, mY, W, H, open, tk, frame, ft, ov.jaw ?? 0);
+
+  // ---- moustache (sits under the nose; lifts with a grin)
+  if (sp.stache) {
+    const wide = mouthT === "grin" || mouthT === "smugGrin" || mouthT === "openGrin" || mouthT === "laugh" ? 1 : 0;
+    const mw = 0.11 * W * (1 - 0.25 * at);
+    const lift = -0.016 * H * wide;
+    if (sp.stache === "thin") {
+      const my = mY - 0.062 * H;
+      const pth = new Path2D();
+      pth.moveTo(mX - mw, my + 0.022 * H + lift);
+      pth.quadraticCurveTo(mX - mw * 0.55, my - 0.024 * H, mX, my - 0.012 * H);
+      pth.quadraticCurveTo(mX + mw * 0.55, my - 0.024 * H, mX + mw, my + 0.022 * H + lift);
+      pth.quadraticCurveTo(mX + mw * 0.5, my + 0.014 * H, mX, my + 0.018 * H);
+      pth.quadraticCurveTo(mX - mw * 0.5, my + 0.014 * H, mX - mw, my + 0.022 * H + lift);
+      pth.closePath();
+      pen.shape(pth, hair, { ink: ink * 0.55, heavy: 0.3 });
+    } else {
+      const my = mY - 0.045 * H + lift * 0.5;
+      const k = 1.18;
+      pen.blob(
+        [
+          [mX - 0.13 * W * k * (1 - 0.25 * at), my + 0.03 * H, 0.055 * W],
+          [mX - 0.075 * W * k * (1 - 0.25 * at), my + 0.004 * H, 0.068 * W],
+          [mX, my - 0.008 * H, 0.06 * W],
+          [mX + 0.075 * W * k * (1 - 0.25 * at), my + 0.004 * H, 0.068 * W],
+          [mX + 0.13 * W * k * (1 - 0.25 * at), my + 0.03 * H, 0.055 * W],
+        ],
+        hair,
+        { shade: hairSh, sh: 3.5, ink },
+      );
+      pen.quad([mX - 0.1 * W, my + 0.0 * H], [mX - 0.05 * W, my + 0.03 * H], [mX - 0.01 * W, my + 0.01 * H], 1.8, rgba("#6b5a62", 0.8));
+      pen.quad([mX + 0.1 * W, my + 0.0 * H], [mX + 0.05 * W, my + 0.03 * H], [mX + 0.01 * W, my + 0.01 * H], 1.8, rgba("#6b5a62", 0.8));
+    }
+  }
 
   // ---- nose
   const nX = fx + 0.045 * W * ft;
@@ -628,6 +923,18 @@ const drawHead = (a: HeadArgs) => {
     const nw = ch === "martha" ? 0.046 : 0.042;
     pen.shape(ellipse(nX + 0.01 * W * ft, nY, nw * W, nw * 0.86 * W), mix(sp.skin, "#e8957f", 0.32), { ink: ink * 0.85, shade: skinSh, sh: 3 });
     pen.dot(nX - 0.012 * W + 0.01 * W * ft, nY - 0.012 * H, 0.011 * W, rgba("#ffffff", 0.7));
+  } else if (ROBBER_CAST.includes(ch) && at <= 0.3) {
+    const nk = ch === "detective" ? 1.3 : ch === "cop" || ch === "kruger" ? 1.12 : ch === "teller" ? 0.85 : 1.08;
+    pen.shape(ellipse(nX, nY + 0.015 * H, 0.05 * W * nk, 0.036 * H * nk), mix(sp.skin, ch === "detective" ? "#d0605a" : "#6e3826", 0.16), { ink: ink * 0.72, shade: skinSh, sh: 2.5, heavy: 0.5 });
+    pen.dot(nX - 0.014 * W, nY + 0.002 * H, 0.009 * W, rgba("#ffffff", 0.4));
+  } else if (ROBBER_CAST.includes(ch)) {
+    const nk = ch === "detective" ? 1.3 : ch === "teller" ? 0.85 : 1.1;
+    const pth = new Path2D();
+    pth.moveTo(nX - s * 0.01 * W, nY - 0.04 * H);
+    pth.quadraticCurveTo(nX + s * 0.075 * W * nk, nY + 0.03 * H, nX + s * 0.05 * W * nk, nY + 0.05 * H);
+    pth.quadraticCurveTo(nX + s * 0.01 * W, nY + 0.06 * H, nX - s * 0.02 * W, nY + 0.045 * H);
+    pth.closePath();
+    pen.shape(pth, mix(sp.skin, ch === "detective" ? "#d0605a" : "#6e3826", 0.12), { ink: ink * 0.7, heavy: 0.5 });
   } else if (isLeo(ch) && at <= 0.3) {
     pen.shape(ellipse(nX, nY + 0.015 * H, 0.05 * W, 0.034 * H), mix(sp.skin, "#6e3826", 0.14), { ink: ink * 0.72, shade: skinSh, sh: 2.5, heavy: 0.5 });
     pen.dot(nX - 0.014 * W, nY + 0.002 * H, 0.009 * W, rgba("#ffffff", 0.35));
@@ -635,6 +942,59 @@ const drawHead = (a: HeadArgs) => {
     pen.quad([nX - 0.005 * W * s, nY - 0.03 * H], [nX + s * 0.05 * W, nY + 0.03 * H], [nX - s * 0.005 * W, nY + 0.045 * H], 0.017 * W);
   } else {
     pen.quad([nX - 0.028 * W, nY + 0.02 * H], [nX, nY + 0.055 * H], [nX + 0.028 * W, nY + 0.02 * H], 0.017 * W);
+  }
+
+  // ---- lemon-juice drop, nose shine and twinkles
+  if (sheen > 0.01) {
+    pen.dot(nX - 0.012 * W + 0.02 * W * ft, nY + 0.0 * H, 0.014 * W, rgba("#ffffff", 0.95 * sheen));
+    const ds = at > 0.3 ? -s : -1; // near cheek
+    const sx = fx + ds * 0.36 * W;
+    const sy = eY - 0.02 * H;
+    const exx = fx + ds * 0.27 * W;
+    const eyy = (0.4 + 0.12 * (ov.jaw ?? 0)) * H;
+    const t = a.drip ?? 0.62;
+    const u = Math.min(1, t / 0.85);
+    let dx = sx + (exx - sx) * u + ds * 0.035 * W * Math.sin(Math.PI * u);
+    let dy = sy + (eyy - sy) * u;
+    let al = sheen;
+    if (t > 0.85) {
+      const v = (t - 0.85) / 0.15;
+      dy = eyy + v * v * 0.35 * H;
+      dx = exx + ds * 0.01 * W * v;
+      al = sheen * (1 - v * 0.8);
+    }
+    // wet trail
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = rgba("#ffffff", 0.5 * sheen);
+    ctx.lineWidth = 0.018 * W;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    const steps = 10;
+    for (let i = 1; i <= steps; i++) {
+      const uu = (Math.min(u, 1) * i) / steps;
+      ctx.lineTo(sx + (exx - sx) * uu + ds * 0.035 * W * Math.sin(Math.PI * uu), sy + (eyy - sy) * uu);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = Math.max(0, al);
+    const rr = 0.034 * W;
+    const d = new Path2D();
+    d.moveTo(dx, dy - rr * 2.2);
+    d.quadraticCurveTo(dx + rr * 1.15, dy - rr * 0.1, dx, dy + rr);
+    d.quadraticCurveTo(dx - rr * 1.15, dy - rr * 0.1, dx, dy - rr * 2.2);
+    pen.shape(d, "#fff6a8", { ink: 2.6, heavy: 0.3 });
+    pen.dot(dx - rr * 0.32, dy - rr * 0.35, rr * 0.28, "#ffffff");
+    ctx.restore();
+    // twinkles
+    const tw: [number, number, number][] = [
+      [fx + 0.3 * W, eY - 0.3 * H, 0],
+      [fx - 0.36 * W, eY + 0.2 * H, 2.2],
+      [fx + 0.22 * W, eY + 0.24 * H, 4.1],
+    ];
+    for (const [x, y, ph] of tw) {
+      const k = Math.max(0, Math.sin(frame * 0.33 + ph)) * sheen;
+      if (k > 0.05) drawTwinkle(pen, x, y, 0.07 * W * k);
+    }
   }
 
   // ---- front hair / hats
@@ -675,7 +1035,7 @@ const drawHead = (a: HeadArgs) => {
   }
 
   // ---- brows (over glasses)
-  const browY = eY - (ch === "jake" ? 0.15 : 0.175) * H;
+  const browY = eY - (ch === "jake" ? 0.15 : isCop(ch) ? 0.16 : 0.175) * H;
   for (const [ex, side] of eyes) {
     const b = side < 0 ? bl : br;
     const isFar = side === s && at > 0.3;
@@ -693,7 +1053,9 @@ const drawHead = (a: HeadArgs) => {
       pth.closePath();
       pen.shape(pth, ch === "harold" ? hair : mix(hair, "#7d7570", 0.45), { ink: ink * 0.8, heavy: 0.5 });
     } else {
-      pen.quad(inner, ctl, outer, (ch === "leo" ? 0.038 : ch === "leokid" ? 0.034 : 0.032) * W);
+      const bw =
+        ch === "wheeler" ? 0.046 : ch === "cop2" ? 0.044 : ch === "teller" ? 0.026 : ch === "leo" ? 0.038 : ch === "leokid" ? 0.034 : ROBBER_CAST.includes(ch) ? 0.036 : 0.032;
+      pen.quad(inner, ctl, outer, bw * W, ROBBER_CAST.includes(ch) && ch !== "wheeler" && ch !== "cop2" ? mix(hair, INK, 0.5) : INK);
     }
   }
   if (tears || expr === "sad" || expr === "teary" || expr === "nervous") {
@@ -753,6 +1115,31 @@ const drawHead = (a: HeadArgs) => {
     }
     ctx.restore();
   }
+
+  // ---- floating "?" (confused)
+  if (def.mark) {
+    const qx = fx + 0.62 * W * (at > 0.3 ? -s : 1);
+    const qy = -0.66 * H + 0.02 * H * Math.sin(frame * 0.25);
+    ctx.save();
+    ctx.translate(qx, qy);
+    ctx.rotate(0.18 * (at > 0.3 ? -s : 1));
+    pen.text("?", 0, 0, `900 ${Math.round(0.42 * H)}px "Arial Black", Arial, sans-serif`, "#ffffff", { stroke: INK, lw: 0.05 * H });
+    ctx.restore();
+  }
+};
+
+// Four-point glint (juice sparkle, trophy lemon)
+export const drawTwinkle = (pen: Pen, x: number, y: number, r: number) => {
+  const p = new Path2D();
+  const k = 0.22;
+  p.moveTo(x, y - r);
+  p.quadraticCurveTo(x + r * k, y - r * k, x + r, y);
+  p.quadraticCurveTo(x + r * k, y + r * k, x, y + r);
+  p.quadraticCurveTo(x - r * k, y + r * k, x - r, y);
+  p.quadraticCurveTo(x - r * k, y - r * k, x, y - r);
+  p.closePath();
+  pen.shape(p, "#fffbe2", { ink: Math.max(1.6, r * 0.12), heavy: 0.2 });
+  pen.dot(x, y, r * 0.18, "#ffffff");
 };
 
 const drawEye = (
@@ -770,7 +1157,15 @@ const drawEye = (
 ) => {
   const ctx = pen.ctx;
   const openType =
-    type === "dot" || type === "big" || type === "half" || type === "downcast" || type === "wet" || type === "hope";
+    type === "dot" ||
+    type === "big" ||
+    type === "half" ||
+    type === "downcast" ||
+    type === "wet" ||
+    type === "hope" ||
+    type === "spark" ||
+    type === "wide" ||
+    type === "smug";
   if (blink && openType) {
     pen.quad([x - 1.35 * r, y + 0.1 * r], [x, y + 0.85 * r], [x + 1.35 * r, y + 0.1 * r], 0.55 * r);
     return;
@@ -834,6 +1229,79 @@ const drawEye = (
       pen.dot(px - 0.22 * r, py - 0.22 * r, 0.17 * r, "#ffffff");
       return;
     }
+    case "sting": {
+      // > <  squeezed shut, a bead of a tear and stress ticks at the outer corner
+      const tip = x - side * 1.0 * r;
+      pen.line([[x + side * 1.35 * r, y - 0.95 * r], [tip, y + 0.05 * r], [x + side * 1.35 * r, y + 0.95 * r]], 0.52 * r);
+      const tx = x + side * 1.7 * r;
+      const ty = y + 1.0 * r + 0.25 * r * Math.abs(Math.sin(frame * 0.4 + side));
+      const d = new Path2D();
+      d.moveTo(tx, ty - 0.75 * r);
+      d.quadraticCurveTo(tx + 0.42 * r, ty - 0.05 * r, tx, ty + 0.36 * r);
+      d.quadraticCurveTo(tx - 0.42 * r, ty - 0.05 * r, tx, ty - 0.75 * r);
+      pen.shape(d, TEAR, { ink: 0.2 * r, heavy: 0.3 });
+      pen.line([[x + side * 1.55 * r, y - 1.55 * r], [x + side * 2.05 * r, y - 2.05 * r]], 0.22 * r, rgba(INK, 0.7));
+      pen.line([[x + side * 1.95 * r, y - 1.0 * r], [x + side * 2.55 * r, y - 1.15 * r]], 0.22 * r, rgba(INK, 0.7));
+      return;
+    }
+    case "huge": {
+      const rx = r * 1.95;
+      const ry = r * 2.3;
+      pen.shape(ellipse(x, y - 0.25 * r, rx, ry), "#fffaf2", { ink: 0.42 * r, heavy: 0.35 });
+      const j = 0.06 * r * Math.sin(frame * 2.7 + side);
+      const px = x + gz[0] * 0.3 + j - side * 0.12 * r;
+      const py = y + gz[1] * 0.3;
+      pen.dot(px, py, r * 0.5);
+      pen.dot(px - 0.2 * r, py - 0.2 * r, 0.15 * r, "#ffffff");
+      return;
+    }
+    case "wide": {
+      pen.shape(ellipse(x, y - 0.15 * r, r * 1.45, r * 1.7), "#fffaf2", { ink: 0.42 * r, heavy: 0.35 });
+      const px = x + gz[0] * 0.5;
+      const py = y + gz[1] * 0.5 + 0.05 * r;
+      pen.dot(px, py, r * 0.8);
+      pen.dot(px - 0.28 * r, py - 0.3 * r, 0.24 * r, "#ffffff");
+      pen.dot(px + 0.25 * r, py + 0.25 * r, 0.1 * r, "#ffffff");
+      return;
+    }
+    case "smug": {
+      // heavy, half-closed lids + cheeks pushed up: pleased with himself
+      const R = r * 1.12;
+      pen.dot(cx, cy + 0.15 * r, R);
+      pen.dot(cx - 0.3 * R, cy + 0.1 * r, 0.24 * R, "#ffffff");
+      const ly = y - 0.12 * r;
+      const sl = -side * 0.12 * r;
+      ctx.fillStyle = skin;
+      ctx.fill(poly([[x - 1.8 * r, ly - sl - 2.4 * r], [x + 1.8 * r, ly + sl - 2.4 * r], [x + 1.8 * r, ly + sl], [x - 1.8 * r, ly - sl]]));
+      const low = new Path2D();
+      low.moveTo(x - 1.8 * r, y + 2.6 * r);
+      low.lineTo(x - 1.8 * r, y + 1.15 * r);
+      low.quadraticCurveTo(x, y + 0.55 * r, x + 1.8 * r, y + 1.15 * r);
+      low.lineTo(x + 1.8 * r, y + 2.6 * r);
+      low.closePath();
+      ctx.fill(low);
+      pen.line([[x - 1.5 * r, ly - sl * 0.85], [x + 1.5 * r, ly + sl * 0.85]], 0.55 * r);
+      pen.quad([x - 1.25 * r, y + 1.1 * r], [x, y + 0.6 * r], [x + 1.25 * r, y + 1.1 * r], 0.3 * r);
+      return;
+    }
+    case "spark": {
+      // big eyes with a star catchlight (bright idea!)
+      const R = r * 1.34;
+      pen.dot(cx, cy, R);
+      const sx0 = cx - 0.3 * R;
+      const sy0 = cy - 0.3 * R;
+      const k = 0.5 * R;
+      const st = new Path2D();
+      st.moveTo(sx0, sy0 - k);
+      st.quadraticCurveTo(sx0 + k * 0.2, sy0 - k * 0.2, sx0 + k, sy0);
+      st.quadraticCurveTo(sx0 + k * 0.2, sy0 + k * 0.2, sx0, sy0 + k);
+      st.quadraticCurveTo(sx0 - k * 0.2, sy0 + k * 0.2, sx0 - k, sy0);
+      st.quadraticCurveTo(sx0 - k * 0.2, sy0 - k * 0.2, sx0, sy0 - k);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill(st);
+      pen.dot(cx + 0.38 * R, cy + 0.32 * R, 0.15 * R, "#ffffff");
+      return;
+    }
     case "shut":
       pen.quad([x - 1.35 * r, y - 0.05 * r], [x, y + 0.95 * r], [x + 1.35 * r, y - 0.05 * r], 0.5 * r);
       pen.quad([x + side * 1.15 * r, y + 0.05 * r], [x + side * 1.55 * r, y + 0.08 * r], [x + side * 1.75 * r, y - 0.22 * r], 0.26 * r);
@@ -884,6 +1352,7 @@ const drawMouth = (
   talking: boolean,
   frame: number,
   ft: number,
+  jaw: number,
 ) => {
   const lw = 0.024 * W;
   const filled = (p: Path2D, tongue: number) => {
@@ -921,8 +1390,111 @@ const drawMouth = (
     p.closePath();
     filled(p, (0.07 + 0.05 * o) * H);
   };
+  // white top-teeth band inside an open mouth path
+  const teeth = (p: Path2D, top: number, h: number) => {
+    const c = pen.ctx;
+    c.save();
+    c.clip(p);
+    c.fillStyle = "#fffaf0";
+    c.fillRect(x - 0.2 * W, top - 0.05 * H, 0.4 * W, h + 0.05 * H);
+    c.strokeStyle = rgba(INK, 0.5);
+    c.lineWidth = lw * 0.4;
+    c.beginPath();
+    c.moveTo(x - 0.2 * W, top + h);
+    c.lineTo(x + 0.2 * W, top + h);
+    c.stroke();
+    c.restore();
+    c.lineJoin = "round";
+    c.strokeStyle = INK;
+    c.lineWidth = lw * 1.3;
+    c.stroke(p);
+  };
+  const openGrin = (o: number) => {
+    const w = 0.115 * W;
+    const p = new Path2D();
+    p.moveTo(x - w, y - 0.03 * H);
+    p.quadraticCurveTo(x, y + 0.0 * H, x + w, y - 0.03 * H);
+    p.quadraticCurveTo(x + w * 0.92, y + (0.09 + 0.1 * o) * H, x, y + (0.1 + 0.1 * o) * H);
+    p.quadraticCurveTo(x - w * 0.92, y + (0.09 + 0.1 * o) * H, x - w, y - 0.03 * H);
+    p.closePath();
+    filled(p, (0.08 + 0.1 * o) * H);
+    teeth(p, y - 0.03 * H, 0.04 * H);
+  };
+  const cornerCrease = (cx0: number, cy0: number, dir: number) =>
+    pen.quad([cx0 + dir * 0.005 * W, cy0 - 0.035 * H], [cx0 + dir * 0.03 * W, cy0 - 0.005 * H], [cx0 + dir * 0.012 * W, cy0 + 0.025 * H], lw * 0.65);
   void ft;
   switch (type) {
+    case "grin": {
+      // big confident closed toothy grin
+      if (talking && open > 0.1) return openGrin(open);
+      const w = 0.135 * W;
+      const p = new Path2D();
+      p.moveTo(x - w, y - 0.035 * H);
+      p.quadraticCurveTo(x, y + 0.0 * H, x + w, y - 0.035 * H);
+      p.quadraticCurveTo(x + w * 0.88, y + 0.1 * H, x, y + 0.11 * H);
+      p.quadraticCurveTo(x - w * 0.88, y + 0.1 * H, x - w, y - 0.035 * H);
+      p.closePath();
+      pen.shape(p, "#fffaf0", { ink: lw * 1.4, heavy: 0.4 });
+      pen.quad([x - w * 0.8, y + 0.006 * H], [x, y + 0.07 * H], [x + w * 0.8, y + 0.006 * H], lw * 0.45, rgba(INK, 0.55));
+      for (let i = -2; i <= 2; i++) {
+        const tx = x + i * w * 0.3;
+        pen.line([[tx, y + 0.0 * H + Math.abs(i) * -0.006 * H], [tx, y + 0.03 * H - Math.abs(i) * 0.012 * H]], lw * 0.3, rgba(INK, 0.3));
+      }
+      cornerCrease(x - w, y - 0.035 * H, -1);
+      cornerCrease(x + w, y - 0.035 * H, 1);
+      return;
+    }
+    case "smugGrin": {
+      // lopsided: the right corner hikes up
+      if (talking && open > 0.1) return openGrin(open * 0.7);
+      const w = 0.11 * W;
+      const L: Pt = [x - w, y - 0.005 * H];
+      const R: Pt = [x + w * 1.08, y - 0.06 * H];
+      const p = new Path2D();
+      p.moveTo(L[0], L[1]);
+      p.quadraticCurveTo(x, y + 0.0 * H, R[0], R[1]);
+      p.quadraticCurveTo(x + w * 0.6, y + 0.085 * H, x - w * 0.05, y + 0.075 * H);
+      p.quadraticCurveTo(x - w * 0.75, y + 0.06 * H, L[0], L[1]);
+      p.closePath();
+      pen.shape(p, "#fffaf0", { ink: lw * 1.35, heavy: 0.4 });
+      pen.quad([x - w * 0.75, y + 0.02 * H], [x + w * 0.1, y + 0.045 * H], [x + w * 0.9, y - 0.02 * H], lw * 0.42, rgba(INK, 0.5));
+      cornerCrease(R[0], R[1], 1);
+      return;
+    }
+    case "openGrin":
+      return openGrin(0.55 + (talking ? 0.45 * open : 0.15 * Math.sin(frame * 0.5)));
+    case "yell": {
+      const o = talking ? 0.7 + 0.3 * open : 1;
+      const wob = 0.008 * H * Math.sin(frame * 1.3);
+      const w = 0.1 * W;
+      const p = new Path2D();
+      p.moveTo(x - w, y - 0.03 * H);
+      p.quadraticCurveTo(x, y - 0.06 * H + wob, x + w, y - 0.03 * H);
+      p.quadraticCurveTo(x + w * 1.08, y + 0.17 * H * o, x, y + 0.19 * H * o + wob);
+      p.quadraticCurveTo(x - w * 1.08, y + 0.17 * H * o, x - w, y - 0.03 * H);
+      p.closePath();
+      filled(p, 0.17 * H * o);
+      teeth(p, y - 0.05 * H, 0.035 * H);
+      return;
+    }
+    case "drop": {
+      const h = (0.08 + 0.24 * jaw) * H;
+      const w = (0.07 - 0.008 * jaw) * W;
+      const p = ellipse(x, y - 0.012 * H + h / 2, w, h / 2);
+      filled(p, h * 0.85);
+      teeth(p, y - 0.02 * H, 0.025 * H);
+      return;
+    }
+    case "skew": {
+      if (talking && open > 0.1) return openSmile(open * 0.5, -0.004 * H);
+      const pts: Pt[] = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6;
+        pts.push([x - 0.045 * W + 0.12 * W * t, y + 0.022 * H - 0.045 * H * t + Math.sin(t * Math.PI * 2) * 0.008 * H]);
+      }
+      pen.line(pts, lw, INK, true);
+      return;
+    }
     case "line":
       if (talking && open > 0.1) return openSmile(open * 0.7, 0);
       pen.quad([x - 0.065 * W, y], [x, y + 0.012 * H], [x + 0.065 * W, y], lw);
@@ -1155,6 +1727,164 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
     pen.quad([part + 0.05 * W, -0.52 * H], [part + 0.26 * W, -0.58 * H], [0.38 * W + off, -0.38 * H], 2.1, rgba(INK, 0.3));
     pen.quad([part, -0.43 * H], [part - 0.2 * W, -0.47 * H], [-0.43 * W + off, -0.17 * H], 2.4, rgba(INK, 0.38));
     pen.quad([-0.32 * W + off, -0.4 * H], [-0.12 * W, -0.52 * H], [0.08 * W, -0.5 * H], 0.026 * W, rgba("#ffffff", 0.7));
+  } else if (ch === "wheeler") {
+    // short crop with a soft squared hairline and short sideburns
+    const off = -s * 0.035 * W * at;
+    const sb = (k: number) => (k === s && at > 0.3 ? -0.16 : 0.02) * H;
+    const cap = new Path2D();
+    cap.moveTo(-0.545 * W + off, -0.1 * H);
+    cap.bezierCurveTo(-0.6 * W + off, -0.77 * H, 0.6 * W + off, -0.77 * H, 0.545 * W + off, -0.1 * H);
+    cap.lineTo(0.53 * W + off, sb(1));
+    cap.lineTo(0.45 * W + off, sb(1));
+    cap.quadraticCurveTo(0.43 * W + off * 0.5, -0.22 * H, 0.33 * W + fx * 0.4, -0.29 * H);
+    cap.quadraticCurveTo(fx * 0.6, -0.355 * H, -0.33 * W + fx * 0.4, -0.29 * H);
+    cap.quadraticCurveTo(-0.43 * W + off * 0.5, -0.22 * H, -0.45 * W + off, sb(-1));
+    cap.lineTo(-0.53 * W + off, sb(-1));
+    cap.closePath();
+    pen.shape(cap, hair, { shade: hairSh, sh: W * 0.04, ink });
+    const tex = mix(hair, "#9a8a9a", 0.35);
+    const marks: Pt[] = [
+      [-0.3, -0.42],
+      [-0.1, -0.49],
+      [0.12, -0.49],
+      [0.32, -0.42],
+      [-0.2, -0.58],
+      [0.02, -0.61],
+      [0.22, -0.57],
+    ];
+    for (const [mx, my] of marks) {
+      const x = mx * W + fx * 0.3 + off;
+      const y = my * H;
+      pen.quad([x - 0.022 * W, y + 0.004 * H], [x, y + 0.026 * H], [x + 0.022 * W, y + 0.004 * H], 2, tex);
+    }
+    pen.quad([-0.34 * W + off, -0.47 * H], [-0.1 * W + off, -0.62 * H], [0.14 * W + off, -0.6 * H], 0.022 * W, rgba("#ffffff", 0.2));
+  } else if (ch === "teller") {
+    // 90s perm: curly fringe + side puffs over the back halo
+    const circ: [number, number, number][] = [];
+    const sx = -s * 0.05 * W * at;
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      circ.push([(-0.46 + 0.92 * t) * W + fx * 0.35 + sx, -0.34 * H - Math.sin(Math.PI * t) * 0.08 * H + (i % 2) * 0.035 * H, (0.11 + 0.025 * (i % 2)) * W]);
+    }
+    for (let i = 0; i < 4; i++) circ.push([(-0.3 + 0.2 * i) * W + fx * 0.25 + sx, -0.55 * H - (i % 2) * 0.04 * H, 0.16 * W]);
+    for (const k of at > 0.3 ? [-s] : [-1, 1]) circ.push([k * 0.57 * W + sx, -0.12 * H, 0.12 * W]);
+    pen.blob(circ, hair, { shade: hairSh, sh: W * 0.05, ink });
+    const curl = mix(hair, "#e8a07a", 0.35);
+    for (let i = 0; i < 7; i++) {
+      const x = (-0.36 + 0.12 * i) * W + fx * 0.35 + sx;
+      const y = (-0.38 - 0.1 * Math.sin((Math.PI * i) / 6) + 0.05 * (i % 2)) * H;
+      pen.quad([x - 0.03 * W, y], [x, y + 0.04 * H], [x + 0.03 * W, y + 0.004 * H], 2.2, curl);
+    }
+  } else if (isCop(ch)) {
+    // police peaked cap: navy crown, black band with gold cord, badge, glossy visor
+    const off = -s * 0.03 * W * at;
+    for (const k of at > 0.3 ? [-s] : [-1, 1]) {
+      pen.blob([[k * 0.47 * W + off, -0.17 * H, 0.075 * W], [k * 0.5 * W + off, -0.07 * H, 0.06 * W]], hair, { ink });
+    }
+    const navy = "#22325f";
+    const bk = -s * 0.04 * W * at; // crown leans back in 3/4
+    const crown = new Path2D();
+    crown.moveTo(-0.51 * W + off, -0.37 * H);
+    crown.lineTo(-0.67 * W + off + bk, -0.67 * H);
+    crown.quadraticCurveTo(off + bk, -0.82 * H, 0.67 * W + off + bk, -0.67 * H);
+    crown.lineTo(0.51 * W + off, -0.37 * H);
+    crown.closePath();
+    pen.shape(crown, navy, { shade: shadeOf(navy), sh: W * 0.05, ink });
+    pen.quad([-0.58 * W + off + bk, -0.67 * H], [off + bk, -0.78 * H], [0.58 * W + off + bk, -0.67 * H], 0.02 * W, rgba("#ffffff", 0.2));
+    const band = new Path2D();
+    band.moveTo(-0.53 * W + off, -0.4 * H);
+    band.quadraticCurveTo(off, -0.44 * H, 0.53 * W + off, -0.4 * H);
+    band.lineTo(0.52 * W + off, -0.28 * H);
+    band.quadraticCurveTo(off, -0.32 * H, -0.52 * W + off, -0.28 * H);
+    band.closePath();
+    pen.shape(band, "#15141a", { ink });
+    pen.quad([-0.48 * W + off, -0.31 * H], [off, -0.36 * H], [0.48 * W + off, -0.31 * H], 0.016 * W, "#d9b54a");
+    pen.shape(shieldPath(fx * 0.9 + off, -0.55 * H, 0.1 * W), "#f2c94c", { ink: ink * 0.7, heavy: 0.3 });
+    pen.dot(fx * 0.9 + off, -0.56 * H, 0.022 * W, "#b88a1e");
+    const v = new Path2D();
+    if (at < 0.3) {
+      v.moveTo(-0.47 * W + fx * 0.3, -0.3 * H);
+      v.quadraticCurveTo(fx, -0.34 * H, 0.47 * W + fx * 0.3, -0.3 * H);
+      v.quadraticCurveTo(fx * 1.2, -0.12 * H, -0.47 * W + fx * 0.3, -0.3 * H);
+    } else {
+      const x0 = s * 0.1 * W;
+      v.moveTo(x0, -0.33 * H);
+      v.quadraticCurveTo(s * 0.62 * W, -0.37 * H, s * 0.84 * W, -0.25 * H);
+      v.quadraticCurveTo(s * 0.62 * W, -0.19 * H, x0, -0.26 * H);
+    }
+    v.closePath();
+    pen.shape(v, "#111015", { ink });
+    pen.quad([-0.28 * W + fx * 0.5, -0.255 * H], [fx, -0.21 * H], [0.24 * W + fx * 0.5, -0.25 * H], 0.016 * W, rgba("#ffffff", 0.35));
+  } else if (ch === "detective") {
+    // receding: side tufts + a few combed-over strands
+    const tuft = (x: number, dir: number, k: number) => {
+      pen.blob(
+        [
+          [x, -0.17 * H, 0.08 * W * k],
+          [x + dir * 0.035 * W, -0.06 * H, 0.085 * W * k],
+          [x - dir * 0.04 * W, -0.27 * H, 0.07 * W * k],
+        ],
+        hair,
+        { shade: hairSh, sh: 4, ink },
+      );
+    };
+    if (at < 0.25) {
+      tuft(-0.48 * W, -1, 1);
+      tuft(0.48 * W, 1, 1);
+    } else {
+      tuft(-s * (0.46 - 0.04 * at) * W, -s, 1.25);
+      tuft(s * 0.47 * W, s, 0.7);
+    }
+    for (let i = 0; i < 3; i++) {
+      const y = -0.4 - i * 0.055;
+      pen.quad([-0.32 * W + fx * 0.3, (y + 0.04) * H], [0.0 + fx * 0.3, (y - 0.1) * H], [0.3 * W + fx * 0.3, (y + 0.02) * H], 3, hair);
+    }
+  } else if (ch === "dunning") {
+    // neat side part, greying temples
+    const off = -s * 0.035 * W * at;
+    const part = fx * 0.6 - 0.16 * W;
+    const cap = new Path2D();
+    cap.moveTo(-0.545 * W + off, -0.06 * H);
+    cap.bezierCurveTo(-0.62 * W + off, -0.76 * H, 0.62 * W + off, -0.76 * H, 0.545 * W + off, -0.06 * H);
+    cap.quadraticCurveTo(0.5 * W, -0.22 * H, 0.32 * W + fx * 0.4, -0.3 * H);
+    cap.bezierCurveTo(0.14 * W + fx * 0.4, -0.26 * H, part + 0.18 * W, -0.42 * H, part, -0.38 * H);
+    cap.bezierCurveTo(part - 0.06 * W, -0.31 * H, -0.24 * W + fx * 0.3, -0.29 * H, -0.36 * W + fx * 0.4, -0.25 * H);
+    cap.quadraticCurveTo(-0.5 * W, -0.18 * H, -0.545 * W + off, -0.06 * H);
+    cap.closePath();
+    pen.shape(cap, hair, { shade: hairSh, sh: W * 0.05, ink });
+    pen.ctx.save();
+    pen.ctx.clip(cap);
+    for (const k of [-1, 1]) {
+      pen.ctx.fillStyle = rgba("#cfc8c4", 0.75);
+      pen.ctx.beginPath();
+      pen.ctx.ellipse(k * 0.52 * W + off, -0.16 * H, 0.1 * W, 0.14 * H, 0, 0, Math.PI * 2);
+      pen.ctx.fill();
+    }
+    pen.ctx.restore();
+    pen.quad([part, -0.44 * H], [part + 0.26 * W, -0.52 * H], [0.44 * W + off, -0.2 * H], 2.4, rgba(INK, 0.4));
+    pen.quad([part + 0.06 * W, -0.53 * H], [part + 0.3 * W, -0.6 * H], [0.38 * W + off, -0.4 * H], 2.1, rgba(INK, 0.32));
+    pen.quad([-0.3 * W + off, -0.42 * H], [-0.1 * W, -0.54 * H], [0.1 * W, -0.52 * H], 0.022 * W, rgba("#ffffff", 0.25));
+  } else if (ch === "kruger") {
+    // 90s "curtains": middle part, floppy flaps down to the brows
+    const off = -s * 0.035 * W * at;
+    const pm = fx * 0.6;
+    const cap = new Path2D();
+    cap.moveTo(-0.56 * W + off, -0.02 * H);
+    cap.bezierCurveTo(-0.63 * W + off, -0.78 * H, 0.63 * W + off, -0.78 * H, 0.56 * W + off, -0.02 * H);
+    cap.quadraticCurveTo(0.5 * W, -0.2 * H, 0.36 * W + fx * 0.4, -0.15 * H);
+    cap.quadraticCurveTo(0.18 * W + pm * 0.6, -0.22 * H, pm + 0.025 * W, -0.43 * H);
+    cap.lineTo(pm - 0.025 * W, -0.43 * H);
+    cap.quadraticCurveTo(-0.18 * W + pm * 0.6, -0.22 * H, -0.36 * W + fx * 0.4, -0.15 * H);
+    cap.quadraticCurveTo(-0.5 * W, -0.2 * H, -0.56 * W + off, -0.02 * H);
+    cap.closePath();
+    pen.shape(cap, hair, { shade: hairSh, sh: W * 0.05, ink });
+    for (const k of [-1, 1]) {
+      pen.quad([pm + k * 0.03 * W, -0.47 * H], [k * 0.3 * W + pm * 0.5, -0.36 * H], [k * 0.4 * W + fx * 0.4, -0.2 * H], 2.2, rgba(INK, 0.38));
+      pen.quad([pm + k * 0.05 * W, -0.56 * H], [k * 0.38 * W + pm * 0.4, -0.48 * H], [k * 0.5 * W + off, -0.26 * H], 2, rgba(INK, 0.3));
+    }
+    pen.quad([-0.3 * W + off, -0.5 * H], [-0.1 * W, -0.62 * H], [0.08 * W, -0.6 * H], 0.024 * W, rgba("#ffffff", 0.3));
+
   } else if (isLeo(ch)) {
     // soft dark curls on top, short sides
     const circ: [number, number, number][] = [];
@@ -1223,11 +1953,12 @@ const drawBackHair = (a: HeadArgs) => {
     cap.quadraticCurveTo(0, -0.08 * H, -0.54 * W, -0.15 * H);
     pen.blob([[-0.3 * W, 0.1 * H, 0.14 * W], [0, 0.14 * H, 0.15 * W], [0.3 * W, 0.1 * H, 0.14 * W], [0, -0.1 * H, 0.35 * W]], hair, { ink });
     pen.shape(cap, sp.top, { shade: shadeOf(sp.top), sh: W * 0.06, ink });
-  } else if (ch === "neighbor") {
+  } else if (ch === "neighbor" || ch === "teller") {
+    const k = ch === "teller" ? 1.16 : 1;
     const circ: [number, number, number][] = [];
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2;
-      circ.push([Math.cos(ang) * 0.42 * W, Math.sin(ang) * 0.42 * H + 0.05 * H, 0.16 * W]);
+      circ.push([Math.cos(ang) * 0.42 * W * k, Math.sin(ang) * 0.42 * H * k + 0.05 * H, 0.16 * W * k]);
     }
     pen.blob(circ, hair, { shade: hairSh, sh: W * 0.04, ink });
   } else if (ch === "martha") {
@@ -1257,10 +1988,50 @@ const drawBackHair = (a: HeadArgs) => {
       const y = (-0.35 + 0.22 * Math.sin(i * 1.7)) * H;
       pen.quad([x - 0.03 * W, y], [x, y + 0.04 * H], [x + 0.03 * W, y], 2.2, curl);
     }
+  } else if (isCop(ch)) {
+    pen.blob([[0, -0.1 * H, 0.47 * W], [0, 0.12 * H, 0.38 * W]], hair, { shade: hairSh, sh: W * 0.04, ink });
+    const navy = "#22325f";
+    const crown = new Path2D();
+    crown.moveTo(-0.52 * W, -0.3 * H);
+    crown.lineTo(-0.66 * W, -0.64 * H);
+    crown.quadraticCurveTo(0, -0.8 * H, 0.66 * W, -0.64 * H);
+    crown.lineTo(0.52 * W, -0.3 * H);
+    crown.closePath();
+    pen.shape(crown, navy, { shade: shadeOf(navy), sh: W * 0.05, ink });
+    const band = new Path2D();
+    band.moveTo(-0.53 * W, -0.36 * H);
+    band.quadraticCurveTo(0, -0.4 * H, 0.53 * W, -0.36 * H);
+    band.lineTo(0.52 * W, -0.25 * H);
+    band.quadraticCurveTo(0, -0.29 * H, -0.52 * W, -0.25 * H);
+    band.closePath();
+    pen.shape(band, "#15141a", { ink });
+  } else if (ch === "detective") {
+    const circ: [number, number, number][] = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI * (i / 12);
+      circ.push([-Math.cos(a) * 0.45 * W, -0.1 * H + Math.sin(a) * 0.26 * H, (0.07 + 0.012 * Math.sin(a * 3)) * W]);
+    }
+    pen.blob(circ, hair, { shade: hairSh, sh: 4, ink });
+  } else if (ROBBER_CAST.includes(ch)) {
+    pen.blob([[0, -0.13 * H, 0.49 * W], [0, 0.1 * H, 0.4 * W]], hair, { shade: hairSh, sh: W * 0.04, ink });
+    if (ch === "kruger") pen.blob([[-0.3 * W, 0.3 * H, 0.14 * W], [0, 0.34 * H, 0.15 * W], [0.3 * W, 0.3 * H, 0.14 * W]], hair, { ink });
   } else {
     pen.blob([[0, -0.15 * H, 0.45 * W], [0, -0.55 * H, 0.17 * W]], hair, { shade: hairSh, sh: W * 0.04, ink });
   }
 };
+
+// Police / detective badge shield centred at (x, y), width w
+const shieldPath = (x: number, y: number, w: number) =>
+  poly([
+    [x - 0.5 * w, y - 0.55 * w],
+    [x - 0.2 * w, y - 0.45 * w],
+    [x, y - 0.62 * w],
+    [x + 0.2 * w, y - 0.45 * w],
+    [x + 0.5 * w, y - 0.55 * w],
+    [x + 0.45 * w, y + 0.15 * w],
+    [x, y + 0.6 * w],
+    [x - 0.45 * w, y + 0.15 * w],
+  ]);
 
 // ---------------------------------------------------------------- body
 const ik = (root: Pt, target: Pt, a: number, b: number, pref: Pt): Pt => {
@@ -1298,6 +2069,8 @@ export type DrawParams = {
   mirror: boolean;
   tableHeight: number | null; // metres; null = 0.76 (0.6 for leokid)
   res: number; // canvas px per design px (RES = 2 default)
+  sheen: number; // 0..1 lemon-juice glisten on the face
+  drip: number | null; // 0..1 running juice drop (null = resting drop when sheen > 0)
 };
 
 // Draws the character; returns the lit phone screens (for HDR glow quads).
@@ -1330,6 +2103,7 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
     hunch: sp.hunch,
     hk,
     tableH: p.tableHeight ?? (p.char === "leokid" ? 0.6 : 0.76),
+    flexSeat: p.seatHeight != null,
   };
   const rig: Rig = poseRig(p.pose, pc);
   const t = rig.turn;
@@ -1389,6 +2163,11 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
     if (sp.shortSleeve) {
       pen.tube(pts, armW * 0.86, sp.skin);
       pen.tube([pts[0], lerpPt(pts[0], pts[1], 0.78)], armW * 1.75, sp.sleeve);
+    } else if (sp.rolled) {
+      const end = lerpPt(pts[1], pts[2], 0.3);
+      pen.tube(pts, armW * 0.86, sp.skin);
+      pen.tube([pts[0], pts[1], end], armW * 1.1, sp.sleeve);
+      pen.tube([lerpPt(pts[1], pts[2], 0.2), end], armW * 1.32, sp.cuff ?? sp.sleeve, 2.2);
     } else {
       pen.tube(pts, armW, sp.sleeve);
       if (sp.cuff) pen.tube([lerpPt(pts[1], pts[2], 0.8), lerpPt(pts[1], pts[2], 0.96)], armW * 1.16, sp.cuff, 2.2);
@@ -1413,6 +2192,19 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
         pen.line([[x, -0.145 * ms], [x, -0.075 * ms]], 2.2, rgba(INK, 0.6));
       }
       ctx.restore();
+      return;
+    }
+    if (a.thumb) {
+      // fist with the thumb up (ink, like the dot hands)
+      const r0 = handR * 1.3;
+      const th = new Path2D();
+      th.roundRect(h[0] - 0.034 * hh, h[1] - r0 - 0.12 * hh, 0.068 * hh, 0.16 * hh, 0.034 * hh);
+      pen.fill(th, INK);
+      pen.shape(ellipse(h[0], h[1], r0 * 1.08, r0 * 0.94), INK, { ink: 0 });
+      for (let i = 0; i < 3; i++) {
+        const y = h[1] - r0 * 0.35 + i * r0 * 0.36;
+        pen.line([[h[0] - r0 * 0.75, y], [h[0] - r0 * 0.15, y]], 1.8, rgba("#ffffff", 0.35));
+      }
       return;
     }
     pen.dot(h[0], h[1], handR * (a.open ? 1.15 : 1));
@@ -1626,6 +2418,8 @@ export const drawCharacter = (ctx: CanvasRenderingContext2D, p: DrawParams): Glo
       blink: isBlinking(p.char, frame),
       gaze: rig.head.gaze ?? [0, 0],
       ov: rig.face ?? null,
+      sheen: Math.max(0, Math.min(1, p.sheen)),
+      drip: p.drip,
     });
     ctx.restore();
   }
@@ -1825,6 +2619,158 @@ const drawTorsoDetails = (
       pen.quad(TX(cu - 0.3, 0.2), TX(cu - 0.18, 0.1), TX(cu - 0.08, 0.16), 1.6, rgba(INK, 0.25));
       pen.quad(TX(cu + 0.12, 0.05), TX(cu + 0.22, 0.12), TX(cu + 0.32, 0.04), 1.6, rgba(INK, 0.25));
     }
+  } else if (ch === "wheeler") {
+    // 90s windbreaker: teal body, purple yoke with a pink zigzag, zipper, stand collar
+    const purple = sp.sleeve;
+    const zig: Pt[] = [];
+    const n = 10;
+    for (let i = 0; i <= n; i++) zig.push(TX(-0.8 + (1.6 * i) / n, 0.6 + (i % 2 ? 0.075 : -0.005)));
+    pen.fill(poly([TX(-0.9, 1.4), TX(0.9, 1.4), ...zig.slice().reverse()]), purple);
+    pen.line(zig, 0.055 * hh, INK);
+    pen.line(zig, 0.034 * hh, "#ff5fa2");
+    const band = poly([TX(-hb - 0.1, -0.2), TX(hb + 0.1, -0.2), TX(hb + 0.1, -0.04), TX(-hb - 0.1, -0.04)]);
+    pen.fill(band, shadeOf(purple, 1.1));
+    pen.line([TX(-hb - 0.1, -0.04), TX(hb + 0.1, -0.04)], 2.4, rgba(INK, 0.6));
+    for (let i = -4; i <= 4; i++) pen.line([TX(i * 0.08, -0.2), TX(i * 0.08, -0.06)], 1.4, rgba(INK, 0.22));
+    if (!back) {
+      const col = poly([TX(cu - 0.25, 1.1), TX(cu + 0.25, 1.1), TX(cu + 0.21, 0.93), TX(cu - 0.21, 0.93)]);
+      pen.shape(col, purple, { shade: shadeOf(purple), sh: 3, ink: 3.6 });
+      pen.line([TX(cu, 0.93), TX(cu, -0.18)], 3, rgba(INK, 0.75));
+      const zp = TX(cu + 0.03, 0.8);
+      pen.shape(poly([[zp[0] - 0.022 * hh, zp[1] - 0.04 * hh], [zp[0] + 0.022 * hh, zp[1] - 0.04 * hh], [zp[0] + 0.03 * hh, zp[1] + 0.05 * hh], [zp[0] - 0.03 * hh, zp[1] + 0.05 * hh]]), "#d9dde6", { ink: 2.4, heavy: 0.3 });
+      pen.line([TX(cu - 0.34, 0.36), TX(cu - 0.15, 0.2)], 2.6, rgba(INK, 0.55));
+      // chest logo: white + pink chevrons
+      const lg = TX(cu + 0.22, 0.4);
+      pen.line([[lg[0] - 0.06 * hh, lg[1] - 0.03 * hh], [lg[0], lg[1] + 0.03 * hh], [lg[0] + 0.06 * hh, lg[1] - 0.03 * hh]], 0.03 * hh, "#ffffff");
+      pen.line([[lg[0] - 0.06 * hh, lg[1] + 0.03 * hh], [lg[0], lg[1] + 0.09 * hh], [lg[0] + 0.06 * hh, lg[1] + 0.03 * hh]], 0.03 * hh, "#ff5fa2");
+    }
+  } else if (ch === "teller") {
+    // blazer (shoulder pads in the spec), blouse with a bow, gold buttons, name tag
+    if (!back) {
+      pen.shape(poly([TX(cu - 0.2, 1.08), TX(cu + 0.2, 1.08), TX(cu + 0.01, 0.5)]), "#fbf6ee", { ink: 3.4, heavy: 0.3 });
+      const lapL = poly([TX(cu - 0.22, 1.08), TX(cu + 0.0, 0.5), TX(cu - 0.1, 0.56), TX(cu - 0.36, 0.86)]);
+      const lapR = poly([TX(cu + 0.22, 1.08), TX(cu + 0.02, 0.5), TX(cu + 0.12, 0.56), TX(cu + 0.38, 0.86)]);
+      pen.shape(lapL, shadeOf(sp.top, 0.7), { ink: 3.4, heavy: 0.3 });
+      pen.shape(lapR, shadeOf(sp.top, 0.7), { ink: 3.4, heavy: 0.3 });
+      const bw = TX(cu, 0.98);
+      pen.shape(ellipse(bw[0] - 0.075 * hh, bw[1] + 0.01 * hh, 0.08 * hh, 0.045 * hh, -0.35), "#fbf6ee", { ink: 3 });
+      pen.shape(ellipse(bw[0] + 0.075 * hh, bw[1] + 0.01 * hh, 0.08 * hh, 0.045 * hh, 0.35), "#fbf6ee", { ink: 3 });
+      pen.shape(ellipse(bw[0], bw[1] + 0.01 * hh, 0.032 * hh, 0.036 * hh), "#efe6d8", { ink: 3 });
+      for (const v of [0.36, 0.16]) {
+        const b = TX(cu + 0.03, v);
+        pen.shape(ellipse(b[0], b[1], 0.03 * hh, 0.03 * hh), "#f2c443", { ink: 2.4, heavy: 0.3 });
+      }
+      const nt = TX(cu + 0.27, 0.7);
+      const tag = new Path2D();
+      tag.roundRect(nt[0] - 0.12 * hh, nt[1] - 0.05 * hh, 0.24 * hh, 0.1 * hh, 0.02 * hh);
+      pen.shape(tag, "#fbfbf6", { ink: 2.6, heavy: 0.3 });
+      pen.text("PAM", nt[0], nt[1] + 0.004 * hh, `bold ${Math.round(0.07 * hh)}px Arial, sans-serif`, "#2c3459");
+      for (const k of [-1, 1]) pen.line([TX(cu + k * 0.22 - 0.09, 0.12), TX(cu + k * 0.22 + 0.09, 0.12)], 2.6, rgba(INK, 0.55));
+    }
+  } else if (isCop(ch)) {
+    // 1995 navy uniform: belt (radio, no gun), pockets, badge, name plate, collar + tie
+    pen.fill(poly([TX(-hb - 0.12, -0.17), TX(hb + 0.12, -0.17), TX(hb + 0.12, -0.03), TX(-hb - 0.12, -0.03)]), "#16151b");
+    pen.line([TX(-hb - 0.12, -0.04), TX(hb + 0.12, -0.04)], 2, rgba("#ffffff", 0.18));
+    if (!back) {
+      const bk = TX(cu, -0.1);
+      pen.shape(poly([[bk[0] - 0.065 * hh, bk[1] - 0.05 * hh], [bk[0] + 0.065 * hh, bk[1] - 0.05 * hh], [bk[0] + 0.065 * hh, bk[1] + 0.05 * hh], [bk[0] - 0.065 * hh, bk[1] + 0.05 * hh]]), "#c9ccd6", { ink: 2.6, heavy: 0.3 });
+      const rd = TX(cu - 0.36 + 0.12 * t, 0.02);
+      const radio = new Path2D();
+      radio.roundRect(rd[0] - 0.05 * hh, rd[1] - 0.1 * hh, 0.1 * hh, 0.15 * hh, 0.02 * hh);
+      pen.shape(radio, "#24232a", { ink: 2.6 });
+      pen.line([[rd[0] + 0.025 * hh, rd[1] - 0.1 * hh], [rd[0] + 0.025 * hh, rd[1] - 0.2 * hh]], 3.2, INK);
+      pen.line([TX(cu + 0.02, 0.98), TX(cu + 0.02, -0.03)], 2.2, rgba(INK, 0.45));
+      for (const k of [-1, 1]) {
+        const x = cu + k * 0.22;
+        pen.shape(poly([TX(x - 0.1, 0.7), TX(x + 0.1, 0.7), TX(x + 0.1, 0.44), TX(x - 0.1, 0.44)]), shadeOf(sp.top, 0.6), { ink: 2.4, heavy: 0.3 });
+        pen.line([TX(x - 0.1, 0.63), TX(x + 0.1, 0.63)], 2.2, rgba(INK, 0.6));
+        const b = TX(x, 0.6);
+        pen.dot(b[0], b[1], 0.016 * hh, "#c9ccd6");
+      }
+      const colC = mix(sp.top, "#ffffff", 0.12);
+      pen.shape(poly([TX(cu - 0.22, 1.08), TX(cu - 0.02, 0.9), TX(cu - 0.17, 0.84)]), colC, { ink: 3, heavy: 0.3 });
+      pen.shape(poly([TX(cu + 0.22, 1.08), TX(cu + 0.04, 0.9), TX(cu + 0.19, 0.84)]), colC, { ink: 3, heavy: 0.3 });
+      pen.shape(poly([TX(cu - 0.035, 0.93), TX(cu + 0.045, 0.93), TX(cu + 0.07, 0.33), TX(cu + 0.01, 0.25), TX(cu - 0.05, 0.33)]), "#12151f", { ink: 2.8, heavy: 0.3 });
+      const kn = TX(cu + 0.005, 0.95);
+      pen.shape(ellipse(kn[0], kn[1], 0.04 * hh, 0.035 * hh), "#12151f", { ink: 2.6 });
+      const bd = TX(cu + 0.22, 0.81);
+      pen.shape(shieldPath(bd[0], bd[1], 0.13 * hh), "#f2c94c", { ink: 3, heavy: 0.3 });
+      pen.dot(bd[0], bd[1] - 0.005 * hh, 0.025 * hh, "#b88a1e");
+      const np = TX(cu - 0.22, 0.79);
+      pen.shape(poly([[np[0] - 0.08 * hh, np[1] - 0.022 * hh], [np[0] + 0.08 * hh, np[1] - 0.022 * hh], [np[0] + 0.08 * hh, np[1] + 0.022 * hh], [np[0] - 0.08 * hh, np[1] + 0.022 * hh]]), "#e2c15a", { ink: 2.2, heavy: 0.3 });
+    }
+  } else if (ch === "detective") {
+    // pale blue shirt, open collar, loosened maroon tie, pens, badge on the belt
+    pen.fill(poly([TX(-hb - 0.12, -0.16), TX(hb + 0.12, -0.16), TX(hb + 0.12, -0.04), TX(-hb - 0.12, -0.04)]), "#4a3022");
+    if (!back) {
+      pen.line([TX(cu + 0.02, 0.86), TX(cu + 0.02, -0.04)], 2.2, rgba(INK, 0.4));
+      pen.shape(poly([TX(cu - 0.13, 1.08), TX(cu + 0.13, 1.08), TX(cu, 0.84)]), sp.skin, { ink: 3, heavy: 0.3 });
+      const colC = mix(sp.top, "#ffffff", 0.45);
+      pen.shape(poly([TX(cu - 0.25, 1.08), TX(cu - 0.03, 0.86), TX(cu - 0.22, 0.78)]), colC, { ink: 3, heavy: 0.3 });
+      pen.shape(poly([TX(cu + 0.25, 1.08), TX(cu + 0.05, 0.86), TX(cu + 0.24, 0.78)]), colC, { ink: 3, heavy: 0.3 });
+      const tieC = "#9b2c3a";
+      pen.quad(TX(cu - 0.17, 1.02), TX(cu - 0.1, 0.86), TX(cu - 0.01, 0.84), 0.035 * hh, INK);
+      pen.quad(TX(cu - 0.17, 1.02), TX(cu - 0.1, 0.86), TX(cu - 0.01, 0.84), 0.02 * hh, tieC);
+      const tie = poly([TX(cu - 0.035, 0.82), TX(cu + 0.055, 0.82), TX(cu + 0.11, 0.24), TX(cu + 0.05, 0.16), TX(cu - 0.0, 0.25)]);
+      pen.shape(tie, tieC, { shade: shadeOf(tieC), sh: 3, ink: 3 });
+      ctx.save();
+      ctx.clip(tie);
+      for (let i = 0; i < 7; i++) pen.line([TX(cu - 0.1, 0.8 - i * 0.1), TX(cu + 0.2, 0.92 - i * 0.1)], 2.6, rgba("#e8c25a", 0.7));
+      ctx.restore();
+      const kn = TX(cu + 0.01, 0.83);
+      pen.shape(ellipse(kn[0], kn[1], 0.045 * hh, 0.038 * hh), tieC, { ink: 2.6 });
+      const pk = cu - 0.24;
+      pen.line([TX(pk - 0.03, 0.66), TX(pk - 0.03, 0.78)], 0.03 * hh, "#2f5fb8");
+      pen.line([TX(pk + 0.04, 0.66), TX(pk + 0.04, 0.76)], 0.03 * hh, "#d23a30");
+      pen.shape(poly([TX(pk - 0.1, 0.68), TX(pk + 0.1, 0.68), TX(pk + 0.1, 0.44), TX(pk - 0.1, 0.44)]), mix(sp.top, "#ffffff", 0.2), { ink: 2.4, heavy: 0.3 });
+      const bd = TX(cu + 0.28, -0.1);
+      pen.shape(shieldPath(bd[0], bd[1], 0.12 * hh), "#f2c94c", { ink: 2.8, heavy: 0.3 });
+      // tired sweat crease under the arm
+      pen.quad(TX(-hs + 0.12, 0.7), TX(-hs + 0.2, 0.55), TX(-hs + 0.14, 0.42), 1.8, rgba(INK, 0.3));
+    }
+  } else if (ch === "dunning") {
+    // argyle sweater vest over a white shirt with a knit tie
+    const wine = "#8c2d3c";
+    for (let r = 0; r < 8; r++) {
+      for (let c = -4; c <= 4; c++) {
+        const cx = c * 0.24 + (r % 2) * 0.12;
+        const v = 1.0 - r * 0.18;
+        const d = poly([TX(cx - 0.12, v), TX(cx, v + 0.09), TX(cx + 0.12, v), TX(cx, v - 0.09)]);
+        pen.fill(d, (r + c) % 2 ? rgba(wine, 0.7) : rgba(shadeOf(sp.top, 1.1), 0.7));
+      }
+    }
+    for (let i = -8; i <= 8; i++) {
+      pen.line([TX(i * 0.12 - 0.8, 1.27), TX(i * 0.12 + 0.8, -0.17)], 1.3, rgba("#f6e7bd", 0.6));
+      pen.line([TX(i * 0.12 + 0.8, 1.27), TX(i * 0.12 - 0.8, -0.17)], 1.3, rgba("#f6e7bd", 0.6));
+    }
+    pen.fill(poly([TX(-hb - 0.1, -0.2), TX(hb + 0.1, -0.2), TX(hb + 0.1, -0.04), TX(-hb - 0.1, -0.04)]), shadeOf(sp.top, 1.15));
+    for (let i = -5; i <= 5; i++) pen.line([TX(i * 0.07, -0.2), TX(i * 0.07, -0.06)], 1.4, rgba(INK, 0.25));
+    if (!back) {
+      pen.shape(poly([TX(cu - 0.21, 1.1), TX(cu + 0.21, 1.1), TX(cu + 0.01, 0.5)]), "#f4f1ea", { ink: 3.4, heavy: 0.3 });
+      pen.shape(poly([TX(cu - 0.2, 1.08), TX(cu - 0.02, 0.96), TX(cu - 0.1, 0.9)]), "#ffffff", { ink: 2.6, heavy: 0.3 });
+      pen.shape(poly([TX(cu + 0.2, 1.08), TX(cu + 0.04, 0.96), TX(cu + 0.12, 0.9)]), "#ffffff", { ink: 2.6, heavy: 0.3 });
+      pen.shape(poly([TX(cu - 0.03, 0.97), TX(cu + 0.045, 0.97), TX(cu + 0.05, 0.56), TX(cu - 0.025, 0.56)]), "#2f5b46", { ink: 2.6, heavy: 0.3 });
+      pen.line([TX(cu - 0.22, 1.12), TX(cu + 0.01, 0.48), TX(cu + 0.23, 1.12)], 0.05 * hh, shadeOf(sp.top, 1.25));
+    }
+  } else if (ch === "kruger") {
+    // red flannel (plaid) worn open over a grey tee
+    const dk = shadeOf(sp.top, 1.4);
+    for (let i = -7; i <= 7; i++) pen.line([TX(i * 0.16, 1.3), TX(i * 0.16, -0.3)], 0.06 * hh, rgba(dk, 0.55));
+    for (let j = 0; j < 10; j++) pen.line([TX(-1.2, 1.12 - j * 0.16), TX(1.2, 1.12 - j * 0.16)], 0.06 * hh, rgba(dk, 0.45));
+    for (let i = -7; i <= 7; i++) pen.line([TX(i * 0.16 + 0.08, 1.3), TX(i * 0.16 + 0.08, -0.3)], 1.5, rgba("#f0c96a", 0.45));
+    for (let j = 0; j < 10; j++) pen.line([TX(-1.2, 1.04 - j * 0.16), TX(1.2, 1.04 - j * 0.16)], 1.5, rgba("#f0c96a", 0.4));
+    if (!back) {
+      const tee = "#8d929c";
+      pen.shape(poly([TX(cu - 0.14, 1.12), TX(cu + 0.14, 1.12), TX(cu + 0.12, -0.25), TX(cu - 0.12, -0.25)]), tee, { ink: 3.2, heavy: 0.3 });
+      pen.quad(TX(cu - 0.12, 1.06), TX(cu, 0.9), TX(cu + 0.12, 1.06), 0.035 * hh, shadeOf(tee, 1.2));
+      pen.shape(poly([TX(cu - 0.28, 1.1), TX(cu - 0.12, 1.1), TX(cu - 0.15, 0.76)]), sp.top, { ink: 3, heavy: 0.3 });
+      pen.shape(poly([TX(cu + 0.28, 1.1), TX(cu + 0.12, 1.1), TX(cu + 0.15, 0.76)]), sp.top, { ink: 3, heavy: 0.3 });
+      for (const v of [0.7, 0.45, 0.2, -0.05]) {
+        const b = TX(cu + 0.18, v);
+        pen.dot(b[0], b[1], 0.016 * hh, "#f2ece0");
+      }
+    }
+
   }
   ctx.restore();
   if (ch === "oldwoman" && sp.shawl) {
@@ -1867,6 +2813,33 @@ const drawTorsoDetails = (
 
 const lerpPt = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
+// All "Invisible Robber" poses animate (cycles, one-shots or holds with a bob)
+const ROBBER_POSES: Pose[] = [
+  "strut",
+  "squeezeLemon",
+  "rubFace",
+  "holdUpLemon",
+  "selfie",
+  "admirePhoto",
+  "shrug",
+  "lookUpCam",
+  "thumbsUp",
+  "skipBag",
+  "escorted",
+  "sitWatch",
+  "outraged",
+  "jawDrop",
+  "handsUpScared",
+  "escort",
+  "armsCrossed",
+  "pointRemote",
+  "readPaper",
+  "laugh",
+  "think",
+  "pointBoard",
+  "proud",
+];
+
 // Effective animation key: when this changes the texture needs a redraw
 export const animKey = (p: DrawParams) => {
   const animated = [
@@ -1905,6 +2878,12 @@ export const animKey = (p: DrawParams) => {
   const f = Math.max(0, Math.floor(p.frame));
   const moving =
     animated.includes(p.pose) ||
+    ROBBER_POSES.includes(p.pose) ||
+    p.sheen > 0 ||
+    p.expr === "squint" ||
+    p.expr === "confused" ||
+    p.expr === "outraged" ||
+    p.expr === "amazed" ||
     p.talking ||
     p.expr === "talk" ||
     p.expr === "cry" ||
