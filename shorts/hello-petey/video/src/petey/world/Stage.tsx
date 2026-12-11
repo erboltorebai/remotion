@@ -396,7 +396,7 @@ const Backdrop: React.FC<{ variant: StageVariant; frame: number; b0: number; b1:
     <group>
       {/* tinsel backdrop */}
       <mesh position={[0, SY + 6, -7.95]} geometry={planeUV(20, 12)}>
-        <primitive object={glow(show ? "#8a5ab8" : "#8a80a0", show ? 0.5 : variant === "dark" ? 0.03 : +(0.12 + 0.3 * b1).toFixed(2), tinsel)} attach="material" />
+        <primitive object={glow(show ? "#8a5ab8" : "#8a80a0", show ? 0.32 : variant === "dark" ? 0.03 : +(0.12 + 0.3 * b1).toFixed(2), tinsel)} attach="material" />
       </mesh>
       {/* sunburst rays (gold) + bulbs */}
       {Array.from({ length: 15 }, (_, k) => {
@@ -432,14 +432,14 @@ const Backdrop: React.FC<{ variant: StageVariant; frame: number; b0: number; b1:
           return b0 * (0.35 + 0.65 * wave * wave);
         }}
       />
-      <Bulbs pts={sequins} color="#fff0d8" k={3.2} r={0.035} off={variant === "dark" ? "#050406" : "#3a2a40"} level={(i) => b0 * twinkle(i, frame)} />
+      <Bulbs pts={sequins} color="#fff0d8" k={3.6} r={0.045} off={variant === "dark" ? "#050406" : "#3a2a40"} level={(i) => b0 * twinkle(i, frame)} />
       {b0 > 0 ? <GlowSprite p={[SUN[0], SUN[1] + 0.4, SUN[2] + 0.3]} size={9} color="#ff9a50" opacity={0.35 * b0} /> : null}
       {/* uplights on the back of the deck washing the tinsel */}
       {b1 > 0
         ? [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((x, i) => (
-            <mesh key={x} position={[x, SY + 3.2, -7.9]} scale={[3.6, 7.5, 1]} renderOrder={2}>
+            <mesh key={x} position={[x, SY + 3.2, -7.9]} scale={[2.2, 7.5, 1]} renderOrder={2}>
               <planeGeometry args={[1, 1]} />
-              <primitive object={glow(i % 2 ? "#ff3fb0" : "#8a4aff", 0.5 * b1, glowSpriteTex(), { additive: true })} attach="material" />
+              <primitive object={glow(i % 2 ? "#ff3fb0" : "#8a4aff", +(0.55 * b1).toFixed(2), glowSpriteTex(), { additive: true })} attach="material" />
             </mesh>
           ))
         : null}
@@ -478,7 +478,7 @@ const Backdrop: React.FC<{ variant: StageVariant; frame: number; b0: number; b1:
         </mesh>
         {fontsReady ? (
           <mesh geometry={bannerGeo(sag)} position={[0, 0, 0.02]}>
-            <primitive object={glow("#ffffff", show ? 1.35 : variant === "dark" ? 0.1 : +(0.35 + 0.5 * b1).toFixed(2), bannerTextTex(), { transparent: true })} attach="material" />
+            <primitive object={glow("#ffffff", show ? 1.35 : variant === "dark" ? 0.05 : +(0.35 + 0.5 * b1).toFixed(2), bannerTextTex(), { transparent: true })} attach="material" />
           </mesh>
         ) : null}
         {/* hanging cables */}
@@ -538,7 +538,7 @@ const Rig: React.FC<{ variant: StageVariant; frame: number; b1: number; b2: numb
     for (let i = 0; i < 8; i++) {
       const x = -8.4 + i * 2.4;
       const col = i % 3 === 1 ? MAG : i % 3 === 2 ? "#fff0d0" : GOLD;
-      out.push({ p: [x, 9.35, -0.6], aim: [x * 0.35, SY, -2.2 - (i % 2) * 1.2], color: col, bank: 3, beamK: 0.12, spread: 0.06 });
+      out.push({ p: [x, 9.35, -0.6], aim: [x * 0.35, SY, -2.2 - (i % 2) * 1.2], color: col, bank: 3, beamK: 0.1, spread: 0.05 });
     }
     // back truss (backlight): beams fanning toward the audience
     for (let i = 0; i < 9; i++) {
@@ -550,7 +550,7 @@ const Rig: React.FC<{ variant: StageVariant; frame: number; b1: number; b2: numb
     for (const s of [-1, 1]) {
       for (let k = 0; k < 4; k++) {
         const y = 3 + k * 1.7;
-        out.push({ p: [s * 10.6, y, -1.0], aim: [-s * (1 + k * 1.5), SY, -2.5 - k * 0.6], color: s < 0 ? (k % 2 ? MAG : GOLD) : k % 2 ? CYAN : VIO, bank: 2, beamK: 0.14, spread: 0.06 });
+        out.push({ p: [s * 10.6, y, -1.0], aim: [-s * (1 + k * 1.5), SY, -2.5 - k * 0.6], color: s < 0 ? (k % 2 ? MAG : GOLD) : k % 2 ? CYAN : VIO, bank: 2, beamK: 0.11, spread: 0.05 });
       }
     }
     return out;

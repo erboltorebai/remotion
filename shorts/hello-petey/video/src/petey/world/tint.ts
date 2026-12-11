@@ -12,7 +12,12 @@ const TINTS: Record<string, string> = {
   "stage:god": "#fff0c8", // Popoff inside the god-ray
   "stage:empty": "#e2e6f0", // empty hall, cold work lights (Popoff with pockets out)
   "stage:dark": "#4a4258", // dark hall outside the spot
-  // World B: backstage + studio (values from B_EXPORTS.md; see the bottom of this file)
+  // World B: backstage + studio (values from B_EXPORTS.md)
+  "backstage:work": "#ffcaa6", // warm amber lamp with a little magenta spill
+  "backstage:dark": "#c99a92", // dim warm face; rim from the gap at screen right (magenta #ff5aa0 if you add a rim)
+  "backstage:hero": "#ffe0b8", // no character in the hero shot
+  "studio:talk": "#ffe4c8", // warm key lights
+  "studio:infomercial": "#fff3f6", // bright pastel high-key
 };
 
 const DEFAULTS: Record<SetName, string> = {

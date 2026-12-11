@@ -343,7 +343,7 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
     else if (carry === "chalk") r.props.push({ kind: "chalk", at: add(C, [0.06, 0.04]), rot: -0.8 });
     else if (carry === "coffee") r.props.push({ kind: "coffee", at: add(C, [0.0, 0.1]) });
     else if (carry === "remote") r.props.push({ kind: "remote", at: add(C, [0.07, 0.02]), rot: -0.35 });
-    else if (carry === "operaGlasses") r.props.push({ kind: "operaGlasses", at: add(C, [0.04, 0.08]), rot: c.side ? 0.3 : -0.1, data: c.side ? 1 : 0, s: 0.9 });
+    else if (carry === "operaGlasses") r.props.push({ kind: "operaGlasses", at: add(C, [0.04, 0.12]), rot: c.side ? 0.3 : -0.1, data: c.side ? 1 : 0, s: 1.3 });
     else if (carry === "vhsTape") r.props.push({ kind: "vhsTape", at: add(C, [0.04, 0.1]), rot: -0.12, sq: c.side ? 0.8 : 1 });
     else if (carry === "waterBottle") r.props.push({ kind: "waterBottle", at: add(C, [0.0, 0.24]), rot: -0.08, data: c.f });
     else if (carry === "prayerCard") r.props.push({ kind: "prayerCard", at: add(C, [0.05, 0.1]), rot: -0.25, sq: c.side ? 0.75 : 1 });
@@ -1863,11 +1863,12 @@ const P: Record<Pose, PoseFn> = {
       if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
       r.head.tilt = 0.03;
     } else {
-      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [0.18, -0.12 + 0.02 * jab]), up);
+      // fist out beside the face (not over it), index finger aimed at the viewer
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [0.6, -0.3 + 0.02 * jab]), up);
       r.armF = {
         hand,
-        elbow: lerpP(add(S, [0.5, -0.5]), add(S, [0.66, -0.42]), up),
-        point: up > 0.3 ? { rot: -1.95, s: 1.5 + 0.2 * jab, toward: true, pop: jab } : null,
+        elbow: lerpP(add(S, [0.5, -0.5]), add(S, [0.72, -0.66]), up),
+        point: up > 0.3 ? { rot: -1.95, s: 1.8 + 0.25 * jab, toward: true, pop: jab } : null,
       };
       r.armN = mic ? { hand: add(S, [-0.36, -0.6]), pref: [-1, -0.5] } : fistOnHip(c, -1);
       if (mic) r.props.push(micP(r.armN.hand, 0.3, micMode(c)));
@@ -2126,7 +2127,7 @@ const P: Record<Pose, PoseFn> = {
     const S = S_(r);
     const Hc = headOf(r, k);
     if (c.side) {
-      const hand = add(Hc, [0.12 * k, -0.72 * k]);
+      const hand = add(Hc, [0.14 * k, -0.6 * k]);
       r.armN = { hand, pref: [0.3, -1] };
       r.props.push(micP(hand, 0.55, 1, 0.7));
       const cardH = add(S, [0.56, -0.5 + 0.01 * read]);
@@ -2135,7 +2136,7 @@ const P: Record<Pose, PoseFn> = {
       r.head.tilt = 0.1 + 0.015 * read;
       r.head.gaze = [0.02, 0.03];
     } else {
-      const hand = add(Hc, [-0.22 * k, -0.8 * k]);
+      const hand = add(Hc, [-0.2 * k, -0.64 * k]);
       r.armN = { hand, pref: [-1, -0.4] };
       r.props.push(micP(hand, 0.32, 1, 0.7));
       const cardH = add(S, [0.36, -0.62 + 0.01 * read]);
@@ -2156,16 +2157,16 @@ const P: Record<Pose, PoseFn> = {
     r.head.tilt = c.side ? 0.1 : 0.05 + 0.01 * p;
     const Hc = headOf(r, k);
     if (c.side) {
-      const hand = add(Hc, [0.16 * k, -0.64 * k]);
+      const hand = add(Hc, [0.2 * k, -0.54 * k]);
       r.armF = { hand, pref: [0.3, -1], behind: true };
       r.props.push(micP(hand, 0.85, 1, 0.7));
-      r.armN = { hand: add(Hc, [0.54 * k, -0.36 * k]), pref: [0.4, -1], mitt: { rot: 0.25, s: 0.8 } };
+      r.armN = { hand: add(Hc, [0.46 * k, -0.3 * k]), pref: [0.4, -1], mitt: { rot: 0.25, s: 0.8 } };
       r.head.gaze = [0.02, 0.01];
     } else {
-      const hand = add(Hc, [-0.2 * k, -0.78 * k]);
+      const hand = add(Hc, [-0.16 * k, -0.62 * k]);
       r.armN = { hand, pref: [-1, -0.4] };
       r.props.push(micP(hand, 0.28, 1, 0.7));
-      r.armF = { hand: add(Hc, [0.27 * k, -0.42 * k]), pref: [1, -0.6], mitt: { rot: -0.55, s: 0.85 } };
+      r.armF = { hand: add(Hc, [0.16 * k, -0.34 * k]), pref: [1, -0.6], mitt: { rot: -0.75, s: 0.85 } };
       r.head.gaze = [0, 0.01];
     }
     return r;
@@ -2201,13 +2202,13 @@ const P: Record<Pose, PoseFn> = {
       const G = lerpP(add(S, [0.4, -0.55]), add(Hc, [0.5 * k, -0.07 * k]), up);
       r.armN = { hand: add(G, [-0.05, -0.13]), pref: [0.3, -1] };
       r.armF = { hand: add(G, [0.07, -0.12]), pref: [0.3, -1], behind: true };
-      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 1 });
+      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 1, s: 1.5, layer: up > 0.5 ? "front" : "mid" });
       r.head.gaze = [0.02, 0];
     } else {
       const G = lerpP(add(S, [0, -0.6]), add(Hc, [0, -0.07 * k]), up);
       r.armN = { hand: add(G, [-0.2, -0.13 + tw]), pref: [-1, -0.6] };
       r.armF = { hand: add(G, [0.2, -0.13 - tw]), pref: [1, -0.6] };
-      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 0, s: 1.05 });
+      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 0, s: 1.6, layer: "front" });
     }
     if (up > 0.6) r.face = { brows: [0.04, 0.0, -0.005] };
     return r;

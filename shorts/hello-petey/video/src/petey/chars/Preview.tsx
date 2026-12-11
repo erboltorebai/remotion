@@ -56,12 +56,12 @@ type Card = {
 };
 
 const W8 = { pos: [0, 1.0, 14.5] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
-const W7 = { pos: [0, 1.0, 13] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
 const WIDE = { pos: [0, 1.0, 7.4] as V3, look: [0, 0.9, 0] as V3, fov: 36 };
 const PAIR = { pos: [0, 1.05, 5.4] as V3, look: [0, 0.9, 0] as V3, fov: 36 };
 const SEATP = { pos: [0, 0.95, 4.6] as V3, look: [0, 0.78, 0] as V3, fov: 36 };
+const SEAT4 = { pos: [0, 0.95, 8.0] as V3, look: [0, 0.8, 0] as V3, fov: 36 };
 // popoff head centre ~1.66 m
-const CUP = (x: number, y: number) => ({ pos: [x, y, 1.25] as V3, look: [x, y - 0.02, 0] as V3, fov: 40 });
+const CUP = (x: number, y: number) => ({ pos: [x, y, 1.9] as V3, look: [x, y - 0.02, 0] as V3, fov: 40 });
 
 const NEW: CharId[] = ["popoff", "elizabeth", "randi", "host", "lady", "grandpa", "fan1", "fan2"];
 const NEW_EXPR: Expr[] = ["smile", "smile", "skeptical", "smile", "neutral", "smile", "smile", "neutral"];
@@ -191,7 +191,7 @@ const CARDS: Card[] = [
   },
   {
     label: "elizabeth sitMic (talking) / whisperMic",
-    cam: SEATP,
+    cam: SEAT4,
     chars: [
       { char: "elizabeth", pose: "sitMic", expr: "talk", facing: 0, x: -0.95, seat: 0.47, talking: true },
       { char: "elizabeth", pose: "sitMic", expr: "talk", facing: 1, x: -0.25, seat: 0.47, talking: true },
@@ -201,7 +201,7 @@ const CARDS: Card[] = [
   },
   {
     label: "randi sitArmsCrossed / operaGlasses (0-8)",
-    cam: SEATP,
+    cam: SEAT4,
     chars: [
       { char: "randi", pose: "sitArmsCrossed", expr: "skeptical", facing: 0, x: -0.95, seat: 0.47 },
       { char: "randi", pose: "sitArmsCrossed", expr: "skeptical", facing: 1, x: -0.25, seat: 0.47 },
@@ -220,7 +220,7 @@ const CARDS: Card[] = [
   },
   {
     label: "randi listenHeadphones / holdTape (0-8)",
-    cam: SEATP,
+    cam: SEAT4,
     chars: [
       { char: "randi", pose: "listenHeadphones", expr: "listening", facing: 0, x: -0.95, seat: 0.47 },
       { char: "randi", pose: "listenHeadphones", expr: "listening", facing: 1, x: -0.25, seat: 0.47 },
@@ -260,7 +260,7 @@ const CARDS: Card[] = [
   },
   {
     label: "sitClap (10 f) fans",
-    cam: SEATP,
+    cam: SEAT4,
     chars: [
       { char: "fan1", pose: "sitClap", expr: "laugh", facing: 0, x: -0.95, seat: 0.47 },
       { char: "fan2", pose: "sitClap", expr: "smile", facing: 1, x: -0.25, seat: 0.47 },
@@ -307,13 +307,13 @@ const CARDS: Card[] = [
   {
     label: "CU earpiece side (facing 1): 0 -> 1 over 0-40, glint > 0.5",
     len: 60,
-    cam: CUP(0.04, 1.66),
+    cam: CUP(-0.06, 1.66),
     chars: [{ char: "popoff", pose: "stand", expr: "knowing", facing: 1, x: 0, res: 3, earpiece: "anim" }],
   },
   {
     label: "CU earpiece side (facing -1) 1.0, touchEar",
     len: 60,
-    cam: CUP(-0.04, 1.66),
+    cam: CUP(0.06, 1.66),
     chars: [{ char: "popoff", pose: "touchEar", expr: "listening", facing: -1, x: 0, res: 3, earpiece: 1 }],
   },
   {
@@ -335,7 +335,7 @@ const CARDS: Card[] = [
   },
   {
     label: "CU elizabeth sitMic / whisperMic side",
-    cam: { pos: [0, 1.15, 2.0], look: [0, 1.1, 0], fov: 40 },
+    cam: { pos: [0, 1.1, 2.6], look: [0, 1.05, 0], fov: 40 },
     chars: [
       { char: "elizabeth", pose: "sitMic", expr: "talk", facing: 0, x: -0.32, seat: 0.47, res: 3, talking: true },
       { char: "elizabeth", pose: "whisperMic", expr: "whisper", facing: 1, x: 0.3, seat: 0.47, res: 3, talking: true },
@@ -343,10 +343,10 @@ const CARDS: Card[] = [
   },
   {
     label: "CU randi listenHeadphones / operaGlasses side",
-    cam: { pos: [0, 1.12, 2.0], look: [0, 1.06, 0], fov: 40 },
+    cam: { pos: [0, 1.08, 2.7], look: [0, 1.02, 0], fov: 40 },
     chars: [
-      { char: "randi", pose: "listenHeadphones", expr: "listening", facing: 0, x: -0.32, seat: 0.47, res: 3 },
-      { char: "randi", pose: "operaGlasses", expr: "skeptical", facing: 1, x: 0.3, seat: 0.47, res: 3 },
+      { char: "randi", pose: "listenHeadphones", expr: "listening", facing: 0, x: -0.36, seat: 0.47, res: 3 },
+      { char: "randi", pose: "operaGlasses", expr: "skeptical", facing: 1, x: 0.12, seat: 0.47, res: 3 },
     ],
   },
   {
@@ -357,10 +357,10 @@ const CARDS: Card[] = [
   },
   {
     label: "CU host sitDesk / lady handsCheeks",
-    cam: { pos: [0, 1.32, 2.2], look: [0, 1.27, 0], fov: 40 },
+    cam: { pos: [0, 1.25, 2.8], look: [0, 1.2, 0], fov: 40 },
     chars: [
-      { char: "host", pose: "sitDesk", expr: "listening", facing: 0, x: -0.32, seat: 0.47, table: 0.76, res: 3 },
-      { char: "lady", pose: "handsCheeks", expr: "gasp", facing: 0, x: 0.34, res: 3 },
+      { char: "host", pose: "sitDesk", expr: "listening", facing: 0, x: -0.4, seat: 0.47, table: 0.76, res: 3 },
+      { char: "lady", pose: "handsCheeks", expr: "gasp", facing: 0, x: 0.42, res: 3 },
     ],
   },
   {
@@ -441,9 +441,9 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
         c.table ? (
           <mesh
             key={`tb${i}`}
-            position={[c.x + (c.facing === 0 ? 0 : c.facing * (c.seat ? 0.45 : 0.42)), c.table / 2, (c.z ?? 0) + (c.facing === 0 ? 0.5 : -0.05)]}
+            position={[c.x + (c.facing === 0 ? 0 : c.facing * (c.seat ? 0.45 : 0.42)), c.table / 2, (c.z ?? 0) + (c.facing === 0 ? (c.seat ? 0.5 : 0.3) : -0.05)]}
           >
-            <boxGeometry args={[c.facing === 0 ? 0.9 : 0.4, c.table, c.facing === 0 ? 0.3 : 0.6]} />
+            <boxGeometry args={[c.facing === 0 ? (c.seat ? 0.9 : 0.55) : 0.4, c.table, c.facing === 0 ? 0.25 : 0.6]} />
             <meshStandardMaterial color="#7a4e32" />
           </mesh>
         ) : null,

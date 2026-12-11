@@ -1100,9 +1100,10 @@ const drawHead = (a: HeadArgs) => {
     const circ: [number, number, number][] = [];
     const n = 14;
     for (let i = 0; i <= n; i++) {
-      const ang = Math.PI * (-0.06 + (1.12 * i) / n);
+      // keep the top of the ring below the eyes (the glasses must show twinkly eyes)
+      const ang = Math.PI * (0.03 + (0.94 * i) / n);
       const x = fx * 0.55 + Math.cos(ang) * 0.47 * W * (1 - 0.1 * at);
-      const y = 0.1 * H + Math.sin(ang) * 0.47 * H;
+      const y = 0.17 * H + Math.sin(ang) * 0.42 * H;
       if (at > 0.3 && x * s < -0.24 * W) continue;
       circ.push([x, y, (0.12 + 0.025 * Math.sin(i * 2.3)) * W]);
     }
@@ -1444,7 +1445,7 @@ const drawHead = (a: HeadArgs) => {
       ctx.rotate(0.25 * Math.sin(frame * 0.3));
       drawTwinkle(pen, 0, 0, 0.11 * W * (0.6 + 0.4 * g));
       ctx.restore();
-      pen.recordGlow(gx, gy, 0.09 * W * g, 0.09 * W * g);
+      pen.recordGlow(gx, gy, 0.028 * W * g, 0.028 * W * g);
     }
   }
 };
@@ -2346,13 +2347,14 @@ const drawPeteyHair = (a: HeadArgs, fx: number) => {
     pen.shape(p, hair, { shade: hairSh, sh: W * 0.04, ink });
   };
   const sideburn = () => {
-    const p = poly([
-      [-s * 0.27 * W, -0.32 * H],
-      [-s * 0.18 * W, -0.3 * H],
-      [-s * 0.19 * W, -0.04 * H],
-      [-s * 0.23 * W, -0.02 * H],
-    ]);
-    pen.shape(p, hair, { ink: ink * 0.8, heavy: 0.4 });
+    // tapered sideburn in front of the ear
+    const p = new Path2D();
+    p.moveTo(-s * 0.29 * W, -0.34 * H);
+    p.lineTo(-s * 0.17 * W, -0.34 * H);
+    p.quadraticCurveTo(-s * 0.18 * W, -0.2 * H, -s * 0.215 * W, -0.11 * H);
+    p.quadraticCurveTo(-s * 0.25 * W, -0.16 * H, -s * 0.27 * W, -0.3 * H);
+    p.closePath();
+    pen.shape(p, hair, { ink: ink * 0.6, heavy: 0.3 });
   };
   const tuft = (x: number, dir: number, k: number) => {
     pen.blob(
@@ -2533,14 +2535,18 @@ const drawPeteyHair = (a: HeadArgs, fx: number) => {
     ctx.restore();
   } else if (ch === "randi" || ch === "grandpa") {
     // bald crown, fluffy white hair at the sides
-    const big = ch === "randi" ? 1.2 : 1.1;
+    const big = ch === "randi" ? 0.9 : 0.82;
+    // tufts sit low, around the ears (not up by the crown)
+    ctx.save();
+    ctx.translate(0, 0.08 * H);
     if (side) {
       tuft(-s * 0.5 * W, -s, 1.3 * big);
-      pen.blob([[-s * 0.46 * W, 0.12 * H, 0.08 * W], [-s * 0.42 * W, -0.32 * H, 0.08 * W]], hair, { ink });
+      pen.blob([[-s * 0.46 * W, 0.06 * H, 0.07 * W], [-s * 0.44 * W, -0.3 * H, 0.06 * W]], hair, { ink });
     } else {
-      tuft(-0.5 * W, -1, big);
-      tuft(0.5 * W, 1, big);
+      tuft(-0.49 * W, -1, big);
+      tuft(0.49 * W, 1, big);
     }
+    ctx.restore();
     crownShine();
     if (ch === "grandpa") {
       pen.quad([-0.04 * W + fx * 0.3, -0.5 * H], [0.04 * W + fx * 0.3, -0.64 * H], [0.12 * W + fx * 0.3, -0.58 * H], 2.6);
@@ -2646,7 +2652,7 @@ const drawBackHair = (a: HeadArgs) => {
     const circ: [number, number, number][] = [];
     for (let i = 0; i <= 12; i++) {
       const a = Math.PI * (i / 12);
-      circ.push([-Math.cos(a) * 0.46 * W, -0.1 * H + Math.sin(a) * 0.26 * H, (0.08 + 0.014 * Math.sin(a * 3)) * W]);
+      circ.push([-Math.cos(a) * 0.45 * W, -0.04 * H + Math.sin(a) * 0.22 * H, (0.062 + 0.012 * Math.sin(a * 3)) * W]);
     }
     pen.blob(circ, hair, { shade: hairSh, sh: 4, ink });
     if (ch === "randi") {

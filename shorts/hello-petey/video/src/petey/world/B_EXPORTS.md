@@ -33,7 +33,7 @@ Studio: React.FC<{ variant: "talk" | "infomercial"; frame: number; sparkle?: num
   - The gap throws a haze shaft and a spill on the floor.
   - The left side has fly ropes, sandbags and a blue clip work light. On the right are CRUSADE AUDIO road cases, cable coils and a little shaded bulb. The coat rack sits off to the left.
   - The desk: a wooden folding table holding:
-    - a "VOX-TX 40" transmitter with a backlit VU meter whose needle dances, an amber LED reading "39.17" (MHz, the real frequency), an HDR ON AIR lamp and a telescopic antenna;
+    - a "VOX-TX 40" transmitter with a backlit VU meter whose needle dances, an amber LED reading "88.88" (generic channel digits), an HDR ON AIR lamp and a telescopic antenna;
     - the mic stand, with the cord running to the transmitter jack;
     - a prayer-card stack and loose cards;
     - a yellow highlighter;
@@ -125,7 +125,7 @@ export const STUDIO: Anchors = {
 | s22 talk (1132-1200) | [0.55,1.42,4.3]→[0.5,1.4,4.0], look [-0.16,1.12,-0.7], fov 36 | Host at `hostSeat` (sitDesk, facing 1, seatHeight 0.5); Randi at `guestSeat` (holdTape, facing -1, seatHeight 0.46). The skyline and ON AIR fill the top third. |
 | s28 infomercial (1500-1590) | [0.06,1.52,3.05]→[0.06,1.5,2.8], look [0.02,1.36,-0.5], fov 40 | Popoff at `infoStand` (sellWater, facing 0). The pyramid is screen-left, the hero bottle screen-right, and CALL NOW! sits above-right of his head. `sparkle = f<1546 ? 0.15 : max(0.15, 1 - smooth((f-1546)/40)*0.6)`. |
 | s30 dark whisper (1686-1782) | [-0.36,1.12,1.65]→[-0.33,1.11,1.45], look [0,1.04,-0.55], fov 24 | `dark`. Elizabeth whisperMic, `chairSit`. Bright magenta/gold gap behind her right side (rim source), lamp motes, LED + ON AIR in the foreground. |
-| s31 hero push (1782-1905) | [-0.04,1.24,1.5]→[-0.08,1.14,1.2] (smooth), look [-0.14,0.86,-0.06], fov 34 | `hero`, `onBlink` (lamp is lit at f1784). Transmitter (VU, 39.17, ON AIR) and stand mic fill the lower ~55 %. The top ~40 % is black with drifting motes, ready for the end card. |
+| s31 hero push (1782-1905) | [-0.04,1.24,1.5]→[-0.08,1.14,1.2] (smooth), look [-0.14,0.86,-0.06], fov 34 | `hero`, `onBlink` (lamp is lit at f1784). Transmitter (VU, LED, ON AIR) and stand mic fill the lower ~55 %. The top ~40 % is black with drifting motes, ready for the end card. |
 | spare: backstage wide | [0.25,1.6,3.4], look [0.05,1.25,-1.0], fov 50 | any variant |
 | spare: transmitter CU | BACK.transmitter + [0.12,0.12,0.42], look BACK.transmitter, fov 36 | |
 | spare: talk wide / infomercial wide | [0,1.7,5.4] look [-0.1,1.45,-1.0] fov 50 / [0,1.5,4.2] look [0,1.3,-1.0] fov 50 | |
@@ -143,7 +143,7 @@ export const STUDIO: Anchors = {
 World B delivered two sets.
 - **`Backstage`** (`work`/`dark`/`hero`, `onBlink`, optional `micInStand`):
   - wine velvet curtains with a glowing magenta-gold gap, plus fly ropes, sandbags, road cases and cables;
-  - a hero desk with a VOX-TX transmitter (dancing VU needle, LED "39.17", blinking HDR ON AIR lamp, antenna), a stand mic with its cord, prayer cards, a brass gooseneck lamp and a steaming mug;
+  - a hero desk with a VOX-TX transmitter (dancing VU needle, LED "88.88", blinking HDR ON AIR lamp, antenna), a stand mic with its cord, prayer cards, a brass gooseneck lamp and a steaming mug;
   - in `hero`, a spot with a visible cone and motes, and a black top for the end card.
 - **`Studio`** (`talk`/`infomercial`, `sparkle`):
   - `talk`: a generic late-night set with a twinkling skyline translight and an ON AIR lightbox;

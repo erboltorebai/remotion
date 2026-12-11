@@ -17,7 +17,7 @@ A hit tied to a word starts 1 frame before the word. The radio squelches start 2
 `video/public/audio/mix_music.wav` and `mix_nomusic.wav`:
 - 48 kHz, stereo, 24-bit, exactly 63.500 s (3,048,000 samples).
 - True peak -1.1 dBTP.
-- **-16.2 / -16.0 LUFS integrated** (LRA 8.6 / 9.2 LU).
+- **-16.2 / -16.0 LUFS integrated** (LRA 8.6 / 9.1 LU).
 
 The voice (`voice.mp3`) starts at 0.200 s. It is only resampled to 48 kHz and placed in the centre (L = R). Its only change is one master gain of -0.75 dB. `check.py` proves this: final mix − gain·voice = the added background, with a residual of -137 dBFS.
 

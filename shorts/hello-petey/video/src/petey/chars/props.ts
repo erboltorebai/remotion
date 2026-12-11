@@ -1027,10 +1027,11 @@ const briefcase = (pen: Pen, x: number, y: number, s: number, sq: number, view: 
   }
   pen.shape(body, leather, { shade: leatherSh, sh: 4, ink: 4.6 });
   latch(x - W * 0.42, y - T * 0.55, open > 0 ? Math.min(1, open * 4) * M(0.01) : 0);
-  const th = Math.min(1, open) * 1.75;
+  // lid swings up from the far end and leans back toward the face (inside faces the character)
+  const th = Math.min(1, open) * 1.3;
   c.save();
   c.translate(x + W / 2, y - T);
-  c.rotate(-th);
+  c.rotate(th);
   // in rotated space the lid lies along -x
   pen.shape(roundRect(-W, -M(0.03) * s, W, M(0.03) * s, 4), leather, { shade: leatherSh, sh: 2, ink: 4.2 });
   if (open > 0.3) pen.fill(roundRect(-W + 6, -2, W - 12, 4, 2), rgba("#7cf08a", 0.85));
@@ -1137,7 +1138,7 @@ const earpieceHeld = (pen: Pen, x: number, y: number, s: number, glint: number, 
     c.rotate(0.3 * Math.sin(frame * 0.3));
     drawTwinkle(pen, 0, 0, M(0.034) * s * (0.6 + 0.4 * g));
     c.restore();
-    pen.recordGlow(gx, gy, M(0.03) * s * g, M(0.03) * s * g);
+    pen.recordGlow(gx, gy, M(0.01) * s * g, M(0.01) * s * g);
   }
 };
 

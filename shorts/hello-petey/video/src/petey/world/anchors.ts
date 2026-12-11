@@ -85,3 +85,29 @@ export const STAGE: Anchors = {
 
 /** Floor points that must stay free of crowd cards (0.55 m radius) plus the seats next to the heroes. */
 export const HERO_SEATS: V3[] = [STAGE.ladySeat, STAGE.ladyStand, STAGE.grandpaStand, STAGE.grandpaSeat, STAGE.randiSeat, STAGE.randiNeighbor, STAGE.randiFront];
+
+// ---------------------------------------------------------------- World B sets (values owned by World B,
+// re-exported from its files so they never drift; docs copied from B_EXPORTS.md).
+/**
+ * BACK = Backstage (floor y=0; folding table centred on the origin; curtain plane z~-1.55 behind, stage beyond; open toward +Z).
+ * - chairSit:    floor under Elizabeth's folding chair behind the table, facing +Z. Seat height 0.46. The table (top 0.72) hides her legs: frontOffset 0.
+ * - tableTop:    centre of the table top (y=0.72).
+ * - mic:         centre of the mic's ball grille when it sits in the desk stand (hero aim point).
+ * - transmitter: centre of the transmitter front panel. onAir: the ON AIR lamp lens. antennaTip: antenna tip (radio rings).
+ * - cards:       top of the prayer-card stack.
+ * - lamp:        gooseneck shade mouth (info; keep cameras at x <= 0 or it intrudes from the right).
+ * - curtainGap:  centre of the glowing gap at y=1.6, on the curtain plane.
+ * - chairHero:   floor point of the pushed-back empty chair in "hero" (info).
+ */
+export { BACK_ANCHORS as BACK } from "./Backstage";
+/**
+ * STUDIO (floor y=0, open toward +Z). talk: desk screen-left, guest chair screen-right, skyline behind.
+ * - hostSeat:   floor under the host chair behind the desk. Seat 0.5. Desk (top 0.78) hides his legs: frontOffset 0. facing 1.
+ * - guestSeat:  floor under the guest armchair, angled toward the host. Seat 0.46. facing -1.
+ * - desk:       desk top centre (y=0.78).  onAir: ON AIR lightbox centre (info).
+ * infomercial:
+ * - infoStand:  floor where Popoff stands behind the counter (faces +Z; the 0.88 m counter hides his legs).
+ * - heroBottle: base of the big hero bottle on its pedestal (bottle 0.36 m tall).
+ * - counterTop: counter top centre (y=0.88).  phone / callNow: info.
+ */
+export { STUDIO_ANCHORS as STUDIO } from "./Studio";

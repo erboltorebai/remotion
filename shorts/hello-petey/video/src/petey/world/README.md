@@ -1,165 +1,80 @@
-# World sets (`src/robber/world/`): "The Invisible Robber"
+# World sets (`src/petey/world/`): "Hello, Petey"
 
 ## Files
-- **World A:**
-  - Sets: `Apartment.tsx`, `Bank.tsx`, `BankStreet.tsx`.
-  - Helpers: `BridgeA.tsx` (the yellow arch bridge, river and hills), `propsA.tsx` (SecurityCamera, CRT, VCR, LavaLamp, PoliceCar, Sedan90, stanchions, plants, kitchen lemons), `paintA.ts` (textures).
-- **World B:** `PoliceRoom.tsx`, `Office.tsx`, `lemonProps.tsx`, `paintB.ts`, `PreviewB.tsx`. See `B_EXPORTS.md`.
-- **Shared toolkit:** `toon.tsx`, `paint.ts`, `props.tsx` (plus `paintHome.ts` for `plaidTex`; `homeProps.tsx` is a leftover and unused).
-- **Wiring:** `index.ts` (all exports), `anchors.ts`, `tint.ts`.
-- **Preview:** `Preview.tsx` is comp `WorldPreview`.
-  - It shows every set at its shot-list frames from `timing.ts`, with the cameras below, stand-ins and BloomPass 0.55.
-  - Insert frames show spare angles.
+- **World A (crusade hall):** `Stage.tsx` (set), `crowdA.tsx` (painted 2D crowd + seat layout), `propsA.tsx` (Beam, ParCan, Truss, Bulbs, FoldingChairs, **Podium**, FlowerUrn, Palm, SpeakerStack, Organ, ChoirRiser, WorkLight, ExitSign, `useFontsReady`), `paintA.ts` (textures: crowd atlas, banner, tinsel, carpets, mic flags, litter...).
+- **World B:** `Backstage.tsx`, `Studio.tsx`, `propsB.tsx`, `texB.ts`, `PreviewB.tsx`. See `B_EXPORTS.md`.
+- **Shared toolkit:** `toon.tsx`, `paint.ts`, `props.tsx`.
+- **Wiring:** `index.ts` (all exports), `anchors.ts` (`STAGE`, `HALL`, `BACK`, `STUDIO`), `tint.ts` (`setTint`, `mixTint`).
+- **Preview:** `Preview.tsx` = comp `WorldPreview` (render via `_entryA.tsx`): every stage shot of `timing.ts` with the cameras below, stand-ins and BloomPass 0.55; non-stage shots show spare hall angles.
 
 ## API
 ```ts
-Apartment{ variant: "day"|"night", frame, policeLights?, mirrorCam?, doorOpen?: 0..1 /* default policeLights?1:0 */ }
-Bank{ variant: "bank1"|"bank2", frame }
-BankStreet{ variant: "bank1"|"bank2", frame }
-PoliceRoom{ frame, tvOn?, spotlight? }   Office{ frame }   Lemon{ p, rotY?, scale?, leaf?, glint?, glintSpin? }
-APT, BANK, BANKST, POLICE, OFFICE anchors; setTint(set, variant?); aptPoliceTint(frame); policeFlash(frame) -> {red, blue}
+Stage{ variant: "show"|"empty"|"dark", frame, godRay?: 0..1, spot?: {target: V3 /* floor point */, on: 0..1} | null,
+       crowdCheer?: 0..1, lightsOff?: 0..4 /* "empty" */, hide?: string[] /* crowd ids */ }
+Podium{ p: V3 /* STAGE.podium */, rotY?, frame?, flashes?: 0..1 /* press camera flashes */ }
+crowdIdsNear(p, r) -> string[]   // ids for `hide` (e.g. around a camera that sits in the seats)
+SEATS                            // every seat {id, p, balcony, row}; id "r{row}s{n}" / "b{row}s{n}"
+setTint("stage", "show"|"crowd"|"back"|"spot"|"god"|"empty"|"dark"); mixTint(a, b, t)
 ```
+- **show:** packed hall (~1,600 crowd cards on 28 floor/riser rows + an 8-row balcony), tinsel backdrop with sequin twinkles and a chasing bulb sunburst, "Miracle Crusade" gold-script banner in a chasing marquee, "HEALING NIGHT · 1986" chrome sign with neon frame, three trusses + side towers of HDR PAR cans with volumetric beams, ballyhoo beams sweeping the crowd, haze, palms, flower urns, choir riser with empty robes, organ, PA stacks, red runway with footlights.
+- **Crowd:** fronts (faces) toward the stage, backs of heads dark with a magenta rim toward the back of the hall. `crowdCheer`: per-person thresholds raise arms, stand, then jump (> 0.6). ~7 % have arms up always. Hero seats are empty.
+- **empty:** no crowd, chairs askew and ~7 % knocked over, litter + prayer cards, sagging banner, cold hanging work lights. `lightsOff` banks: ≥1 bulbs/sunburst/marquee/footlights, ≥2 back truss, ≥3 side towers, 4 front key (fractions fade).
+- **dark:** near black: exit signs, aisle step lights, faint haze. Use with `spot` on `STAGE.center`.
+- `spot`: cone from `STAGE.spotOrigin` (flare on the balcony), pool at target, real spot light, crowd within 2 m brightened.
+- `godRay`: double cone from `STAGE.rig` to centre, dust motes, floor pool, warm light.
 
-**Apartment**
-- Layout:
-  - Kitchen on the left: an L counter with a range, a red kettle, yellow-green 70s tiles, and an almond fridge with a "BE INVISIBLE" note.
-  - The island holds the lemon station: cutting board, lemon halves, juicer, bowl of lemons and a glass of juice.
-  - The sink and a mirror cabinet with three Hollywood globe bulbs are on the left wall.
-  - Living area on the right: wood panelling, a saggy plaid couch, a coffee table with pizza, a CRT with rabbit ears on a stand with a VCR blinking 12:00, a lava lamp, and posters (lemon "BE COOL", SLAM!, BELIEVE, THE SQUEEZE).
-- The ceiling lamp is the hero prop: a frosted HDR glass bowl with a brass finial and a couple of dead bugs inside.
-- The back wall has the front door and a blinds window. Outside are a walkway, an upper walkway, the parking lot and a far apartment block.
-- `day`: sun stripes through the blinds; the TV shows a game show.
-- `night`: warm lamp, TV static, a lit porch light and a street lamp in the lot.
-- `policeLights`: deterministic red/blue strobes (16-frame double flash).
-  - The lights wash the facade and spill inside.
-  - Two cruisers with HDR lightbars park in the lot. One is framed by the open door.
-- `mirrorCam` hides the mirror cabinet, so a camera can sit on the wall and look out at him.
-
-**Bank**
-- A marble checker floor, a teller line with glass windows and brass, TELLER 1/2 and CLOSED placards with NEXT lamps, and beige terminals.
-- A round vault door stands ajar behind the tellers. The big Roman-numeral clock is on the back wall, with the name plaque above it.
-- The lobby has stanchions with velvet ropes, deposit-slip stands, fluted columns, globe pendants, plants, a bench, a NEW ACCOUNTS desk, and posters (FREE CHECKING, rates board, HOME LOANS).
-- The front glass doors show a painted sunny street outside.
-- HERO: a boxy beige CCTV camera on a wall bracket.
-  - It sits high on the left wall near the teller line. It has a sun hood, a blue stripe and a blinking HDR REC LED.
-  - A yellow "SMILE! YOU'RE ON CAMERA" sign hangs below it, and the "THREE RIVERS SAVINGS" plaque is right beside it.
-- `bank2` is ALLEGHENY TRUST: blush/navy, light oak, chrome, blue rope. The vault, columns, plants, desk and posters are moved.
-
-**BankStreet**
-- A limestone bank with fluted columns, a pediment, steps, brass globe lamps, a flag and the name carved in the frieze.
-- West of the bank: brick shops (VIDEO RENTAL, DINER, HARDWARE). The street has 90s sedans, a newspaper box, a payphone, a mailbox, a hydrant and street lamps.
-- East of the bank: a riverfront plaza with a railing.
-- In the background, a yellow steel through-arch bridge spans a river, with green hills and little houses behind it. Look east (+X).
-- `bank2` is ALLEGHENY TRUST: rosy granite with pilasters, a flat attic with a clock and a navy awning. The shops become PHARMACY and BAKERY.
-
-## Anchors [x, y, z] (details in `anchors.ts`)
-
-**APT** (floor 0, ceiling 2.6, back wall z=-2.6)
+## Anchors `STAGE` [x, y, z] (details in `anchors.ts`; seat height `HALL.SEAT_H` = 0.45)
 
 | Anchor | Value | Note |
 |---|---|---|
-| counter | [-1.65,.92,-.45] | island top |
-| cookStand | [-1.65,0,-1.3] | behind the island, faces +Z |
-| mirrorStand | [-2.6,0,-1.15] | faces -X |
-| mirror | [-3.5,1.6,-1.15] | |
-| couchSit | [2.95,0,-1.0] | faces -X; seat 0.44 |
-| tv | [1.82,.85,-1.86] | |
-| door | [.35,0,-2.2] | |
-| doorOutside | [.35,0,-3.7] | |
-| ceilingLamp | [.9,2.25,-.4] | |
-| selfieStand | [.35,0,-.4] | face +1; the lamp is ahead and above |
-| policeCar | [.6,-.15,-7.6] | |
+| center | [0,1,-2.5] | Popoff's mark, stage floor y 1.0 |
+| stageFront | [0,1,2.3] | runway tip; steps down to the floor |
+| apron | [0,1,-0.15] | main deck front edge |
+| podium / podiumStand | [0,1,-0.9] / [0,1,-1.48] | speaker faces +Z |
+| ladySeat | [-1.3,0,6.6] | row 3 left aisle seat (+0.45) |
+| ladyStand | [-0.66,0,6.6] | in the centre aisle |
+| grandpaStand / grandpaSeat | [0.62,0,8.6] / [1.3,0,8.6] | row 5, aisle; his empty chair |
+| randiSeat | [1.3,3,31.6] | back row 28 on the risers (+0.45) |
+| randiNeighbor / randiFront | [1.86,3,31.6] / [1.3,2.7,30.6] | kept empty |
+| spotOrigin | [-4,7.9,26.4] | follow-spot lens on the balcony |
+| rig | [0,10.4,-2.5] | god-ray source |
+| aisle | [0,0,5.1] | centre aisle, row 1 |
 
-**BANK**
-
-| Anchor | Value | Note |
-|---|---|---|
-| entrance | [0,0,3.9] | |
-| lobbyStand | [-3.33,0,-.51] | |
-| cctv | [-4.529,3.23,-2.338] | lens |
-| cctvMount | [-5.2,3.6,-2.6] | |
-| teller | [-.4,0,-4.25] | |
-| tellerFront | [-.4,0,-2.7] | |
-| counterTop | [-.4,1.12,-3.55] | |
-| clock | [-.4,3.75,-5.35] | |
-
-**BANKST**
-
-| Anchor | Value | Note |
-|---|---|---|
-| door | [0,.45,.45] | landing |
-| walkFrom | [8.5,0,3.4] | east; walk toward -X |
-| walkTo | [.6,0,2.6] | foot of the steps |
-| steps | [0,0,2.15] | |
-| stepTop | [0,.45,.95] | |
-| bridge | [128,33,-25] | arch apex |
-
-**POLICE / OFFICE**: World B's values, re-exported. See `B_EXPORTS.md`.
+`BACK` / `STUDIO`: World B's values, re-exported (see `B_EXPORTS.md`).
 
 ## Recommended cameras (pos → look, fov; `a→b` = move over the shot)
 
-| Shot | Camera |
-|---|---|
-| s01 bank enter | [-1.7,1.45,-.9]→[-1.5,1.42,-.5], look [-.2,1.3,4.6], fov 45 (walk entrance → [-.9,0,1.6] → lobbyStand) |
-| s02/s16 CCTV POV | pos BANK.cctv, look lobbyStand+[0,1.2,0], fov 58-60 (pitch ~38°) |
-| s03/s04 face CU, bank | [-3.05,1.52,1.25]→[-3.12,1.52,1.0], look lobbyStand+[0,1.45,0], fov 34 |
-| s15 low angle (CCTV upper-left, him right) | [-3.4,.32,2.05]→[-3.38,.34,1.9], look [-3.8,1.55,-1.05], fov 52 |
-| s05 kitchen (lemons in the foreground) | [-1.5,1.62,2.1]→[-1.55,1.6,1.85], look [-1.65,1.3,-1.1], fov 40 |
-| s06 genius push | [-1.55,1.6,1.8]→[-1.6,1.55,1.2], look [-1.65,1.42,-1.3], fov 40 |
-| s08 mirror POV (`mirrorCam`) | [-3.45,1.58,-1.15], look [-2.6,1.48,-1.15], fov 50 (couch and posters behind) |
-| s08 mirror 3/4 | [-1.15,1.55,.95], look [-3.0,1.42,-1.3], fov 42 (facing -1) |
-| s09 Polaroid pickup | [.25,1.45,2.3], look [.4,1.3,-.4], fov 42 |
-| s10 selfie front | [.45,1.25,1.75], look [.55,1.6,-.4], fov 50 (lamp at top) |
-| s11 lamp from below (Polaroid reference) | [.55,1.45,-.25], look APT.ceilingLamp, fov 40 |
-| s12 side angle, aim at the lamp | [.75,1.3,2.7] → (f746) [.7,1.45,1.7], look [.7,1.62,-.4]→[.62,1.75,-.4], fov 48→42 (facing +1) |
-| s13 shrug | [.45,1.42,1.95], look [.35,1.22,-.4], fov 40 |
-| s14 street, bridge behind | [-4.6,1.35,6.6]→[-4.3,1.35,6.4], look [9,3.4,-.5], fov 46 |
-| s17 bank2 skip out | [-3.2,1.3,5.6], look [4,2.6,.6], fov 46 (door → [-1.6,0,3.4]) |
-| bridge establishing | [24,2.2,4], look [128,16,-25], fov 40 |
-| s19 arrest, inside | [1.9,1.4,2.8], look [.3,1.1,-3.0], fov 45 (`night`, `policeLights`) |
-| s19 arrest, from the lot | [-2.4,1.75,-11.6], look [.35,1.25,-3.3], fov 40 |
-| s20-s26 | World B cameras (`B_EXPORTS.md`), also in WorldPreview f1163-1785 |
-
-## setTint
-
-| Set | Variant | Colour |
+| Shot | Camera | Stage props |
 |---|---|---|
-| apartment | day (default) | #fff0dc |
-| apartment | kitchen | #fff3e0 |
-| apartment | mirror | #fff6e6 |
-| apartment | night | #ffd6a6 |
-| apartment | police | #c9bde6 (or `aptPoliceTint(frame)` to strobe in sync) |
-| apartment | outside | #b9b4e0 |
-| bank | bank1 (default) | #fff5e6 |
-| bank | bank2 | #f5f6ff |
-| bank | cctv | #f2f2ea |
-| bankStreet | bank1 / bank2 | #fff3dc |
-| police | normal (default) | #f0e2c6 |
-| police | spotlight | #ffe2b0 |
-| police | tv | #d3def5 |
-| office | default | #ffe3c0 |
+| s01 hero wide | [1.4,5.2,26.5]→[1.1,4.8,23.5], look [0,4.6,-4], fov 48 | show, crowdCheer .55, Popoff at center armsUp |
+| s02 / s29 MCU front | [0.15,2.55,0.9] (s29: [0.15,2.55,1.3]→[0.1,2.55,0.5]), look center+[0,1.45,0], fov 30 | show |
+| s03 over shoulder → lady | [1.0,2.75,0.5], look ladySeat+[0,1,0], fov 40 | Popoff at stageFront; spot on ladySeat from f66 |
+| s04 CU receive | [0.1,2.75,-1.15], look center+[0,1.6,0], fov 28 | godRay ~0.35 |
+| s05 over shoulder, lady stands | [0.75,2.6,0.7], look ladyStand+[0,1.15,0], fov 32 | spot on ladyStand |
+| s06 strut | [-3,2,7.4]→[-2,2,6.8], look [0,2.3,-2], fov 42 | Popoff x -3→3 at z -1.6 |
+| s07 low angle god-ray | [0.7,1.3,1.7], look [0,4.6,-2.5], fov 50 | godRay = smooth((f-280)/8) |
+| s08 super wide | [2.5,12.2,33.6]→[2.2,11.8,32.6], look [0,1.6,0], fov 50 | crowdCheer .45 |
+| s09 behind Popoff | [-1.3,2.9,0.1], look grandpaStand+[0.6,1,0], fov 44 | spot target sweeps [7,0,16] → near grandpa |
+| s10 grandpa in spot | [-0.7,2.55,2.4], look grandpaStand+[0,1.1,0], fov 30 | spot on grandpaStand |
+| s11 crowd wild | [0.3,2.1,3.3], look [0,2.6,14], fov 56 | crowdCheer 1 (+ spot) |
+| s12 Randi, stage behind | [1.75,4.75,34.4]→[1.6,4.65,33.6], look [0.6,3.9,18], fov 40 | crowdCheer .8; Randi facing -1 |
+| s13 / s17 Randi CU | [1.55,4.35,33.4] (s17 [1.6,4.45,33.3]), look randiSeat+[0,1,0], fov 30 (s17 34→27) | |
+| s14 binocular POV | [1.25,4.3,31], look center+[0,1.62,0], fov 4.6→2.0 | Popoff facing ±1 |
+| s15 briefcase | [1.15,4.85,33.8], look randiSeat+[-0.1,0.5,-2.6], fov 40 | |
+| s21 CU ear (3/4) | [-0.55,2.75,-0.85], look center+[0,1.6,0], fov 26 | |
+| s24 podium | [0.7,2.15,2.7], look podiumStand+[0,1.35,0], fov 38 | `<Podium p={STAGE.podium} flashes={1}/>` |
+| s25 podium closer | [0.25,2.5,0.75], look podiumStand+[0,1.48,0], fov 30 | flashes .6 |
+| s26 empty hall | [-0.7,1.55,14.5]→[-0.6,1.5,13.5], look [0,2.3,-2.5], fov 40 | empty, lightsOff = clunks passed (1433/41/49/57) |
+| s27 dark + spot | [0,2.3,13], look [0,2.6,-2.5], fov 40 | dark, spot on center from f1476 |
+
+Use `res={3}` for character CUs. Tints: Popoff on stage `stage:show`, in god-ray `stage:god`; lady/grandpa `stage:crowd` → `mixTint(…, stage:spot, on)`; Randi `stage:back`; s26 `stage:empty`; s27 `stage:spot`.
 
 ## Caveats
+- Cameras inside the seating block see huge crowd cards: pass `hide={crowdIdsNear(camPos, 1.2)}`.
+- Character cards are billboards: behind-Randi cameras (s12-s17) show him from the front; use facing -1/±1.
+- Fonts (Caveat, Nunito) load with delayRender; the banner draws after they load.
+- No shadow maps in the hall (performance); toon lights + pools only. Far plane ≥ 60 m.
+- Additive beams fade within 3 m of the camera; do not park a camera inside the god-ray.
 
-**Shadows and lighting**
-- One shadow light per set:
-  - Apartment `day`: sun through the blinds.
-  - Apartment `night`: the lamp (point light).
-  - Bank: sun through the front glass.
-  - Street: the sun, ±22 m around the bank.
-- The vista (bridge, river, hills) never casts shadows.
-
-**Character cards**
-- Cards are Y-axis billboards. The CCTV POV pitches down about 38°, so the card looks slightly foreshortened.
-- The low-angle shot uses an off-axis camera. With an on-axis camera, his head hides the CCTV.
-
-**Framing**
-- In the s19 inside shot the lamp bowl crowds the top of the frame. Lower the look point, or raise the camera above the lamp, if needed.
-- The bank's left plant sits in the s15 foreground. It is intentional depth.
-
-**Street**
-- The bridge sits about 130 m away, and the hills up to about 370 m. Keep the camera far plane at 400 m or more.
-- `walkFrom` is EAST of the bank. He struts toward a camera that looks east, with the bridge behind him.
-
-**Naming**
-- `propsA` has its own kitchen `LemonHalf`. `index.ts` exports World B's `Lemon` and `LemonHalf` as the hero lemons.
+## Summary
+World A: `Stage` (show/empty/dark; godRay, spot, crowdCheer, lightsOff, hide) — 80s crusade arena with HDR PAR beams, haze, tinsel/sunburst backdrop, "Miracle Crusade" marquee banner, ~1,600 painted crowd cards (fronts lit, rim-lit backs, deterministic sway/cheer/jump; hero seats empty), runway, palms, urns, choir, organ, PA, risers + balcony. `Podium` (7 flagged press mics: KTV, WNEWS, CH 7…, optional flashes). Anchors `STAGE` (center, stageFront, apron, podium, podiumStand, ladySeat, ladyStand, grandpaStand/Seat, randiSeat, randiNeighbor, randiFront, spotOrigin, rig, aisle), `HALL`, seat height 0.45. Tints `stage:show|crowd|back|spot|god|empty|dark` plus World B's `backstage:*`/`studio:*`; World B's `Backstage`, `Studio`, props, `BACK`, `STUDIO` wired into `index.ts`. Cameras for every stage shot are above; `WorldPreview` via `_entryA.tsx`. Caveats: hide crowd near in-seat cameras with `crowdIdsNear`; billboard cheat for behind-Randi shots; no shadow maps in the hall. Old robber sets deleted.
