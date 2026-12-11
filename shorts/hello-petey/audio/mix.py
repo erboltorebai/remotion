@@ -1,6 +1,8 @@
-"""Final mix for "The Invisible Robber": voice (unchanged, centre) + SFX beds/spots + ducked heist-comedy score.
+"""Final mix for "Hello, Petey": voice (unchanged, centre) + SFX beds/spots + the ducked score.
 
-Outputs (48 kHz, stereo, 24-bit PCM, exactly 59.500 s, -14 LUFS integrated, TP <= -1 dBTP):
+Outputs (48 kHz, stereo, 24-bit PCM, exactly 63.500 s = 3,048,000 samples, target -14 LUFS integrated,
+TP <= -1 dBTP). The voice gets ONE gain only; the master gain is capped so the voice's own true peak stays
+under the ceiling (the voice file is peak-normalised, so this cap can bind before -14 LUFS is reached).
   video/public/audio/mix_music.wav
   video/public/audio/mix_nomusic.wav
 Stems at mix level: audio/stems/mix_*.wav
@@ -12,12 +14,13 @@ import numpy as np
 from scipy import ndimage, signal
 
 from common import (
-    BUILD, N, PUBLIC_AUDIO, REF_LUFS, SR, STEMS, VOICE_OFFSET_S, bp, db, integrated_lufs, peak_eq, read, secs,
-    undb, write,
+    BUILD, N, PHRASES, PUBLIC_AUDIO, REF_LUFS, SR, STEMS, VOICE_OFFSET_S, bp, db, integrated_lufs, peak_eq, read,
+    secs, undb, write,
 )
 
 TARGET_LUFS = -14.0
-TP_CEIL_DB = -1.1  # limiter ceiling (true peak, 4x oversampled) -> under -1 dBTP; the voice itself peaks here
+TP_CEIL_DB = -1.1  # limiter ceiling (true peak, 4x oversampled) -> under -1 dBTP
+VOICE_TP_MAX = -1.1  # the master gain may not push the (untouched) voice above this true peak
 
 # ------------------------------------------------------------------ load
 voice_mp3 = os.path.join(PUBLIC_AUDIO, "voice.mp3")
@@ -62,18 +65,13 @@ BED_DUCK_DB = -3.0
 music_duck = undb(MUSIC_DUCK_DB * duck_ctrl)
 bed_duck = undb(BED_DUCK_DB * duck_ctrl)
 
-PHRASES = [  # from video/src/robber/timing.ts (seconds, voice offset included)
-    (0.2, 3.27), (3.65, 4.79), (6.88, 8.2), (8.62, 11.13), (11.56, 13.21), (14.06, 17.19), (17.5, 18.34),
-    (18.6, 20.17), (20.62, 22.79), (23.23, 25.3), (25.63, 26.38), (26.75, 30.61), (30.96, 31.77), (32.17, 34.1),
-    (34.1, 36.73), (37.0, 38.56), (38.89, 41.82), (42.35, 44.1), (44.64, 47.09), (47.5, 51.8), (52.13, 53.94),
-    (54.2, 56.31),
-]
+PHRASES = [(a, b) for a, b, _ in PHRASES]  # from video/src/petey/timing.ts (seconds, voice offset included)
 
 # ------------------------------------------------------------------ levels (relative to the voice)
 Lv = integrated_lufs(voice_st)
 Lm = integrated_lufs(music)
-# music: un-ducked integrated loudness 6 LU under the voice
-g_music = undb((Lv - 6.0) - Lm)
+# music: un-ducked integrated loudness 4 LU under the voice (ducked 9 dB + phrase trims under the words)
+g_music = undb((Lv - 4.0) - Lm)
 # SFX stems were levelled in sfx.py against REF_LUFS (= "the voice"): one gain maps REF to the voice loudness.
 # Spots: featured events sit ~5-12 LU under the voice (the "juice!" hit 3 LU under); beds ~19-30 LU under.
 g_sfx = undb(Lv - REF_LUFS)
@@ -112,12 +110,13 @@ for a, b in PHRASES:
         if ve > -40:
             win.append(ve - db(np.sqrt(np.mean(vb_m[j:j + w100] ** 2))))
     p20 = np.percentile(win, 20) if win else 99
-    need = float(np.clip(max(14.0 - mean_snr, 6.0 - p20), 0, 6))
+    need = float(np.clip(max(14.0 - mean_snr, 6.0 - p20), 0, 9))
     if need > 0:
         ramp = np.clip(np.minimum(tt - (a - 0.35), (b + 0.35) - tt) / 0.3, 0, 1)
         trim_db = np.minimum(trim_db, -need * (0.5 - 0.5 * np.cos(np.pi * ramp)))
         print(f"  phrase {a:.2f}s: extra music trim {-need:.1f} dB")
 mus = mus * undb(trim_db)[:, None]
+mus[np.all(music == 0.0, axis=1)] = 0.0  # keep the score's dead stops truly silent (no filter tails)
 
 for name, x in (("mix_voice", voice_st), ("mix_music_ducked", mus), ("mix_beds", bed), ("mix_spots", spt)):
     write(f"{STEMS}/{name}.wav", x)
@@ -167,8 +166,9 @@ def ffmpeg_loudness(path):
 
 def master(v, x, name):
     x = x - x.mean(axis=0)
-    gain_db = TARGET_LUFS - integrated_lufs(v + x)
     vtp = db(np.abs(signal.resample_poly(v, 4, 1, axis=0)).max())
+    gain_cap = VOICE_TP_MAX - vtp
+    gain_db = min(TARGET_LUFS - integrated_lufs(v + x), gain_cap)
     tmp = os.path.join(BUILD, f"{name}_tmp.wav")
     for it in range(6):
         g = undb(gain_db)
@@ -179,16 +179,46 @@ def master(v, x, name):
         li, tp = ffmpeg_loudness(tmp)
         print(f"  {name} iter {it}: gain {gain_db:+.2f} dB (voice TP {vtp + gain_db:.2f} dBTP), background limiter "
               f"max GR {gr:.1f} dB -> {li:.2f} LUFS, TP {tp:.2f}")
-        if abs(li - TARGET_LUFS) < 0.04 and tp <= -1.0:
+        if (abs(li - TARGET_LUFS) < 0.04 or gain_db >= gain_cap - 1e-6) and tp <= -1.0:
             break
-        gain_db += TARGET_LUFS - li
+        gain_db = min(gain_db + TARGET_LUFS - li, gain_cap)
+    if gain_db >= gain_cap - 1e-6 and li < TARGET_LUFS - 0.05:
+        print(f"  NOTE {name}: master gain capped at {gain_cap:+.2f} dB by the voice's own true peak "
+              f"({vtp:.2f} dBTP unscaled) -> {li:.2f} LUFS instead of {TARGET_LUFS}")
     out = os.path.join(PUBLIC_AUDIO, f"{name}.wav")
     write(out, y, subtype="PCM_24")
+    # for check.py: the exact background that was added to the (gain-only) voice, and the voice gain
+    write(os.path.join(BUILD, f"{name}_bg.wav"), y - v * g)
+    with open(os.path.join(BUILD, f"{name}_voice_gain.txt"), "w") as f:
+        f.write(f"{gain_db:.6f}\n")
     return y
+
+
+def master_alt(v, x, name):
+    """ALTERNATIVE (not the delivered file): -14 LUFS by running the whole mix, voice included, through the
+    look-ahead true-peak limiter. Written to build/alt_minus14/ for the lead to choose."""
+    x = x - x.mean(axis=0)
+    gain_db = TARGET_LUFS - integrated_lufs(v + x)
+    tmp = os.path.join(BUILD, f"{name}_alt_tmp.wav")
+    for it in range(6):
+        g = undb(gain_db)
+        y, gr = true_peak_limit(np.zeros_like(v), (v + x) * g, TP_CEIL_DB)
+        y[:secs(0.002)] *= np.linspace(0, 1, secs(0.002))[:, None]
+        y[-secs(0.02):] *= np.linspace(1, 0, secs(0.02))[:, None]
+        write(tmp, y, subtype="PCM_24")
+        li, tp = ffmpeg_loudness(tmp)
+        if abs(li - TARGET_LUFS) < 0.05 and tp <= -1.0:
+            break
+        gain_db += TARGET_LUFS - li
+    os.makedirs(os.path.join(BUILD, "alt_minus14"), exist_ok=True)
+    write(os.path.join(BUILD, "alt_minus14", f"{name}.wav"), y, subtype="PCM_24")
+    print(f"  ALT {name}: gain {gain_db:+.2f} dB, full-mix limiter max GR {gr:.1f} dB -> {li:.2f} LUFS, TP {tp:.2f}")
 
 
 ym = master(voice_st, mus + bed + spt, "mix_music")
 yn = master(voice_st, bed + spt, "mix_nomusic")
+master_alt(voice_st, mus + bed + spt, "mix_music")
+master_alt(voice_st, bed + spt, "mix_nomusic")
 
 # ------------------------------------------------------------------ intelligibility check
 vb = bp(voice_st[:, 0], 300, 4000, 4)

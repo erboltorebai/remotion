@@ -13,7 +13,16 @@ export type CharId =
   | "cop2"
   | "detective"
   | "dunning"
-  | "kruger";
+  | "kruger"
+  // ---- "Hello, Petey"
+  | "popoff" // 80s TV showman preacher
+  | "elizabeth" // his wife, backstage at the mic
+  | "randi" // white-bearded skeptic
+  | "host" // generic late-night TV host
+  | "lady" // church hat, floral dress
+  | "grandpa" // cardigan + cane
+  | "fan1" // side ponytail, neon sweater
+  | "fan2"; // moustache, denim jacket
 
 export type Pose =
   | "stand"
@@ -71,7 +80,32 @@ export type Pose =
   | "laugh" // standing laugh, hand on the belly
   | "think" // hand on the chin
   | "pointBoard" // points at a board with chalk
-  | "proud"; // hands on hips, chest out
+  | "proud" // hands on hips, chest out
+  // ---- "Hello, Petey"
+  | "preach" // mic at the mouth, other arm sweeping up (40 f)
+  | "preachWalk" // strutting stage walk with the mic (24 f)
+  | "armsUp" // triumphant V (30 f pump)
+  | "pointLens" // front: points straight into the camera (raise 0-6, jab)
+  | "pointCrowd" // side: points forward along facing (raise 0-6, search sway)
+  | "pointUp" // points up to heaven, face lifted (raise 0-8)
+  | "receive" // fingertips at the temple, eyes shut, sway (60 f)
+  | "touchEar" // finger to the ear, listening; nod 40-52
+  | "accuse" // at a podium, indignant finger jabs (10 f)
+  | "showEarpiece" // earpiece pinched up by the face, sheepish (0-8)
+  | "pocketsOut" // pockets turned out, moth flutters out (one-shot)
+  | "sellWater" // bottle up by the grin, thumb up (30 f bounce)
+  | "sitMic" // elizabeth: seated, mic at the mouth, reading a prayer card
+  | "whisperMic" // elizabeth: seated, leaning in, hand cupped round the mic
+  | "sitArmsCrossed" // seated, arms crossed, unimpressed
+  | "operaGlasses" // seated, opera glasses raised to the eyes (0-8)
+  | "openBriefcase" // seated, briefcase on the lap opens on the scanner (0-10)
+  | "listenHeadphones" // seated, headphones on, hand pressing a cup, scanner on the lap
+  | "holdTape" // seated, raises a VHS tape high (0-8)
+  | "sitDesk" // host: seated at the desk, leaning in, intrigued
+  | "handsCheeks" // hands on cheeks, gasp; seated if seatHeight is given
+  | "frozenAmazed" // standing with the cane, frozen, mouth O
+  | "cheer" // arms up, jumping (16 f)
+  | "sitClap"; // seated, clapping (10 f)
 
 export type Expr =
   | "neutral"
@@ -92,7 +126,15 @@ export type Expr =
   | "amazed"
   | "outraged"
   | "squint"
-  | "confused";
+  | "confused"
+  // ---- "Hello, Petey"
+  | "knowing" // half lids, smirk, one brow up
+  | "mystic" // eyes shut, serene
+  | "sheepish" // awkward grin, sweat drop
+  | "skeptical" // one brow up, flat mouth, slight squint
+  | "listening" // wide eyes, brows up, focused
+  | "gasp" // O mouth, wide eyes
+  | "whisper"; // small pursed mouth
 
 export type Carry =
   | "box"
@@ -110,6 +152,16 @@ export type Carry =
   | "chalk"
   | "coffee"
   | "remote"
+  // ---- "Hello, Petey"
+  | "mic" // 80s corded handheld mic (chrome + gold)
+  | "operaGlasses"
+  | "briefcaseScanner" // open briefcase with a radio scanner (lap / held)
+  | "vhsTape"
+  | "waterBottle" // sparkly "MIRACLE SPRING WATER"
+  | "earpieceHeld" // tiny earpiece pinched by the face
+  | "cane"
+  | "prayerCard"
+  | "handMic" // Elizabeth's black mic with a talk switch
   | null;
 export type PhotoKind = "margaret" | "war";
 
@@ -130,7 +182,8 @@ export type EyeT =
   | "huge" // giant whites, tiny pupils (jaw drop)
   | "wide" // wide whites + pupils (outrage)
   | "smug" // heavy lids, cheeks pushed up
-  | "spark"; // big eyes with a star catchlight (genius)
+  | "spark" // big eyes with a star catchlight (genius)
+  | "serene"; // closed, peaceful down-curves with lashes (mystic)
 export type MouthT =
   | "line"
   | "smile"
@@ -152,7 +205,9 @@ export type MouthT =
   | "openGrin" // open delighted smile with top teeth
   | "yell" // wide open shout
   | "drop" // jaw-drop oval (stretched by FaceOv.jaw)
-  | "skew"; // small crooked line (confused)
+  | "skew" // small crooked line (confused)
+  | "awkward" // clenched wide grimace-grin (sheepish)
+  | "purse"; // small pursed lips (whisper)
 
 export const ALL_POSES: Pose[] = [
   "stand",
@@ -209,6 +264,30 @@ export const ALL_POSES: Pose[] = [
   "think",
   "pointBoard",
   "proud",
+  "preach",
+  "preachWalk",
+  "armsUp",
+  "pointLens",
+  "pointCrowd",
+  "pointUp",
+  "receive",
+  "touchEar",
+  "accuse",
+  "showEarpiece",
+  "pocketsOut",
+  "sellWater",
+  "sitMic",
+  "whisperMic",
+  "sitArmsCrossed",
+  "operaGlasses",
+  "openBriefcase",
+  "listenHeadphones",
+  "holdTape",
+  "sitDesk",
+  "handsCheeks",
+  "frozenAmazed",
+  "cheer",
+  "sitClap",
 ];
 
 export const ALL_EXPRS: Expr[] = [
@@ -231,6 +310,13 @@ export const ALL_EXPRS: Expr[] = [
   "outraged",
   "squint",
   "confused",
+  "knowing",
+  "mystic",
+  "sheepish",
+  "skeptical",
+  "listening",
+  "gasp",
+  "whisper",
 ];
 
 export const SEATED_POSES: Pose[] = [
@@ -253,10 +339,19 @@ export const SEATED_POSES: Pose[] = [
   "blowCandles",
   "sitTender",
   "sitWatch",
+  "sitMic",
+  "whisperMic",
+  "sitArmsCrossed",
+  "operaGlasses",
+  "openBriefcase",
+  "listenHeadphones",
+  "holdTape",
+  "sitDesk",
+  "sitClap",
 ];
 
 // Poses that are seated only when a seatHeight is given (else standing)
-export const FLEX_SEATED_POSES: Pose[] = ["outraged", "jawDrop"];
+export const FLEX_SEATED_POSES: Pose[] = ["outraged", "jawDrop", "handsCheeks"];
 export const isSeatedPose = (pose: Pose, seatHeight: number | null | undefined) =>
   SEATED_POSES.includes(pose) || (FLEX_SEATED_POSES.includes(pose) && seatHeight != null);
 

@@ -46,6 +46,13 @@ const CAPTIONS: Caption[] = (() => {
   return out;
 })();
 
+// Words spoken over the radio (Elizabeth's lines, seconds) get a cyan "radio" look.
+const RADIO: [number, number][] = [
+  [33.4, 37.3],
+  [59.4, 60.4],
+];
+const isRadio = (w: Word) => RADIO.some(([a, b]) => w.s >= a && w.s < b);
+
 export const Subtitles: React.FC<{ hideAfter: number; top: number }> = ({ hideAfter, top }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
@@ -82,6 +89,8 @@ export const Subtitles: React.FC<{ hideAfter: number; top: number }> = ({ hideAf
           // The current word is the last one that has started.
           const next = cap.words[i + 1];
           const active = t >= w.s - 0.03 && (!next || t < next.s - 0.03);
+          const radio = isRadio(w);
+          const jit = radio ? Math.sin(frame * 2.3 + i) * 2 : 0;
           return (
             <span
               key={i}
@@ -90,7 +99,9 @@ export const Subtitles: React.FC<{ hideAfter: number; top: number }> = ({ hideAf
                 fontWeight: 1000,
                 fontSize: 104,
                 lineHeight: 1.15,
-                color: active ? "#FFD84A" : "white",
+                color: radio ? (active ? "#7FF3FF" : "#E4FCFF") : active ? "#FFD84A" : "white",
+                fontStyle: radio ? "italic" : "normal",
+                translate: `${jit}px ${-jit}px`,
                 WebkitTextStroke: "22px #14101a",
                 paintOrder: "stroke fill",
                 textShadow: "0 8px 0 rgba(10,6,14,0.55)",

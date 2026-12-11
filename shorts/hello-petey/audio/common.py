@@ -1,16 +1,18 @@
-"""Shared DSP helpers for the sound design of "The Invisible Robber".
+"""Shared DSP helpers for the sound design of "Hello, Petey".
 
 Everything is synthesized from scratch (noise, sines, filters). 48 kHz float.
 """
+import json
 import os
+import re
 
 import numpy as np
 import soundfile as sf
 from scipy import signal
 
 SR = 48000
-TOTAL_S = 59.5
-N = int(round(TOTAL_S * SR))  # 2_856_000 samples
+TOTAL_S = 63.5
+N = int(round(TOTAL_S * SR))  # 3_048_000 samples
 FPS = 30
 # SFX stems are levelled against this reference: "0 rel" = the voice's integrated loudness.
 # mix.py applies a single gain (voice LUFS - REF_LUFS) to both SFX stems.
@@ -19,7 +21,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STEMS = os.path.join(HERE, "stems")
 BUILD = os.path.join(HERE, "build")
 PUBLIC_AUDIO = os.path.join(HERE, "..", "video", "public", "audio")
+TIMING_TS = os.path.join(HERE, "..", "video", "src", "petey", "timing.ts")
+WORDS_JSON = os.path.join(HERE, "..", "video", "src", "petey", "words.json")
 VOICE_OFFSET_S = 0.2
+
+
+def _timing():
+    """EVENTS (frames) and PHRASES (seconds, voice offset included) parsed from the locked timing.ts."""
+    src = open(TIMING_TS).read()
+    ev_block = src[src.index("export const EVENTS"):]
+    ev_block = ev_block[:ev_block.index("} as const")]
+    events = {k: int(v) for k, v in re.findall(r"^\s*(\w+): (\d+),", ev_block, re.M)}
+    ph_block = src[src.index("export const PHRASES"):src.index("] as const")]
+    phrases = [(float(a), float(b), t) for a, b, t in re.findall(r'\[([\d.]+), ([\d.]+), "([^"]*)"\]', ph_block)]
+    return events, phrases
+
+
+EVENTS, PHRASES = _timing()
+WORDS = [(w["w"], w["s"], w["e"]) for w in json.load(open(WORDS_JSON))]  # seconds, voice offset included
 
 os.makedirs(STEMS, exist_ok=True)
 os.makedirs(BUILD, exist_ok=True)
@@ -326,3 +345,59 @@ def momentary_max(x):
     idx = np.arange(0, len(p) - w, h)
     ms = (c[idx + w] - c[idx]) / w
     return -0.691 + 10 * np.log10(ms.max() + 1e-15)
+
+
+# ---------------------------------------------------------------- shared instruments (SFX + score)
+def mtof(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def bell(f0, seed, dur=1.6, ratios=(1.0, 2.0, 2.76, 4.07, 5.4), amps=(1.0, 0.45, 0.35, 0.18, 0.1),
+         taus=(1.0, 0.6, 0.35, 0.2, 0.12)):
+    """Struck bell / chime bar / glockenspiel: a few (in)harmonic modes, soft mallet."""
+    n = secs(dur)
+    t = t_axis(n)
+    r = rng(seed)
+    out = np.zeros(n)
+    for q, a, tau in zip(ratios, amps, taus):
+        f = f0 * q
+        if f > 18000:
+            continue
+        out += a * np.sin(2 * np.pi * f * t + r.uniform(0, 6)) * np.exp(-t / tau)
+    out += lp(r.standard_normal(n), 4000) * np.exp(-t / 0.0015) * 0.15
+    return out * np.clip(t / 0.0008, 0, 1)
+
+
+VOWELS = {  # formant (Hz, relative amp, bandwidth Hz)
+    "a": ((730, 1.0, 90), (1090, 0.5, 110), (2440, 0.22, 140), (3300, 0.08, 200)),
+    "o": ((520, 1.0, 80), (860, 0.55, 100), (2450, 0.12, 140), (3300, 0.05, 200)),
+    "u": ((330, 1.0, 70), (800, 0.35, 90), (2300, 0.06, 140)),
+}
+
+
+def choir(notes, dur, seed, vowel="a", attack=0.35, release=0.7, voices=3, vib=5.4, breath=0.08, spread=0.8):
+    """Synth choir 'aah': per note several detuned singers (naive saw + vibrato), through vowel formants.
+    Returns stereo (n, 2), roughly unit level."""
+    r = rng(seed)
+    n = secs(dur + release)
+    t = t_axis(n)
+    env = np.clip(t / attack, 0, 1) ** 1.5 * np.clip((dur + release - t) / release, 0, 1)
+    out = np.zeros((n, 2))
+    for m in notes:
+        for v in range(voices):
+            f0 = mtof(m) * 2 ** (r.uniform(-9, 9) / 1200)
+            fv = f0 * (1 + 0.006 * np.sin(2 * np.pi * (vib + r.uniform(-0.6, 0.6)) * t + r.uniform(0, 6))
+                       * np.clip(t / 0.6, 0, 1))
+            ph = np.cumsum(fv) / SR + r.uniform(0, 1)
+            saw = 2 * (ph % 1.0) - 1
+            p = r.uniform(-spread, spread)
+            gl, gr = pan_gains(p)
+            out[:, 0] += saw * gl
+            out[:, 1] += saw * gr
+    out = lp(out, 5000, 2)
+    src = out + breath * bp(rng(seed + 1).standard_normal((n, 2)), 1500, 6000) * np.sqrt(len(notes) * voices)
+    y = np.zeros_like(src)
+    for f, a, bw in VOWELS[vowel]:
+        y += resonator(src, f, f / bw) * a
+    y = y * env[:, None]
+    return y / (np.abs(y).max() + 1e-9)

@@ -41,7 +41,7 @@ export const EndCard: React.FC = () => {
           translate: `0px ${(1 - a) * 40}px`,
         }}
       >
-        Don't be the lemon guy. 🍋
+        Who's whispering in YOUR ear? 👂
       </div>
       <div
         style={{
@@ -59,7 +59,7 @@ export const EndCard: React.FC = () => {
           opacity: b,
         }}
       >
-        Follow for more dumb-but-true stories
+        Follow for more dumb-but-true stories 📻
       </div>
     </AbsoluteFill>
   );

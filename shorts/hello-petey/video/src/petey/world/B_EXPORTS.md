@@ -1,131 +1,156 @@
-# World B exports: PoliceRoom, Office, hero Lemon
+# World B exports: Backstage + Studio ("Hello, Petey")
 
-Files (World B): `PoliceRoom.tsx`, `Office.tsx`, `lemonProps.tsx`, `paintB.ts` (textures), `PreviewB.tsx` (comp `WorldPreviewB`).
-Every set lives on its own origin (floor y=0, open toward +Z). Each set sets its own background, fog and lights, and calls `EnableShadows`. Everything is a pure function of `frame`.
+Files (World B): `Backstage.tsx`, `Studio.tsx`, `propsB.tsx` (props), `texB.ts` (Canvas2D textures), `PreviewB.tsx` (comp `WorldPreviewB`), `_entryB.tsx`.
+Each set sets its own background, fog and lights, and calls `EnableShadows`. Everything is a pure function of `frame` (no `useFrame`, no random, no clock).
+The old robber files `PoliceRoom.tsx`, `Office.tsx`, `lemonProps.tsx` and `paintB.ts` are **deleted** (nothing imported them; `index.ts` had already dropped them).
 
-## Exports and props
+## Exports (paste into `index.ts`)
 
 ```ts
-// ./PoliceRoom
-export type PoliceRoomProps = { frame: number; tvOn?: boolean; spotlight?: boolean };
-export const PoliceRoom: React.FC<PoliceRoomProps>;
-export const POLICE_ANCHORS: Record<string, [number, number, number]>;
-
-// ./Office
-export type OfficeProps = { frame: number };
-export const Office: React.FC<OfficeProps>;
-export const OFFICE_ANCHORS: Record<string, [number, number, number]>;
-
-// ./lemonProps
-export type LemonProps = {
-  p: V3;            // contact point (bottom of the fruit), e.g. POLICE.tableTop
-  rotY?: number;    // yaw of the long axis (0 = tip toward +X, stem + leaf toward -X). Use 0.2 for the hero shot.
-  scale?: number;   // 1 = real size (9.2 cm long)
-  leaf?: boolean;   // default true
-  glint?: number;   // 0..1 four-point twinkle on the top highlight (the final "ting")
-  glintSpin?: number; // star rotation in radians (e.g. frame * 0.03)
-};
-export const Lemon: React.FC<LemonProps>;
-export const LemonHalf: React.FC<{ p: V3; r?: V3; scale?: number }>; // juicy cut face up
-export const lemonCenter: (p: V3, scale?: number) => V3;             // camera aim point for a Lemon at p
-export function glossyToon(color, opts): THREE.MeshToonMaterial;      // toon + crisp HDR specular + waxy rim (+ fake bounce)
+// World B
+export { Backstage, BACK_ANCHORS } from "./Backstage";
+export type { BackstageProps, BackstageVariant } from "./Backstage";
+export { Studio, STUDIO_ANCHORS } from "./Studio";
+export type { StudioProps, StudioVariant } from "./Studio";
+// optional extras (hero props, e.g. for an insert): Transmitter, MicStand, HandMic, CardStack, WaterBottle, Twinkle
+export { Transmitter, MicStand, HandMic, CardStack, WaterBottle, Twinkle } from "./propsB";
 ```
 
-Useful textures in `./paintB` for the 2D inserts: `cctvPictureTex()` (the grinning CCTV still), `newspaperTex()` ("ROBBER USED LEMON JUICE"), `chalkboardTex()`, and `dkCurvePoints(n)` (the exact curve on the board, as graph-box fractions).
+```ts
+Backstage: React.FC<{
+  variant: "work" | "dark" | "hero";
+  frame: number;
+  onBlink?: boolean;    // ON AIR lamp blinks: lit 14 f / dark 10 f (phase = frame % 24). Otherwise steadily lit.
+  micInStand?: boolean; // the handheld mic sits in its desk stand. Default: only in "hero" (Elizabeth holds it elsewhere;
+                        // then the cord runs off the back of the table toward her lap).
+}>
+Studio: React.FC<{ variant: "talk" | "infomercial"; frame: number; sparkle?: number /* 0..1 */ }>
+```
 
-### What the props do
-- `PoliceRoom tvOn`: the CRT shows the CCTV tape. It is a shader with per-frame noise, tracking wobble, scanlines and a rolling tear, about 1.5x HDR. It adds a blue glow sprite, a blue point light and a blue pool on the cart. The VCR "12:00" blinks every 15 frames.
-- `PoliceRoom spotlight`: the room goes near-black. A narrow hard spot (0.3 rad) lights the table centre, with a brighter volumetric cone and dust motes. Table clutter (case file, cup, recorder) is hidden; the empty suspect chair stays as a dark silhouette.
-- `PoliceRoom` (normal): warm hanging lamp with a visible light cone and drifting motes, a cool fluorescent troffer with a deterministic stutter every 97 frames, a one-way mirror (faint silhouettes behind it), steel door "INTERVIEW 2", caged clock at 11:58, a NO SMOKING sign, and a water stain on the ceiling.
-- `Office`: late-afternoon autumn sun through the window (with a sun patch on the carpet), falling leaves outside, coffee steam, a banker's lamp and a beige PC showing "UNSKILLED AND UNAWARE OF IT".
+### What the variants do
+- **Backstage `work`**:
+  - The back of wine velvet curtains with a glowing gap (screen right of Elizabeth). Through the gap you see a hot magenta→gold stage haze, which slowly drifts and flickers.
+  - The gap throws a haze shaft and a spill on the floor.
+  - The left side has fly ropes, sandbags and a blue clip work light. On the right are CRUSADE AUDIO road cases, cable coils and a little shaded bulb. The coat rack sits off to the left.
+  - The desk: a wooden folding table holding:
+    - a "VOX-TX 40" transmitter with a backlit VU meter whose needle dances, an amber LED reading "39.17" (MHz, the real frequency), an HDR ON AIR lamp and a telescopic antenna;
+    - the mic stand, with the cord running to the transmitter jack;
+    - a prayer-card stack and loose cards;
+    - a yellow highlighter;
+    - a brass gooseneck lamp (the key light, which casts shadows);
+    - a mug with a lipstick mark and steam.
+- **`dark`**: near black. Only the lamp (with motes) and a strong magenta rim through the gap. The wings are silhouettes.
+- **`hero`**:
+  - The chair is pushed back and empty, and the wings are hidden.
+  - A narrow overhead spot gives a pool, a visible cone and dust motes. The lamp is dimmed, and the stage gap is a faint bokeh.
+  - The top of the frame is black, ready for end-card text.
+- **Studio `talk`**:
+  - A curved painted skyline translight. Its windows twinkle and switch on and off, and the antenna lamps blink red.
+  - A walnut window frame, a teak host desk (mug, retro desk mic, blue cue cards, pencil cup) and a burgundy high-back host chair.
+  - A teal guest armchair and sofa, a side table with a glass, and two plants.
+  - A hanging HDR **ON AIR** lightbox and a lighting truss.
+  - No logos or show names anywhere.
+- **`infomercial`**:
+  - The Memphis set: wall, checker floor, and a teal triangle, purple column, pink ball, yellow ring and checker cube.
+  - A counter with a 5-4-3-2-1 tiered pyramid of "MIRACLE SPRING WATER" bottles, and a big hero bottle on a pink pedestal.
+  - A pink push-button phone and a chaser-bulb **CALL NOW!** sign.
+  - `sparkle`: at 0, about a quarter of the twinkles still glint. At 1, all of them burst, plus a glow around the hero bottle.
 
-## Anchors (paste into `anchors.ts`)
+## Anchors (paste into `anchors.ts`, or re-export: `export { BACK_ANCHORS as BACK } from "./Backstage"; export { STUDIO_ANCHORS as STUDIO } from "./Studio";`)
 
 ```ts
 /**
- * POLICE (floor y=0, back wall z=-2 with the one-way mirror, steel table centred on the origin, open toward +Z)
- * - tableTop:       centre of the steel table top (y=0.76). Put the hero Lemon here.
- * - suspectSeat:    floor under Wheeler's chair behind the table, facing +Z. Seat height 0.47.
- * - detectiveStand: detective at the table's left end (screen left); the TV is screen right.
- * - tv:             centre of the TV screen on the AV cart (screen right). It faces Wheeler and is angled toward +Z.
- * - lamp:           bottom rim of the hanging lamp shade (info).
- * - mirror:         centre of the one-way mirror (info).
+ * BACK = Backstage (floor y=0; folding table centred on the origin; curtain plane z≈-1.55 behind, stage beyond; open toward +Z).
+ * - chairSit:    floor under Elizabeth's folding chair behind the table, facing +Z. Seat height 0.46. The table (top 0.72) hides her legs: frontOffset 0.
+ * - tableTop:    centre of the table top (y=0.72).
+ * - mic:         centre of the mic's ball grille when it sits in the desk stand (hero aim point).
+ * - transmitter: centre of the transmitter front panel. onAir: the ON AIR lamp lens. antennaTip: antenna tip (radio rings).
+ * - cards:       top of the prayer-card stack.
+ * - lamp:        gooseneck shade mouth (info; keep cameras at x ≤ 0 or it intrudes from the right).
+ * - curtainGap:  centre of the glowing gap at y=1.6, on the curtain plane.
+ * - chairHero:   floor point of the pushed-back empty chair in "hero" (info).
  */
-export const POLICE: Anchors = {
-  tableTop: [0, 0.76, 0.04],
-  suspectSeat: [0, 0, -0.62],
-  detectiveStand: [-0.92, 0, 0.28],
-  tv: [0.811, 1.255, -0.359],
-  lamp: [0, 1.72, 0],
-  mirror: [-0.35, 1.56, -1.97],
+export const BACK: Anchors = {
+  chairSit: [0, 0, -0.55],
+  tableTop: [0, 0.72, 0],
+  mic: [0, 0.943, -0.186],
+  transmitter: [-0.226, 0.795, 0.069],
+  onAir: [-0.108, 0.814, 0.057],
+  antennaTip: [-0.582, 1.474, -0.187],
+  cards: [0.25, 0.765, -0.07],
+  lamp: [0.19, 0.985, 0.03],
+  curtainGap: [0.42, 1.6, -1.55],
+  chairHero: [0.2, 0, -1.02],
 };
 
 /**
- * OFFICE (floor y=0, back wall z=-2.2, open toward +Z). Back wall, left to right: bookcase, chalkboard,
- * diploma/poster/clock, window + desk, filing cabinet.
- * - board:       centre of the chalkboard surface (board 1.75 x 1.45 m, y 0.895..2.345).
- * - boardStand1: just left of the board (screen left); points at the peak (facing 1).
- * - boardStand2: just right of the board (screen right); keeps the curve's tail clear (facing -1 or 0).
- * - deskSeat:    floor under the desk chair, behind the desk, facing +Z. Seat 0.5. The desk hides the legs (frontOffset 0).
- * - readStand:   standing at the desk's left end, reading the newspaper.
- * - desk:        desk top centre (y=0.76).
- * - window:      centre of the window glass (info).
+ * STUDIO (floor y=0, open toward +Z). talk: desk screen-left, guest chair screen-right, skyline behind.
+ * - hostSeat:   floor under the host chair behind the desk. Seat height 0.5. The desk (top 0.78) hides his legs: frontOffset 0. Use facing 1 (toward the guest).
+ * - guestSeat:  floor under the guest armchair, angled toward the host. Seat height 0.46. Use facing -1.
+ * - desk:       desk top centre (y=0.78).  onAir: ON AIR lightbox centre (info).
+ * infomercial:
+ * - infoStand:  floor where Popoff stands behind the counter (faces +Z; the counter, 0.88 high, hides his legs).
+ * - heroBottle: base of the big hero bottle on its pedestal (bottle 0.36 m tall).
+ * - counterTop: counter top centre (y=0.88).  phone / callNow: info.
  */
-export const OFFICE: Anchors = {
-  board: [-0.75, 1.62, -2.145],
-  boardStand1: [-1.78, 0, -1.55],
-  boardStand2: [0.32, 0, -1.55],
-  deskSeat: [1.5, 0, -1.84],
-  readStand: [0.62, 0, -1.15],
-  desk: [1.5, 0.76, -1.2],
-  window: [1.55, 1.65, -2.2],
+export const STUDIO: Anchors = {
+  hostSeat: [-0.64, 0, -0.98],
+  guestSeat: [0.38, 0, -0.42],
+  desk: [-0.78, 0.78, -0.38],
+  onAir: [-0.3, 2.42, -1.95],
+  infoStand: [0.12, 0, -0.82],
+  heroBottle: [0.44, 0.95, -0.04],
+  counterTop: [0, 0.88, -0.25],
+  phone: [0.8, 0.88, -0.3],
+  callNow: [0.45, 2.2, -1.83],
 };
 ```
-
-The same values are exported as `POLICE_ANCHORS` (from `./PoliceRoom`) and `OFFICE_ANCHORS` (from `./Office`).
 
 ## setTint
 
 | Set | Variant | Colour | Use |
 |---|---|---|---|
-| police | normal (default) | `#f0e2c6` | warm lamp pool over a green-grey room |
-| police | spotlight | `#ffe2b0` | hard warm spot; anything outside the pool should go to ~`#4a4a58` |
-| police | tv | `#d3def5` | a face lit mainly by the TV (optional) |
-| office | default | `#ffe3c0` | warm autumn afternoon |
+| backstage | work (default) | `#ffcaa6` | warm amber lamp with a little magenta spill |
+| backstage | dark | `#c99a92` | dim warm face; the rim comes from the gap at screen right (magenta `#ff5aa0` if you add a rim) |
+| backstage | hero | `#ffe0b8` | (no character in the hero shot) |
+| studio | talk (default) | `#ffe4c8` | warm key lights |
+| studio | infomercial | `#fff3f6` | bright pastel high-key |
 
-## Recommended cameras (pos → look, fov)
-
-`a→b` means a push over the shot. The PoliceRoom table centre is the origin; the TV is screen right.
+## Recommended cameras (pos → look, fov; `a→b` = move over the shot)
 
 | Shot | Camera | Notes |
 |---|---|---|
-| s20 tape, wide (f1163-1230) | [0.1,1.5,4.4]→[0.1,1.45,4.0], look [0.1,1.05,-0.3], fov 45 | `tvOn` from `EVENTS.vcrPlay` (f1180). Detective at `detectiveStand` (pointRemote, facing 1); Wheeler at `suspectSeat` (sitWatch, facing 1). |
-| s20 jaw drop, Wheeler + TV two-shot (f1230-1262) | [-0.65,1.25,2.1]→[-0.55,1.22,1.8], look [0.4,1.08,-0.45], fov 42 | Lamp shade top-left, TV picture right, Wheeler left. `tvOn`. |
-| TV CU, tape playing (optional cutaway) | [0.191,1.275,0.141], look POLICE.tv, fov 38 | Screen square to the camera. |
-| s21 CU "But I wore the juice!" (f1262-1330) | [0,1.18,1.75]→[0,1.16,1.5], look [0,1.05,-0.62], fov 40 | One-way mirror behind him. Kick at f1317. Raise to y 1.3 and fov 44 to include the lamp shade. |
-| s25 lemon hero, spotlight push (f1628-1695) | [0,0.94,0.62]→[0,0.89,0.4] (smooth), look [0,0.79,0.04], fov 30 | `spotlight`; `<Lemon p={POLICE.tableTop} rotY={0.2} />`. The lemon fills the width by the end. `glint` from f1690: `1 - smooth((f-1690)/18)`, `glintSpin={f*0.03}`. |
-| s26 end card over the lemon (f1695-1785) | [0,1.3,1.05]→[0,1.32,1.12], look [0,0.92,0.04], fov 34 | `spotlight`. The lemon sits in the lower-middle inside the oval pool; the top ~55% is dark for the end-card text. For a bigger lemon use [0,1.18,0.85]. |
-| s22 office desk (f1330-1415) | [1.05,1.45,2.3]→[1.05,1.42,2.0], look [1.1,1.12,-1.6], fov 42 | Seated scientist at `deskSeat` (frontOffset 0); the reader at `readStand`. Window with autumn trees behind. |
-| s24 scientists at the board (f1565-1628) | [-0.72,1.45,3.55]→[-0.72,1.45,3.3], look [-0.72,1.38,-2.145], fov 47 | Whole board plus both full-height characters (`boardStand1` facing 1, `boardStand2`). |
-| Chalkboard CU (curve reads clearly) | [-0.75,1.6,2.1]→[-0.75,1.6,1.85], look [-0.75,1.6,-2.145], fov 42 | Board fills the width. |
-| Board 3/4 (spare) | [0.9,1.5,1.6]→[0.7,1.5,1.3], look [-0.75,1.55,-2.145], fov 42 | |
-| Office wide (layout) | [0.2,1.65,4.6], look [0.2,1.35,-1.8], fov 50 | |
-| Police wide (layout, normal) | [0.1,1.5,4.4], look [0.1,1.05,-0.3], fov 45 | |
+| s18 reveal (838-905) | [0.75,1.5,2.45]→[0.42,1.38,2.05] (smooth), look [0.08,1.0,-0.6], fov 44 | `work`. Elizabeth at `chairSit` (facing 0, seatHeight 0.46, frontOffset 0). Curtain gap glows behind her right shoulder; ropes and sandbags at top left. For the whip, start looking at `curtainGap` and pan down in 5-6 f. |
+| s20 Elizabeth CU (990-1056) | [-0.2,1.15,1.75]→[-0.18,1.14,1.55], look [0.03,1.03,-0.5], fov 26 | `work` (lamp steady, or `onBlink`). Long lens: the LED and ON AIR glow in the lower-left foreground, the gap rims her right side, and the lamp glows at the right edge. Use `res={3}`. |
+| s22 talk (1132-1200) | [0.55,1.42,4.3]→[0.5,1.4,4.0], look [-0.16,1.12,-0.7], fov 36 | Host at `hostSeat` (sitDesk, facing 1, seatHeight 0.5); Randi at `guestSeat` (holdTape, facing -1, seatHeight 0.46). The skyline and ON AIR fill the top third. |
+| s28 infomercial (1500-1590) | [0.06,1.52,3.05]→[0.06,1.5,2.8], look [0.02,1.36,-0.5], fov 40 | Popoff at `infoStand` (sellWater, facing 0). The pyramid is screen-left, the hero bottle screen-right, and CALL NOW! sits above-right of his head. `sparkle = f<1546 ? 0.15 : max(0.15, 1 - smooth((f-1546)/40)*0.6)`. |
+| s30 dark whisper (1686-1782) | [-0.36,1.12,1.65]→[-0.33,1.11,1.45], look [0,1.04,-0.55], fov 24 | `dark`. Elizabeth whisperMic, `chairSit`. Bright magenta/gold gap behind her right side (rim source), lamp motes, LED + ON AIR in the foreground. |
+| s31 hero push (1782-1905) | [-0.04,1.24,1.5]→[-0.08,1.14,1.2] (smooth), look [-0.14,0.86,-0.06], fov 34 | `hero`, `onBlink` (lamp is lit at f1784). Transmitter (VU, 39.17, ON AIR) and stand mic fill the lower ~55 %. The top ~40 % is black with drifting motes, ready for the end card. |
+| spare: backstage wide | [0.25,1.6,3.4], look [0.05,1.25,-1.0], fov 50 | any variant |
+| spare: transmitter CU | BACK.transmitter + [0.12,0.12,0.42], look BACK.transmitter, fov 36 | |
+| spare: talk wide / infomercial wide | [0,1.7,5.4] look [-0.1,1.45,-1.0] fov 50 / [0,1.5,4.2] look [0,1.3,-1.0] fov 50 | |
 
-`WorldPreviewB` shows all of these at their real shot frames (f1163-1785), with stand-ins. Frames 0-600 hold extra views: police wide, TV CU, office wide, board CU, lemon turntable, and lemon plus halves.
+`WorldPreviewB` shows all six at their real shot frames, with translucent stand-ins (frames 0-838 hold the spare views).
 
 ## Caveats
+- **Shadows:** one shadow light per look: the gooseneck (work/dark), the overhead spot (hero) and the key spot (both studio looks). Shadow maps are 2048.
+- **Skyline:** the talk skyline is a shared `ShaderMaterial` whose `uFrame` is set during render. Render one Studio per frame.
+- **Lamp at s20:** the gooseneck shade sits right of Elizabeth's face. Front cameras with x > 0.05 at CU distance will catch it big.
+- **Props are a bit bigger than life:** the stand mic is ×1.2 and the cards are 15×9.5 cm, so they read next to the big-headed cards.
+- **Brightness:** the gap, the ON AIR lamp, LEDs, bulbs and twinkles are HDR (k>1) for the BloomPass (0.55).
 
-**PoliceRoom**
-- The shadow light is the lamp spot (2048 map).
-- With a toon ramp, every light wraps to 50 % on back faces, so I did not add a point-light bounce. The lemon fakes its warm table bounce in its shader (`glossyToon` `bounceK`).
-- The TV picture is a shared `ShaderMaterial` whose `uFrame` is set during render. Render one TV per frame.
-- The lamp shade (y 1.72-1.92) sits in front of the mirror in centred shots. That is intentional: it gives the cop-show silhouette.
+## Summary
+World B delivered two sets.
+- **`Backstage`** (`work`/`dark`/`hero`, `onBlink`, optional `micInStand`):
+  - wine velvet curtains with a glowing magenta-gold gap, plus fly ropes, sandbags, road cases and cables;
+  - a hero desk with a VOX-TX transmitter (dancing VU needle, LED "39.17", blinking HDR ON AIR lamp, antenna), a stand mic with its cord, prayer cards, a brass gooseneck lamp and a steaming mug;
+  - in `hero`, a spot with a visible cone and motes, and a black top for the end card.
+- **`Studio`** (`talk`/`infomercial`, `sparkle`):
+  - `talk`: a generic late-night set with a twinkling skyline translight and an ON AIR lightbox;
+  - `infomercial`: a Memphis set with a MIRACLE SPRING WATER bottle pyramid, a hero bottle, a phone and a chaser-bulb CALL NOW! sign.
 
-**Lemon**
-- The Lemon specular is HDR (×5-9 under the spotlight), so the bloom pass gives it a sparkle. Under the normal lamp it is softer.
-- `LemonHalf` (cut face up) is a bonus; the Apartment may reuse it.
+Anchors are exported as `BACK_ANCHORS` and `STUDIO_ANCHORS`. Exact values and the index lines for World A to paste are above, along with the tints and the cameras for s18/20/22/28/30/31. Preview with `WorldPreviewB` via `_entryB.tsx`.
 
-**Office**
-- The board text is baked into a 1400x1200 canvas: the curve, axes, "CONFIDENCE", "KNOWLEDGE", a smug lemon doodle on the peak, and "Study 1-3" notes.
-- The Office newspaper on the desk and `newspaperTex` use a generic masthead ("The Daily Courier").
+`tsc` passes for the World B files. The only remaining project error is in `chars/Preview.tsx`, which Characters owns.
+
+The old PoliceRoom, Office, lemonProps and paintB files are deleted; nothing imported them.

@@ -3,6 +3,7 @@ import { INK, Pen, type Pt, drawTwinkle, ellipse, mix, poly, rgba, roundRect, sh
 import type { PropR } from "./poses";
 import { drawPhotoMargaret, drawPhotoWar } from "./inserts";
 import type { CharId } from "./types";
+import { SPECS } from "./toon";
 
 const PPM = 470;
 const M = (m: number) => m * PPM;
@@ -810,12 +811,489 @@ const sparkles = (pen: Pen, x: number, y: number, frame: number, s: number) => {
   }
 };
 
+// ------------------------------------------------------------ "Hello, Petey" props
+
+// 80s corded handheld mic. Anchor = fist; the grille points along local -y.
+// mode 0 = chrome with a gold ring (Popoff, cord trails backward across the stage floor),
+// mode 1 = black (Elizabeth, cord runs forward down to the desk transmitter). drop = cord drop (px).
+const mic = (pen: Pen, x: number, y: number, rot: number, s: number, mode: number, drop: number) => {
+  const c = pen.ctx;
+  const chrome = mode === 0;
+  const body = chrome ? "#c9ced8" : "#2b2a31";
+  const bodySh = chrome ? "#8d93a3" : "#141318";
+  const grille = chrome ? "#d9dde6" : "#56545e";
+  // cord first (hangs in screen space, unrotated)
+  const d = M(0.07) * s;
+  const bx = x - d * Math.sin(rot);
+  const by = y + d * Math.cos(rot);
+  const cord: Pt[] = [];
+  if (drop < M(0.1)) {
+    // short loop out of frame-ish
+    for (let i = 0; i <= 20; i++) {
+      const k = i / 20;
+      cord.push([bx - k * M(0.12) - Math.sin(k * Math.PI) * M(0.04), by + Math.sin(k * Math.PI) * M(0.14) + k * M(0.05)]);
+    }
+  } else {
+    const dir = mode === 0 ? -1 : 1;
+    const ex = bx + dir * Math.min(drop * 0.55, M(0.42));
+    const ey = y + drop;
+    for (let i = 0; i <= 28; i++) {
+      const k = i / 28;
+      // falls steeply then swings out (a slack cable)
+      const xx = bx + (ex - bx) * Math.pow(k, 1.8) + Math.sin(k * Math.PI) * M(0.03) * -dir;
+      const yy = by + (ey - by) * Math.sin((k * Math.PI) / 2);
+      cord.push([xx, yy]);
+    }
+    if (mode === 0) {
+      // a lazy loop of slack on the floor
+      cord.push([ex - M(0.12), ey + 1], [ex - M(0.26), ey - M(0.015)], [ex - M(0.5), ey + 1]);
+    }
+  }
+  pen.line(cord, 5, INK, true);
+  pen.line(cord, 2.2, chrome ? "#4a4652" : "#3a3842", true);
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const w0 = M(0.016) * s;
+  const w1 = M(0.023) * s;
+  const top = -M(0.075) * s;
+  const handle = poly([
+    [-w0, d],
+    [w0, d],
+    [w1, top],
+    [-w1, top],
+  ]);
+  pen.shape(handle, body, { shade: bodySh, sh: 3, ink: 4.2 });
+  pen.line([[-w0 * 0.35, d - 3], [-w1 * 0.4, top + 3]], 2.6, rgba("#ffffff", chrome ? 0.85 : 0.3));
+  // collar ring
+  const ring = roundRect(-w1 * 1.12, top - M(0.012) * s, w1 * 2.24, M(0.016) * s, 3);
+  pen.shape(ring, chrome ? "#e5bd47" : "#3c3b44", { shade: chrome ? "#b48c26" : "#1f1e24", sh: 2, ink: 3.4 });
+  // ball grille
+  const R = M(0.034) * s;
+  const gy = top - M(0.012) * s - R * 0.82;
+  pen.shape(ellipse(0, gy, R, R * 1.02), grille, { shade: shadeOf(grille), sh: R * 0.35, ink: 4.2 });
+  c.save();
+  c.clip(ellipse(0, gy, R, R * 1.02));
+  for (let i = -4; i <= 4; i++) {
+    pen.line([[-R, gy + i * R * 0.24], [R, gy + i * R * 0.24 + R * 0.08]], 1.3, rgba(INK, 0.4));
+    pen.line([[i * R * 0.24, gy - R], [i * R * 0.24 + R * 0.08, gy + R]], 1.3, rgba(INK, 0.4));
+  }
+  c.restore();
+  pen.dot(-R * 0.35, gy - R * 0.4, R * 0.22, rgba("#ffffff", chrome ? 0.9 : 0.45));
+  c.restore();
+};
+
+// Little mother-of-pearl opera glasses with a gold lorgnette handle.
+// view 0 = lenses at the viewer, 1 = profile (barrels along local +x, eyepieces at -x).
+const operaGlasses = (pen: Pen, x: number, y: number, rot: number, s: number, view: number) => {
+  const c = pen.ctx;
+  const gold = "#e2b84a";
+  const goldSh = "#a9801f";
+  const pearl = "#f4e9ef";
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const u = M(0.01) * s;
+  // handle
+  pen.tube([[u * 0.5, u * 1.6], [u * 1.2, u * 8.5]], u * 0.9, gold, 2.6);
+  if (view === 0) {
+    for (const k of [-1, 1]) {
+      const cx = k * u * 2.9;
+      pen.shape(ellipse(cx, 0, u * 2.6, u * 2.6), pearl, { shade: "#d8c3d0", sh: u * 0.8, ink: 4 });
+      pen.shape(ellipse(cx, 0, u * 1.9, u * 1.9), gold, { shade: goldSh, sh: u * 0.4, ink: 3 });
+      pen.shape(ellipse(cx, 0, u * 1.35, u * 1.35), "#2c3550", { ink: 2.4, heavy: 0.3 });
+      pen.dot(cx - u * 0.5, -u * 0.5, u * 0.45, rgba("#ffffff", 0.9));
+    }
+    pen.shape(roundRect(-u * 0.9, -u * 1.6, u * 1.8, u * 1.4, u * 0.4), gold, { ink: 2.8, heavy: 0.3 });
+    pen.dot(0, -u * 2.2, u * 0.6, gold);
+  } else {
+    // two barrels, the far one peeking above
+    for (const off of [-u * 0.9, 0]) {
+      const b = new Path2D();
+      b.moveTo(-u * 2.6, off - u * 1.5);
+      b.lineTo(u * 2.2, off - u * 2.2);
+      b.lineTo(u * 2.2, off + u * 2.2);
+      b.lineTo(-u * 2.6, off + u * 1.5);
+      b.closePath();
+      pen.shape(b, off ? shadeOf(pearl) : pearl, { shade: "#d8c3d0", sh: u * 0.6, ink: 3.6 });
+    }
+    pen.shape(roundRect(u * 1.9, -u * 2.4, u * 1.1, u * 4.8, u * 0.4), gold, { shade: goldSh, sh: u * 0.3, ink: 3 });
+    pen.shape(roundRect(-u * 3.2, -u * 1.6, u * 0.9, u * 3.2, u * 0.3), gold, { shade: goldSh, sh: u * 0.3, ink: 3 });
+    pen.line([[-u * 1.6, -u * 1.2], [u * 1.4, -u * 1.6]], 2.2, rgba("#ffffff", 0.8));
+  }
+  c.restore();
+};
+
+// Hard-shell 80s briefcase hiding a radio scanner. Anchor = bottom centre.
+// view 0 lap/front (lid rises in front of the chest showing the scanner), 1 lap/profile, 2 upright (carried by the handle)
+const briefcase = (pen: Pen, x: number, y: number, s: number, sq: number, view: number, open: number, ant: number, frame: number) => {
+  const c = pen.ctx;
+  const leather = "#5a3524";
+  const leatherSh = "#3c2117";
+  const brass = "#e2bd4f";
+  const W = M(0.44) * s;
+  const T = M(0.1) * s;
+  const Hc = M(0.32) * s;
+  const latch = (lx: number, ly: number, pop: number) => {
+    pen.shape(roundRect(lx - M(0.018), ly - M(0.012) - pop, M(0.036), M(0.024), 3), brass, { shade: "#a98222", sh: 2, ink: 3 });
+  };
+  const scannerPanel = (px: number, py: number, pw: number, ph: number) => {
+    // brushed panel, green LCD, knobs, LEDs, speaker grille
+    pen.shape(roundRect(px, py, pw, ph, 6), "#3b3a42", { shade: "#25242b", sh: 3, ink: 3.6 });
+    const lw = pw * 0.56;
+    const lh = ph * 0.3;
+    const lx = px + pw * 0.08;
+    const ly = py + ph * 0.12;
+    pen.shape(roundRect(lx, ly, lw, lh, 4), "#7cf08a", { ink: 3, heavy: 0.3 });
+    const flick = 0.85 + 0.15 * Math.sin(frame * 1.7);
+    c.save();
+    c.globalAlpha = flick;
+    pen.text("151.6", lx + lw / 2, ly + lh / 2 + 1, `bold ${Math.round(lh * 0.62)}px monospace`, "#14401d");
+    c.restore();
+    for (let i = 0; i < 3; i++) {
+      const kx = px + pw * (0.2 + i * 0.25);
+      const ky = py + ph * 0.66;
+      pen.shape(ellipse(kx, ky, ph * 0.1, ph * 0.1), "#d9d5cc", { shade: "#a7a297", sh: 2, ink: 2.6 });
+      const a = frame * 0.12 * (i === 1 ? 1 : 0) + i;
+      pen.line([[kx, ky], [kx + Math.cos(a) * ph * 0.08, ky + Math.sin(a) * ph * 0.08]], 2, INK);
+    }
+    for (let i = 0; i < 4; i++) pen.line([[px + pw * 0.72, py + ph * (0.16 + i * 0.07)], [px + pw * 0.92, py + ph * (0.16 + i * 0.07)]], 2, rgba("#000000", 0.6));
+    pen.dot(px + pw * 0.76, py + ph * 0.48, ph * 0.04, frame % 12 < 6 ? "#ff4a3d" : "#7a2620");
+    pen.dot(px + pw * 0.86, py + ph * 0.48, ph * 0.04, "#7cf08a");
+  };
+  const antenna = (ax: number, ay: number, lean: number) => {
+    if (ant <= 0.01) return;
+    const L = M(0.38) * s * ant;
+    const tx = ax + Math.sin(lean) * L;
+    const ty = ay - Math.cos(lean) * L;
+    pen.line([[ax, ay], [tx, ty]], 4.4, INK);
+    pen.line([[ax, ay], [tx, ty]], 2.2, "#d6d9e2");
+    pen.dot(tx, ty, 4.2, INK);
+    pen.dot(tx, ty, 2.8, "#d6d9e2");
+  };
+  if (view === 2) {
+    const w = W * sq;
+    const body = roundRect(x - w / 2, y - Hc, w, Hc, M(0.02));
+    pen.shape(body, leather, { shade: leatherSh, sh: 4, ink: 4.6 });
+    pen.line([[x - w / 2 + 4, y - Hc + M(0.06)], [x + w / 2 - 4, y - Hc + M(0.06)]], 2.6, rgba(INK, 0.55));
+    // handle
+    const hp = new Path2D();
+    hp.moveTo(x - M(0.06), y - Hc);
+    hp.bezierCurveTo(x - M(0.06), y - Hc - M(0.06), x + M(0.06), y - Hc - M(0.06), x + M(0.06), y - Hc);
+    c.lineCap = "round";
+    c.strokeStyle = INK;
+    c.lineWidth = M(0.024);
+    c.stroke(hp);
+    c.strokeStyle = leatherSh;
+    c.lineWidth = M(0.012);
+    c.stroke(hp);
+    latch(x - w * 0.3, y - Hc + M(0.05), 0);
+    latch(x + w * 0.3, y - Hc + M(0.05), 0);
+    pen.line([[x - w / 2 + 6, y - Hc + 6], [x - w / 2 + 6, y - 8]], 2.4, rgba("#ffffff", 0.22));
+    return;
+  }
+  if (view === 0) {
+    // lid hinged at the back; its inside (with the scanner) turns toward the viewer as it opens
+    const topD = M(0.035) * s;
+    const lidUp = Math.sin(Math.min(1, open) * Math.PI * 0.5);
+    const hingeY = y - T - topD;
+    const lidH = Hc * 0.88 * lidUp;
+    if (open > 0.02) {
+      antenna(x + W * 0.36, hingeY - lidH + 4, 0.18);
+      pen.shape(roundRect(x - W / 2, hingeY - lidH, W, lidH + 4, M(0.015)), leather, { shade: leatherSh, sh: 3, ink: 4.4 });
+      if (lidH > 12) {
+        pen.fill(roundRect(x - W / 2 + 6, hingeY - lidH + 6, W - 12, lidH - 8, M(0.01)), "#7a1f2e");
+        if (lidH > M(0.12)) scannerPanel(x - W * 0.36, hingeY - lidH + lidH * 0.12, W * 0.72, lidH * 0.74);
+      }
+    } else {
+      pen.shape(poly([[x - W / 2, y - T], [x + W / 2, y - T], [x + W / 2 - M(0.02), y - T - topD], [x - W / 2 + M(0.02), y - T - topD]]), shadeOf(leather, 0.6), { ink: 4.2, heavy: 0.3 });
+    }
+    const front = roundRect(x - W / 2, y - T, W, T, M(0.012));
+    pen.shape(front, leather, { shade: leatherSh, sh: 4, ink: 4.6 });
+    const pop = open > 0 ? Math.min(1, open * 4) * M(0.012) : 0;
+    latch(x - W * 0.3, y - T * 0.55, pop);
+    latch(x + W * 0.3, y - T * 0.55, pop);
+    pen.line([[x - W / 2 + 5, y - T + 5], [x + W / 2 - 5, y - T + 5]], 2.2, rgba("#ffffff", 0.2));
+    return;
+  }
+  // view 1: lap profile, hinge at the far (+x) end, lid swings up and back toward the face
+  const body = roundRect(x - W / 2, y - T, W, T, M(0.012));
+  // scanner peeking out of the base
+  if (open > 0.05) {
+    pen.shape(roundRect(x - W * 0.38, y - T - M(0.035), W * 0.7, M(0.05), 4), "#3b3a42", { ink: 3.4, heavy: 0.3 });
+    pen.shape(roundRect(x - W * 0.3, y - T - M(0.03), W * 0.22, M(0.022), 2), "#7cf08a", { ink: 2.2, heavy: 0.3 });
+    pen.dot(x + W * 0.08, y - T - M(0.018), M(0.008), "#d9d5cc");
+    pen.dot(x + W * 0.18, y - T - M(0.018), M(0.008), "#d9d5cc");
+  }
+  pen.shape(body, leather, { shade: leatherSh, sh: 4, ink: 4.6 });
+  latch(x - W * 0.42, y - T * 0.55, open > 0 ? Math.min(1, open * 4) * M(0.01) : 0);
+  const th = Math.min(1, open) * 1.75;
+  c.save();
+  c.translate(x + W / 2, y - T);
+  c.rotate(-th);
+  // in rotated space the lid lies along -x
+  pen.shape(roundRect(-W, -M(0.03) * s, W, M(0.03) * s, 4), leather, { shade: leatherSh, sh: 2, ink: 4.2 });
+  if (open > 0.3) pen.fill(roundRect(-W + 6, -2, W - 12, 4, 2), rgba("#7cf08a", 0.85));
+  c.restore();
+  // antenna from the hinge end
+  antenna(x + W / 2 - M(0.03), y - T - M(0.02), 0.15);
+};
+
+const vhsTape = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, 1);
+  const w = M(0.19) * s;
+  const h = M(0.105) * s;
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 5), "#1d1b21", { shade: "#0d0c10", sh: 4, ink: 4.6 });
+  // window with two reels
+  const ww = w * 0.5;
+  const wh = h * 0.3;
+  pen.shape(roundRect(-ww / 2, h * 0.04, ww, wh, 3), "#3f3c4a", { ink: 2.6, heavy: 0.3 });
+  for (const k of [-1, 1]) {
+    pen.dot(k * ww * 0.27, h * 0.04 + wh / 2, wh * 0.38, "#5b3a2a");
+    pen.dot(k * ww * 0.27, h * 0.04 + wh / 2, wh * 0.14, "#e8e4da");
+  }
+  // label
+  const lw = w * 0.74;
+  const lh = h * 0.3;
+  pen.shape(roundRect(-lw / 2, -h * 0.4, lw, lh, 2), "#f7f3e8", { ink: 2.6, heavy: 0.3 });
+  pen.line([[-lw / 2 + 3, -h * 0.4 + lh * 0.2], [lw / 2 - 3, -h * 0.4 + lh * 0.2]], 1.6, "#e0484a");
+  pen.text("PETEY", 0, -h * 0.4 + lh * 0.62, `bold ${Math.round(lh * 0.62)}px "Comic Sans MS", "Marker Felt", cursive`, "#2c3f8a");
+  pen.line([[-w / 2 + 6, -h / 2 + 4], [w / 2 - 10, -h / 2 + 4]], 2, rgba("#ffffff", 0.35));
+  c.restore();
+};
+
+const waterBottle = (pen: Pen, x: number, y: number, rot: number, s: number, frame: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const w = M(0.085) * s;
+  const h = M(0.27) * s;
+  const b = new Path2D();
+  b.moveTo(-w * 0.18, -h / 2);
+  b.lineTo(-w * 0.18, -h * 0.4);
+  b.quadraticCurveTo(-w / 2, -h * 0.32, -w / 2, -h * 0.18);
+  b.lineTo(-w / 2, h * 0.44);
+  b.quadraticCurveTo(-w / 2, h / 2, -w * 0.4, h / 2);
+  b.lineTo(w * 0.4, h / 2);
+  b.quadraticCurveTo(w / 2, h / 2, w / 2, h * 0.44);
+  b.lineTo(w / 2, -h * 0.18);
+  b.quadraticCurveTo(w / 2, -h * 0.32, w * 0.18, -h * 0.4);
+  b.lineTo(w * 0.18, -h / 2);
+  b.closePath();
+  pen.shape(b, "#bfe6f7", { shade: "#8ccbe8", sh: 4, ink: 4.4 });
+  // water line + bubbles
+  pen.fill(poly([[-w / 2 + 3, -h * 0.12], [w / 2 - 3, -h * 0.12], [w / 2 - 3, h / 2 - 3], [-w / 2 + 3, h / 2 - 3]]), rgba("#5fb8e6", 0.45));
+  pen.dot(-w * 0.15, h * 0.35, 2.2, rgba("#ffffff", 0.8));
+  pen.dot(w * 0.12, h * 0.28, 1.6, rgba("#ffffff", 0.8));
+  // cap
+  pen.shape(roundRect(-w * 0.24, -h / 2 - h * 0.07, w * 0.48, h * 0.08, 3), "#2f6fd6", { shade: "#1f4c9a", sh: 2, ink: 3.4 });
+  // label band
+  const ly = -h * 0.06;
+  const lh = h * 0.34;
+  pen.shape(roundRect(-w / 2, ly, w, lh, 2), "#ffffff", { ink: 3, heavy: 0.3 });
+  pen.fill(roundRect(-w / 2 + 2, ly + lh * 0.72, w - 4, lh * 0.22, 1), "#2f6fd6");
+  const fs = Math.max(6, Math.round(w * 0.2));
+  pen.text("MIRACLE", 0, ly + lh * 0.2, `900 ${fs}px Arial, sans-serif`, "#d23048", { maxW: w * 0.92 });
+  pen.text("SPRING", 0, ly + lh * 0.4, `900 ${Math.round(fs * 0.9)}px Arial, sans-serif`, "#2f6fd6", { maxW: w * 0.92 });
+  pen.text("WATER", 0, ly + lh * 0.58, `900 ${Math.round(fs * 0.9)}px Arial, sans-serif`, "#2f6fd6", { maxW: w * 0.92 });
+  pen.line([[-w * 0.32, -h * 0.28], [-w * 0.32, h * 0.4]], 3, rgba("#ffffff", 0.75));
+  c.restore();
+  sparkles(pen, x, y - M(0.04) * s, frame, 1.3 * s);
+};
+
+// Tiny earpiece pinched between finger and thumb above the fist. glint > 0.5 = HDR glint.
+const earpieceHeld = (pen: Pen, x: number, y: number, s: number, glint: number, ch: CharId, frame: number) => {
+  const c = pen.ctx;
+  const skin = SPECS[ch].skin;
+  const ex = x + M(0.008) * s;
+  const ey = y - M(0.052) * s;
+  // thumb (behind) and index finger (front) meeting at the earpiece
+  pen.tube([[x - M(0.02) * s, y - M(0.01) * s], [ex - M(0.014) * s, ey + M(0.006) * s]], M(0.019) * s, skin, 3.2);
+  const r = M(0.013) * s;
+  const col = mix(skin, "#f6d2b8", 0.55);
+  pen.shape(ellipse(ex, ey, r * 1.25, r, -0.4), col, { shade: shadeOf(col), sh: r * 0.4, ink: 3.2, heavy: 0.3 });
+  pen.dot(ex + r * 0.35, ey + r * 0.2, r * 0.22, rgba(INK, 0.6));
+  pen.dot(ex - r * 0.4, ey - r * 0.35, r * 0.28, "#ffffff");
+  pen.tube([[x + M(0.022) * s, y - M(0.012) * s], [ex + M(0.016) * s, ey + M(0.002) * s]], M(0.019) * s, skin, 3.2);
+  const g = Math.max(0, Math.min(1, (glint - 0.5) * 2));
+  if (g > 0.01) {
+    const gx = ex - r * 0.4;
+    const gy = ey - r * 0.6;
+    const R = M(0.05) * s * g;
+    const gl = c.createRadialGradient(gx, gy, 0, gx, gy, R);
+    gl.addColorStop(0, rgba("#ffffff", 0.9 * g));
+    gl.addColorStop(1, rgba("#fff6d8", 0));
+    c.fillStyle = gl;
+    c.beginPath();
+    c.arc(gx, gy, R, 0, Math.PI * 2);
+    c.fill();
+    c.save();
+    c.translate(gx, gy);
+    c.rotate(0.3 * Math.sin(frame * 0.3));
+    drawTwinkle(pen, 0, 0, M(0.034) * s * (0.6 + 0.4 * g));
+    c.restore();
+    pen.recordGlow(gx, gy, M(0.03) * s * g, M(0.03) * s * g);
+  }
+};
+
+// White index card with blue printed lines and a handwritten request
+const prayerCard = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(sq, 1);
+  const w = M(0.13) * s;
+  const h = M(0.08) * s;
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 2), "#fbfaf5", { shade: "#e4e0d6", sh: 3, ink: 3.6 });
+  pen.line([[-w / 2 + 2, -h * 0.3], [w / 2 - 2, -h * 0.3]], 1.4, "#e05a5a");
+  for (let i = 0; i < 4; i++) pen.line([[-w / 2 + 2, -h * 0.12 + i * h * 0.15], [w / 2 - 2, -h * 0.12 + i * h * 0.15]], 1, rgba("#4a78c8", 0.7));
+  for (let i = 0; i < 3; i++) {
+    const pts: Pt[] = [];
+    const yy = -h * 0.18 + i * h * 0.15;
+    const len = w * (0.78 - i * 0.18);
+    for (let k = 0; k <= 12; k++) pts.push([-w * 0.4 + (k / 12) * len, yy + Math.sin(k * 2.3 + i) * 1.4]);
+    pen.line(pts, 1.4, "#2a3570", true);
+  }
+  c.restore();
+};
+
+// Wooden cane held up high: hand grips the lower shaft, crook at the top (along local -y)
+const caneHeld = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const wood = "#8d5c34";
+  const top = -M(0.66) * s;
+  const pts: Pt[] = [[0, M(0.18) * s], [0, top]];
+  const r = M(0.05) * s;
+  for (let i = 1; i <= 10; i++) {
+    const a = Math.PI * (i / 10);
+    pts.push([r - Math.cos(a) * r, top - Math.sin(a) * r * 1.2]);
+  }
+  pts.push([2 * r, top + r * 0.4]);
+  pen.tube(pts, M(0.02) * s, wood, 2.4);
+  pen.dot(0, M(0.18) * s, M(0.012) * s, INK);
+  c.restore();
+};
+
+// Turned-out trouser pocket: limp lining hanging from the hip
+const pocketOut = (pen: Pen, x: number, y: number, rot: number, pull: number) => {
+  if (pull <= 0.02) return;
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const w = M(0.07);
+  const L = M(0.11) * pull;
+  const b = new Path2D();
+  b.moveTo(-w / 2, 0);
+  b.bezierCurveTo(-w * 0.62, L * 0.5, -w * 0.4, L, -w * 0.05, L);
+  b.quadraticCurveTo(w * 0.12, L * 0.85, w * 0.25, L * 1.02);
+  b.bezierCurveTo(w * 0.5, L * 0.9, w * 0.6, L * 0.4, w / 2, 0);
+  b.closePath();
+  pen.shape(b, "#f1ece0", { shade: "#d6cdbb", sh: 3, ink: 3.6 });
+  pen.line([[-w * 0.2, L * 0.25], [-w * 0.05, L * 0.7]], 1.6, rgba(INK, 0.35));
+  if (pull > 0.9) {
+    // a bit of lint + a darned patch
+    pen.dot(w * 0.1, L * 0.55, 2, rgba(INK, 0.45));
+    pen.shape(roundRect(-w * 0.28, L * 0.38, w * 0.22, w * 0.2, 2), "#c9b37f", { ink: 2, heavy: 0.3 });
+  }
+  c.restore();
+};
+
+const moth = (pen: Pen, x: number, y: number, age: number, alpha: number) => {
+  if (alpha <= 0.01) return;
+  const c = pen.ctx;
+  c.save();
+  c.globalAlpha = alpha;
+  c.translate(x, y);
+  c.rotate(0.25 * Math.sin(age * 0.3));
+  const flap = 0.25 + 0.75 * Math.abs(Math.sin(age * 0.9));
+  const ww = M(0.032);
+  for (const k of [-1, 1]) {
+    const wing = new Path2D();
+    wing.moveTo(0, -2);
+    wing.quadraticCurveTo(k * ww * 0.9, -ww * 1.1 * flap, k * ww, -ww * 0.15 * flap);
+    wing.quadraticCurveTo(k * ww * 0.6, ww * 0.5 * flap, 0, 3);
+    wing.closePath();
+    pen.shape(wing, "#cbbd9f", { shade: "#a99a7b", sh: 2, ink: 2.6, heavy: 0.3 });
+    pen.dot(k * ww * 0.5, -ww * 0.3 * flap, 1.8, rgba("#6d5f47", 0.8));
+  }
+  pen.shape(ellipse(0, 1, M(0.006), M(0.014)), "#7a6a52", { ink: 2.2, heavy: 0.3 });
+  pen.line([[-1, -M(0.012)], [-M(0.01), -M(0.024)]], 1.2, INK);
+  pen.line([[1, -M(0.012)], [M(0.01), -M(0.024)]], 1.2, INK);
+  c.restore();
+  // dust puffs left behind
+  for (let i = 1; i <= 3; i++) {
+    const a = age - i * 4;
+    if (a < 0) continue;
+    pen.dot(x - i * 6, y + i * 9, 2.2 * (1 - i / 4), rgba("#bdb29a", 0.5 * alpha));
+  }
+};
+
+// Comic accent strokes radiating from a point (one-shot "pop!")
+const popLines = (pen: Pen, x: number, y: number, age: number, radius: number) => {
+  const k = Math.min(1, age / 4);
+  const fade = 1 - Math.max(0, (age - 6) / 8);
+  if (fade <= 0) return;
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI * 0.95 + (i / (n - 1)) * Math.PI * 0.9 + (i % 2 ? 0.05 : -0.05);
+    const r0 = radius * (0.82 + 0.25 * k);
+    const r1 = r0 + radius * (0.22 + 0.1 * (i % 2)) * fade;
+    const p0: Pt = [x + Math.cos(a) * r0, y + Math.sin(a) * r0];
+    const p1: Pt = [x + Math.cos(a) * r1, y + Math.sin(a) * r1];
+    pen.line([p0, p1], 6 * fade, INK);
+    pen.line([p0, p1], 2.6 * fade, "#ffe066");
+  }
+};
+
 export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, frame: number) => {
   const c = pen.ctx;
   const [x, y] = at;
   const s = q.s ?? 1;
   const rot = q.rot ?? 0;
   switch (q.kind) {
+    case "mic":
+      mic(pen, x, y, rot, s, q.data ?? 0, (q.len ?? 0) * hh);
+      return;
+    case "operaGlasses":
+      operaGlasses(pen, x, y, rot, s, q.data ?? 0);
+      return;
+    case "briefcase":
+      briefcase(pen, x, y, s, q.sq ?? 1, q.view ?? 0, q.data ?? 0, q.eject ?? 0, frame);
+      return;
+    case "vhsTape":
+      vhsTape(pen, x, y, rot, s, q.sq ?? 1);
+      return;
+    case "waterBottle":
+      waterBottle(pen, x, y, rot, s, q.data ?? frame);
+      return;
+    case "earpieceHeld":
+      earpieceHeld(pen, x, y, s, q.data ?? 0, ch, frame);
+      return;
+    case "prayerCard":
+      prayerCard(pen, x, y, rot, s, q.sq ?? 1);
+      return;
+    case "caneHeld":
+      caneHeld(pen, x, y, rot, s);
+      return;
+    case "pocketOut":
+      pocketOut(pen, x, y, rot, q.data ?? 1);
+      return;
+    case "moth":
+      moth(pen, x, y, q.data ?? 0, q.alpha ?? 1);
+      return;
+    case "pop":
+      popLines(pen, x, y, q.data ?? 0, (q.len ?? 0.8) * hh);
+      return;
     case "lemon":
       lemon(pen, x, y, rot, s, (q.data ?? 0) === 1);
       return;

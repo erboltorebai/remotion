@@ -1,631 +1,649 @@
-// Props for World A sets (Apartment, Bank, BankStreet). Pure functions of `frame`.
-import React, { useMemo } from "react";
+// World A props for the crusade hall: volumetric beams, PAR cans, trusses, instanced chairs and bulbs,
+// the press Podium, flower urns, palms, speaker stacks. Everything is a pure function of `frame`.
+import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { M, V3, toon, glow, customGeo, mulberry32, Inst, InstItem } from "./toon";
+import { useThree } from "@react-three/fiber";
+import { continueRender, delayRender, staticFile } from "remotion";
+import { loadFont } from "@remotion/fonts";
+import { M, V3, toon, glow, inkMat, geo, customGeo, mulberry32, boxUV } from "./toon";
 import { GlowSprite } from "./props";
-import { glowSpriteTex } from "./paint";
-import { crtShowTex, crtStaticTex, vcrTex, newsBoxTex, slipTex } from "./paintA";
+import { grilleTex, micFlagTex, podiumFrontTex, starTex } from "./paintA";
 import { rep } from "./paint";
 
-// ------------------------------------------------------------------ timing helpers
-/** Police light bar pattern: red and blue double-strobes, 16-frame cycle. Values 0..1. */
-export const policeFlash = (frame: number) => {
-  const f = ((frame % 16) + 16) % 16;
-  const red = f === 0 || f === 1 || f === 3 || f === 4 ? 1 : f === 2 || f === 5 ? 0.35 : 0.08;
-  const g = (f + 8) % 16;
-  const blue = g === 0 || g === 1 || g === 3 || g === 4 ? 1 : g === 2 || g === 5 ? 0.35 : 0.08;
-  return { red, blue };
+// ------------------------------------------------------------------ fonts (banner script, mic flags)
+let fontsPromise: Promise<unknown> | null = null;
+const ensureFonts = () => {
+  if (!fontsPromise) {
+    fontsPromise = Promise.all([
+      loadFont({ family: "Caveat", url: staticFile("fonts/Caveat.woff2"), weight: "400 700" }),
+      loadFont({ family: "Nunito", url: staticFile("fonts/Nunito.woff2"), weight: "200 1000" }),
+    ]).catch(() => null);
+  }
+  return fontsPromise;
+};
+let fontsDone = false;
+/** True once Caveat + Nunito are loaded (the render waits for it), so canvas text uses the right fonts. */
+export const useFontsReady = () => {
+  const [ready, setReady] = useState(fontsDone);
+  const [handle] = useState(() => (fontsDone ? null : delayRender("world A fonts")));
+  const advance = useThree((s) => s.advance);
+  useEffect(() => {
+    if (fontsDone) {
+      setReady(true);
+      return;
+    }
+    ensureFonts().then(() => {
+      fontsDone = true;
+      setReady(true);
+    });
+  }, []);
+  useEffect(() => {
+    // ThreeCanvas only redraws on frame changes: draw once more with the text, then release the render.
+    if (ready && handle !== null) {
+      advance(performance.now());
+      continueRender(handle);
+    }
+  }, [ready, handle, advance]);
+  return ready;
 };
 
-/** REC led: on 22 frames, dim 8 frames (30 f cycle). */
-export const recBlink = (frame: number) => (((frame % 30) + 30) % 30 < 22 ? 1 : 0.18);
+// ------------------------------------------------------------------ helpers
+const UP = new THREE.Vector3(0, 1, 0);
+/** Quaternion that turns +Y onto the direction a->b. */
+export const alignY = (a: V3, b: V3) => {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+  return new THREE.Quaternion().setFromUnitVectors(UP, d);
+};
+export const dist3 = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 
-// ------------------------------------------------------------------ security camera (hero)
-/**
- * Boxy 90s CCTV camera on a wall bracket. `p` = wall plate centre (on the wall surface),
- * `normal` = wall normal (unit, horizontal), `target` = world point the lens looks at.
- * Returns the lens position via `CCTV_LENS(p, normal)` helper for POV cameras.
- */
-export const CCTV_ARM = 0.5;
-export const cctvHead = (p: V3, normal: V3): V3 => [
-  p[0] + normal[0] * CCTV_ARM,
-  p[1] - 0.06,
-  p[2] + normal[2] * CCTV_ARM,
-];
+/** Instanced mesh from explicit matrices (+ optional ink hull and per-instance colours). */
+export const InstM: React.FC<{
+  geometry: THREE.BufferGeometry;
+  mats: THREE.Matrix4[];
+  material: THREE.Material;
+  ink?: number | false;
+  colors?: THREE.Color[] | null;
+}> = ({ geometry, mats, material, ink = 2, colors = null }) => {
+  const { body, hull } = useMemo(() => {
+    const b = new THREE.InstancedMesh(geometry, material, Math.max(1, mats.length));
+    b.count = mats.length;
+    mats.forEach((m, i) => b.setMatrixAt(i, m));
+    if (colors) colors.forEach((c, i) => b.setColorAt(i, c));
+    b.instanceMatrix.needsUpdate = true;
+    b.frustumCulled = false;
+    b.receiveShadow = true;
+    let h: THREE.InstancedMesh | null = null;
+    if (ink) {
+      h = new THREE.InstancedMesh(geometry, inkMat(ink), Math.max(1, mats.length));
+      h.count = mats.length;
+      mats.forEach((m, i) => h!.setMatrixAt(i, m));
+      h.instanceMatrix.needsUpdate = true;
+      h.frustumCulled = false;
+    }
+    return { body: b, hull: h };
+  }, [geometry, mats, material, ink, colors]);
+  return (
+    <>
+      <primitive object={body} />
+      {hull ? <primitive object={hull} /> : null}
+    </>
+  );
+};
 
-export const SecurityCamera: React.FC<{
-  p: V3;
-  normal: V3;
-  target: V3;
+// ------------------------------------------------------------------ volumetric beam
+const BEAM_VS = `
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vW;
+varying float vCam;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  vV = normalize(cameraPosition - w.xyz);
+  vCam = length(cameraPosition - w.xyz);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const BEAM_FS = `
+uniform vec3 uColor;
+uniform float uK;
+uniform float uT;
+uniform float uSoft;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vW;
+varying float vCam;
+void main() {
+  float along = 1.0 - vUv.y;           // 1 at the source, 0 at the far end
+  float fade = pow(along, 1.15) * smoothstep(0.0, 0.25, along) + 0.12 * smoothstep(0.0, 0.3, along);
+  float startCap = smoothstep(1.0, 0.94, along);
+  float edge = pow(abs(dot(normalize(vN), normalize(vV))), uSoft);
+  float n = 0.72 + 0.18 * sin(vW.y * 2.3 + vW.x * 1.7 + uT * 0.045) + 0.1 * sin(vW.z * 3.1 - vW.y * 1.3 - uT * 0.07);
+  float a = uK * fade * startCap * edge * n * smoothstep(0.6, 3.0, vCam);
+  gl_FragColor = vec4(uColor * a, 1.0);
+}`;
+
+/** Additive volumetric light cone from `from` to `to`; r0/r1 radii at the ends. k = HDR strength. */
+export const Beam: React.FC<{
+  from: V3;
+  to: V3;
+  r0: number;
+  r1: number;
+  color: string;
+  k: number;
   frame: number;
-  body?: string;
-}> = ({ p, normal, target, frame, body = "#e9e2cf" }) => {
-  const head = cctvHead(p, normal);
-  const aim = useMemo(() => {
-    const o = new THREE.Object3D();
-    o.position.set(...head);
-    o.lookAt(new THREE.Vector3(...target));
-    return o.quaternion.clone();
-  }, [head[0], head[1], head[2], target[0], target[1], target[2]]);
-  const wallYaw = Math.atan2(normal[0], normal[2]);
-  const rec = recBlink(frame);
-  const dark = "#2b2d36";
+  soft?: number;
+}> = ({ from, to, r0, r1, color, k, frame, soft = 2.6 }) => {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(color) },
+          uK: { value: k },
+          uT: { value: frame },
+          uSoft: { value: soft },
+        },
+        vertexShader: BEAM_VS,
+        fragmentShader: BEAM_FS,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  (mat.uniforms.uColor.value as THREE.Color).set(color);
+  mat.uniforms.uK.value = k;
+  mat.uniforms.uT.value = frame;
+  mat.uniforms.uSoft.value = soft;
+  const g = customGeo(`beamcone${r0.toFixed(3)}_${r1.toFixed(3)}`, () => {
+    // source (r0, uv.y 0) at the origin, far end (r1, uv.y 1) at +Y
+    const c = new THREE.CylinderGeometry(r1, r0, 1, 32, 1, true);
+    c.translate(0, 0.5, 0);
+    return c;
+  });
+  const L = dist3(from, to);
+  const q = alignY(from, to);
+  if (k <= 0.001) return null;
+  return <mesh geometry={g} material={mat} position={from} quaternion={q} scale={[1, L, 1]} renderOrder={5} frustumCulled={false} />;
+};
+
+// ------------------------------------------------------------------ PAR can
+/** PAR can on a yoke: body points from p toward `aim`. Lens glows HDR when on (0..1). */
+export const ParCan: React.FC<{
+  p: V3;
+  aim: V3;
+  color: string;
+  on: number;
+  frame: number;
+  beam?: boolean;
+  beamLen?: number;
+  beamK?: number;
+  spread?: number;
+  size?: number;
+}> = ({ p, aim, color, on, frame, beam = true, beamLen, beamK = 0.55, spread = 0.13, size = 1 }) => {
+  const q = alignY(p, aim);
+  const d = new THREE.Vector3(aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]).normalize();
+  const lens: V3 = [p[0] + d.x * 0.2 * size, p[1] + d.y * 0.2 * size, p[2] + d.z * 0.2 * size];
+  const L = beamLen ?? dist3(p, aim);
+  const end: V3 = [p[0] + d.x * L, p[1] + d.y * L, p[2] + d.z * L];
+  const hot = on > 0.02;
   return (
     <group>
-      {/* wall plate + arm (in wall space: +Z = out of the wall) */}
-      <group position={p} rotation={[0, wallYaw, 0]}>
-        <M p={[0, 0, 0.02]} s={[0.2, 0.28, 0.04]} c={dark} ink={2} />
-        {[-0.08, 0.08].map((y) => (
-          <M key={y} g="cyl8" p={[0, y, 0.045]} r={[Math.PI / 2, 0, 0]} s={[0.03, 0.02, 0.03]} c="#9aa0ad" ink={false} />
-        ))}
-        {/* arm: angled strut + horizontal tube */}
-        <M g="cyl8" p={[0, 0, CCTV_ARM / 2]} r={[Math.PI / 2, 0, 0]} s={[0.06, CCTV_ARM, 0.06]} c={dark} ink={2} />
-        <M g="cyl8" p={[0, -0.1, CCTV_ARM * 0.3]} r={[Math.PI / 2 - 0.62, 0, 0]} s={[0.035, 0.32, 0.035]} c={dark} ink={2} />
-        {/* swivel knuckle */}
-        <M g="sphere" p={[0, -0.02, CCTV_ARM]} s={0.11} c={dark} ink={2} />
-        {/* cable sagging back to the wall */}
-        <CableSag a={[0.0, -0.08, CCTV_ARM - 0.05]} b={[0.06, -0.16, 0.03]} />
+      <group position={p} quaternion={q} scale={size}>
+        <M g="cyl" p={[0, -0.02, 0]} s={[0.24, 0.38, 0.24]} c="#1e1b24" ink={2} cast={false} />
+        <M g="cyl" p={[0, 0.17, 0]} s={[0.27, 0.04, 0.27]} c="#2a2632" ink={2} cast={false} />
+        <mesh position={[0, 0.195, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.22, 0.22, 1]}>
+          <circleGeometry args={[0.5, 20]} />
+          <primitive object={hot ? glow(color, 1 + 5 * on) : toon("#2a2430")} attach="material" />
+        </mesh>
       </group>
-      {/* housing, aimed at target (+Z = lens direction) */}
-      <group position={head} quaternion={aim}>
-        <M g="cyl8" p={[0, 0.07, -0.02]} s={[0.05, 0.1, 0.05]} c={dark} ink={2} />
-        <group position={[0, -0.03, 0.04]}>
-          {/* main body */}
-          <M p={[0, 0, 0]} s={[0.22, 0.2, 0.5]} c={body} ink={3} />
-          {/* rear cap */}
-          <M p={[0, 0, -0.27]} s={[0.19, 0.17, 0.05]} c="#cfc6ae" ink={2} />
-          <M g="cyl8" p={[0, -0.03, -0.31]} r={[Math.PI / 2, 0, 0]} s={[0.04, 0.05, 0.04]} c={dark} ink={2} />
-          {/* sun hood */}
-          <M p={[0, 0.115, 0.06]} s={[0.27, 0.025, 0.64]} c={body} ink={2.5} />
-          <M p={[0.13, 0.05, 0.27]} s={[0.018, 0.12, 0.2]} c={body} ink={2} />
-          <M p={[-0.13, 0.05, 0.27]} s={[0.018, 0.12, 0.2]} c={body} ink={2} />
-          {/* front bezel + lens */}
-          <M p={[0, 0, 0.255]} s={[0.2, 0.18, 0.02]} c={dark} ink={2} />
-          <M g="cyl" p={[0, -0.005, 0.29]} r={[Math.PI / 2, 0, 0]} s={[0.13, 0.08, 0.13]} c="#15161c" ink={2.5} />
-          <M g="cyl" p={[0, -0.005, 0.335]} r={[Math.PI / 2, 0, 0]} s={[0.1, 0.02, 0.1]} mat={glow("#3b5b8f", 1)} ink={false} />
-          <M g="sphere" p={[0.022, 0.018, 0.343]} s={[0.03, 0.03, 0.01]} mat={glow("#ffffff", 1.6)} ink={false} />
-          {/* stripes + label */}
-          <M p={[0, -0.02, 0]} s={[0.225, 0.03, 0.42]} c="#1f6fb2" ink={false} />
-          <M p={[0.112, 0.03, -0.05]} s={[0.004, 0.06, 0.16]} c="#f4f1e6" ink={false} />
-          {/* REC LED: top front corner, HDR + halo */}
-          <M g="sphere" p={[0.07, 0.06, 0.262]} s={0.034} mat={glow("#ff2a1a", 1 + 3.2 * rec)} ink={1.5} />
-          <GlowSprite p={[0.07, 0.06, 0.29]} size={0.16 + 0.22 * rec} color="#ff3020" opacity={0.85 * rec} />
-        </group>
-      </group>
+      {hot ? <GlowSprite p={lens} size={0.9 * size} color={color} opacity={Math.min(1, 0.85 * on)} /> : null}
+      {hot && beam ? <Beam from={lens} to={end} r0={0.1 * size} r1={0.1 + L * spread} color={color} k={beamK * on} frame={frame} /> : null}
     </group>
   );
 };
 
-const CableSag: React.FC<{ a: V3; b: V3; c?: string; r?: number }> = ({ a, b, c = "#1a1b20", r = 0.012 }) => {
-  const g = useMemo(() => {
-    const mid = new THREE.Vector3((a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 0.08, (a[2] + b[2]) / 2);
-    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), mid, new THREE.Vector3(...b));
-    return new THREE.TubeGeometry(curve, 12, r, 5, false);
-  }, [a[0], a[1], a[2], b[0], b[1], b[2], r]);
-  return <mesh geometry={g} material={toon(c)} castShadow />;
-};
-
-// ------------------------------------------------------------------ velvet rope + stanchions
-export const Stanchion: React.FC<{ p: V3; brass?: string }> = ({ p, brass = "#d9a63a" }) => (
-  <group position={p}>
-    <M g="cyl" p={[0, 0.02, 0]} s={[0.34, 0.04, 0.34]} c={brass} ink={2} />
-    <M g="cyl" p={[0, 0.05, 0]} s={[0.24, 0.04, 0.24]} c={brass} ink={2} />
-    <M g="cyl8" p={[0, 0.5, 0]} s={[0.05, 0.92, 0.05]} c={brass} ink={2} />
-    <M g="cyl8" p={[0, 0.94, 0]} s={[0.09, 0.05, 0.09]} c={brass} ink={2} />
-    <M g="sphere" p={[0, 1.0, 0]} s={0.1} c={brass} ink={2} />
-    <M g="sphere" p={[0.03, 1.02, 0.03]} s={0.03} mat={glow("#fff6d0", 1.3)} ink={false} />
-  </group>
-);
-
-export const VelvetRope: React.FC<{ a: V3; b: V3; color?: string }> = ({ a, b, color = "#b3122e" }) => {
-  const g = useMemo(() => {
-    const A = new THREE.Vector3(a[0], a[1] + 0.9, a[2]);
-    const B = new THREE.Vector3(b[0], b[1] + 0.9, b[2]);
-    const mid = A.clone().add(B).multiplyScalar(0.5);
-    mid.y -= 0.32;
-    const curve = new THREE.QuadraticBezierCurve3(A, mid, B);
-    return new THREE.TubeGeometry(curve, 20, 0.028, 8, false);
-  }, [a[0], a[1], a[2], b[0], b[1], b[2]]);
-  return <mesh geometry={g} material={toon(color)} castShadow receiveShadow />;
-};
-
-// ------------------------------------------------------------------ plants
-/** Potted plant. kind 0 = ficus (round leaf clusters), 1 = palm fronds, 2 = rubber plant. */
-export const PottedPlant: React.FC<{ p: V3; s?: number; kind?: 0 | 1 | 2; pot?: string; seed?: number }> = ({
-  p,
-  s = 1,
-  kind = 0,
-  pot = "#c0643a",
-  seed = 1,
-}) => {
-  const leaves = useMemo(() => {
-    const r = mulberry32(seed * 97 + kind);
-    const out: { p: V3; s: V3; rot: V3; c: string }[] = [];
-    const greens = ["#3f9a4a", "#55b55a", "#2f7f3f", "#6cc464"];
-    if (kind === 0) {
-      for (let i = 0; i < 14; i++) {
-        const a = r() * Math.PI * 2;
-        const rad = 0.12 + r() * 0.2;
-        out.push({ p: [Math.cos(a) * rad, 0.75 + r() * 0.65, Math.sin(a) * rad], s: [0.26, 0.2, 0.26], rot: [0, 0, 0], c: greens[i % 4] });
-      }
-    } else if (kind === 1) {
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2 + r() * 0.4;
-        const tilt = 0.6 + r() * 0.5;
-        out.push({
-          p: [Math.cos(a) * 0.26, 0.72 + r() * 0.2, Math.sin(a) * 0.26],
-          s: [0.09, 0.62, 0.03],
-          rot: [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt],
-          c: greens[i % 4],
-        });
-      }
-    } else {
-      for (let i = 0; i < 10; i++) {
-        const a = r() * Math.PI * 2;
-        out.push({
-          p: [Math.cos(a) * 0.14, 0.45 + i * 0.07, Math.sin(a) * 0.14],
-          s: [0.2, 0.05, 0.11],
-          rot: [0, -a, 0.35],
-          c: i % 2 ? "#1f6b3a" : "#2c8a4a",
-        });
+// ------------------------------------------------------------------ truss
+/** Box truss between a and b (0.4 m square, chrome). Instanced chords + zigzag lacing. */
+export const Truss: React.FC<{ a: V3; b: V3; w?: number; c?: string }> = ({ a, b, w = 0.4, c = "#9aa0ac" }) => {
+  const mats = useMemo(() => {
+    const out: { chords: THREE.Matrix4[]; lace: THREE.Matrix4[] } = { chords: [], lace: [] };
+    const A = new THREE.Vector3(...a);
+    const B = new THREE.Vector3(...b);
+    const L = A.distanceTo(B);
+    const q = alignY(a, b);
+    const base = new THREE.Matrix4().compose(A, q, new THREE.Vector3(1, 1, 1));
+    const h = w / 2;
+    const corners: [number, number][] = [
+      [-h, -h],
+      [h, -h],
+      [h, h],
+      [-h, h],
+    ];
+    for (const [x, z] of corners) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, L / 2, z), new THREE.Quaternion(), new THREE.Vector3(0.05, L, 0.05));
+      out.chords.push(base.clone().multiply(m));
+    }
+    const n = Math.max(2, Math.round(L / w));
+    const seg = L / n;
+    const diag = Math.hypot(seg, w);
+    const ang = Math.atan2(w, seg);
+    for (let i = 0; i < n; i++) {
+      for (let f = 0; f < 4; f++) {
+        const [x0, z0] = corners[f];
+        const [x1, z1] = corners[(f + 1) % 4];
+        const mx = (x0 + x1) / 2;
+        const mz = (z0 + z1) / 2;
+        const dir = new THREE.Vector3(x1 - x0, 0, z1 - z0).normalize();
+        const axis = new THREE.Vector3().crossVectors(UP, dir).normalize();
+        const sgn = i % 2 ? 1 : -1;
+        const qq = new THREE.Quaternion().setFromAxisAngle(axis, -sgn * ang);
+        const m = new THREE.Matrix4().compose(new THREE.Vector3(mx, (i + 0.5) * seg, mz), qq, new THREE.Vector3(0.025, diag, 0.025));
+        out.lace.push(base.clone().multiply(m));
       }
     }
     return out;
-  }, [kind, seed]);
+  }, [a, b, w]);
+  const mat = toon(c);
   return (
-    <group position={p} scale={s}>
-      <M g="cyl" p={[0, 0.18, 0]} s={[0.36, 0.36, 0.36]} c={pot} />
-      <M g="cyl" p={[0, 0.37, 0]} s={[0.4, 0.06, 0.4]} c={pot} ink={2} />
-      <M g="cyl" p={[0, 0.39, 0]} s={[0.33, 0.02, 0.33]} c="#4a2e1c" ink={false} />
-      {kind !== 1 ? <M g="cyl8" p={[0, 0.65, 0]} s={[0.03, 0.55, 0.03]} c="#6b4a2e" ink={1.5} /> : null}
-      {leaves.map((l, i) => (
-        <M key={i} g={kind === 0 ? "ico" : "sphere"} p={l.p} s={l.s} r={l.rot} c={l.c} ink={2} />
-      ))}
-    </group>
+    <>
+      <InstM geometry={geo("cyl8")} mats={mats.chords} material={mat} ink={2} />
+      <InstM geometry={geo("cyl8")} mats={mats.lace} material={mat} ink={false} />
+    </>
   );
 };
 
-// ------------------------------------------------------------------ clock
-/** Wall clock disc with hands; `minutes` = minutes after midnight. Faces +Z (rotate with rotY). */
-export const WallClockA: React.FC<{ p: V3; rotY?: number; r: number; tex: THREE.Texture; minutes: number; rim?: string }> = ({
-  p,
-  rotY = 0,
-  r,
-  tex,
-  minutes,
-  rim = "#b8862a",
+// ------------------------------------------------------------------ bulbs
+/** Instanced HDR bulbs (marquee / footlights / sunburst). `level(i)` -> 0..1 brightness per bulb. */
+export const Bulbs: React.FC<{
+  pts: V3[];
+  color: string;
+  k: number;
+  level: (i: number) => number;
+  r?: number;
+  off?: string;
+}> = ({ pts, color, k, level, r = 0.06, off = "#3a2a20" }) => {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(geo("sphere"), new THREE.MeshBasicMaterial({ toneMapped: false }), pts.length);
+    const o = new THREE.Object3D();
+    pts.forEach((p, i) => {
+      o.position.set(...p);
+      o.scale.setScalar(r * 2);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, new THREE.Color(1, 1, 1));
+    });
+    m.frustumCulled = false;
+    return m;
+  }, [pts, r]);
+  const on = new THREE.Color(color);
+  const dark = new THREE.Color(off);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pts.length; i++) {
+    const l = level(i);
+    tmp.copy(dark).lerp(on, Math.min(1, l)).multiplyScalar(1 + (k - 1) * l);
+    mesh.setColorAt(i, tmp);
+  }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return <primitive object={mesh} />;
+};
+
+// ------------------------------------------------------------------ folding chairs
+export type ChairPlace = { p: V3; yaw: number; tip?: number; roll?: number };
+const chairParts = (): { g: THREE.BufferGeometry; m: THREE.Matrix4; part: "seat" | "frame" }[] => {
+  const box = geo("box");
+  const mk = (x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
+  return [
+    { g: box, m: mk(0, 0.45, -0.02, 0.42, 0.035, 0.4), part: "seat" },
+    { g: box, m: mk(0, 0.8, 0.2, 0.42, 0.2, 0.025, -0.08), part: "seat" },
+    { g: box, m: mk(-0.2, 0.46, 0.2, 0.025, 0.92, 0.025, -0.06), part: "frame" },
+    { g: box, m: mk(0.2, 0.46, 0.2, 0.025, 0.92, 0.025, -0.06), part: "frame" },
+    { g: box, m: mk(-0.2, 0.22, -0.18, 0.025, 0.46, 0.025, 0.12), part: "frame" },
+    { g: box, m: mk(0.2, 0.22, -0.18, 0.025, 0.46, 0.025, 0.12), part: "frame" },
+  ];
+};
+/** Rows of 80s folding chairs (face -Z at yaw 0). `tip` tilts a chair over backward (knocked over). */
+export const FoldingChairs: React.FC<{ places: ChairPlace[]; seat?: string; frame?: string; ink?: number | false }> = ({
+  places,
+  seat = "#7a5a48",
+  frame = "#3c3646",
+  ink = 1.5,
 }) => {
-  const hA = ((minutes / 60) % 12) * ((Math.PI * 2) / 12);
-  const mA = (minutes % 60) * ((Math.PI * 2) / 60);
+  const { seatMats, frameMats } = useMemo(() => {
+    const parts = chairParts();
+    const s: THREE.Matrix4[] = [];
+    const f: THREE.Matrix4[] = [];
+    for (const pl of places) {
+      const tip = pl.tip ?? 0;
+      // knocked-over chairs pivot on their back legs
+      const base = new THREE.Matrix4().compose(
+        new THREE.Vector3(pl.p[0], pl.p[1] + (tip ? 0.02 : 0), pl.p[2]),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pl.yaw, pl.roll ?? 0, "YXZ")),
+        new THREE.Vector3(1, 1, 1),
+      );
+      if (tip) {
+        const piv = new THREE.Matrix4().makeTranslation(0, 0, 0.2);
+        const rot = new THREE.Matrix4().makeRotationX(tip);
+        const back = new THREE.Matrix4().makeTranslation(0, 0, -0.2);
+        base.multiply(piv).multiply(rot).multiply(back);
+      }
+      for (const part of parts) {
+        const m = base.clone().multiply(part.m);
+        (part.part === "seat" ? s : f).push(m);
+      }
+    }
+    return { seatMats: s, frameMats: f };
+  }, [places]);
   return (
-    <group position={p} rotation={[0, rotY, 0]}>
-      <M g="cyl" p={[0, 0, 0.03]} r={[Math.PI / 2, 0, 0]} s={[r * 2.12, 0.07, r * 2.12]} c={rim} ink={3} />
-      <mesh position={[0, 0, 0.068]}>
-        <circleGeometry args={[r, 40]} />
-        <primitive object={toon("#ffffff", tex)} attach="material" />
-      </mesh>
-      <M p={[Math.sin(hA) * r * 0.25, Math.cos(hA) * r * 0.25, 0.08]} r={[0, 0, -hA]} s={[r * 0.07, r * 0.55, 0.01]} c="#1a1418" ink={false} />
-      <M p={[Math.sin(mA) * r * 0.36, Math.cos(mA) * r * 0.36, 0.088]} r={[0, 0, -mA]} s={[r * 0.045, r * 0.78, 0.01]} c="#1a1418" ink={false} />
-      <M g="cyl8" p={[0, 0, 0.095]} r={[Math.PI / 2, 0, 0]} s={[r * 0.08, 0.01, r * 0.08]} c={rim} ink={false} />
-    </group>
+    <>
+      <InstM geometry={geo("box")} mats={seatMats} material={toon(seat)} ink={ink} />
+      <InstM geometry={geo("box")} mats={frameMats} material={toon(frame)} ink={false} />
+    </>
   );
 };
 
-// ------------------------------------------------------------------ CRT TV + VCR
-export type CrtScreen = "show" | "static" | "off";
-/** 25" wood-grain CRT. Origin = bottom centre, screen faces +Z. */
-export const CRT: React.FC<{ p: V3; rotY?: number; screen: CrtScreen; frame: number }> = ({ p, rotY = 0, screen, frame }) => {
-  const W = 0.72;
-  const H = 0.58;
-  const D = 0.56;
-  const staticMap = screen === "static" ? rep(crtStaticTex(), 1, 1, (frame * 0.37) % 1, (frame * 0.61) % 1) : null;
-  const screenMat =
-    screen === "show"
-      ? glow("#ffffff", 1.25, crtShowTex())
-      : screen === "static"
-        ? glow("#dfe8ff", 1.15, staticMap)
-        : toon("#26303a");
-  return (
-    <group position={p} rotation={[0, rotY, 0]}>
-      {/* cabinet: wood sides, dark front bezel, tapered back */}
-      <M p={[0, H / 2, 0]} s={[W, H, D * 0.7]} c="#7a4a26" />
-      <M p={[0, H / 2 - 0.02, -D * 0.42]} s={[W * 0.7, H * 0.75, D * 0.4]} c="#2a2a30" />
-      <M p={[0, H / 2, D * 0.35 + 0.02]} s={[W * 0.98, H * 0.98, 0.04]} c="#2b2a2e" ink={2.5} />
-      {/* screen (slightly bulged) */}
-      <mesh
-        geometry={customGeo("crtBulge", () => {
-          const g = new THREE.PlaneGeometry(1, 1, 8, 8);
-          const pos = g.attributes.position as THREE.BufferAttribute;
-          for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i);
-            const y = pos.getY(i);
-            pos.setZ(i, 0.06 * (1 - (x * x + y * y) * 2));
-          }
-          g.computeVertexNormals();
-          return g;
-        })}
-        position={[-0.07, H / 2 + 0.01, D * 0.35 + 0.045]}
-        scale={[W * 0.7, H * 0.72, 1]}
-        material={screenMat}
-      />
-      {screen !== "off" ? (
-        <mesh position={[-0.07, H / 2 + 0.01, D * 0.35 + 0.12]} scale={[W * 1.3, H * 1.3, 1]}>
-          <planeGeometry args={[1, 1]} />
-          <primitive
-            object={glow(screen === "show" ? "#7f8bff" : "#b8c6ff", 0.25, glowSpriteTex(), { additive: true })}
-            attach="material"
-          />
-        </mesh>
-      ) : (
-        <M g="sphere" p={[-0.2, H / 2 + 0.12, D * 0.35 + 0.1]} s={[0.12, 0.05, 0.01]} mat={glow("#9fb2c8", 0.6)} ink={false} />
-      )}
-      {/* control column: knobs + speaker grille */}
-      {[0.12, 0.0].map((dy, i) => (
-        <M key={i} g="cyl8" p={[W * 0.37, H / 2 + 0.12 + dy, D * 0.35 + 0.05]} r={[Math.PI / 2, 0, 0]} s={[0.06, 0.03, 0.06]} c="#c8c2b4" ink={1.5} />
-      ))}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <M key={i} p={[W * 0.37, H / 2 - 0.08 - i * 0.03, D * 0.35 + 0.043]} s={[0.1, 0.008, 0.005]} c="#111" ink={false} />
-      ))}
-      <M g="sphere" p={[W * 0.37, H * 0.1, D * 0.35 + 0.045]} s={0.02} mat={glow(screen === "off" ? "#552222" : "#ff3b30", screen === "off" ? 1 : 2)} ink={false} />
-      {/* rabbit ears */}
-      <M g="sphere" p={[0, H + 0.04, -0.05]} s={[0.14, 0.08, 0.1]} c="#222228" ink={2} />
-      <M g="cyl8" p={[-0.12, H + 0.26, -0.05]} r={[0, 0, 0.55]} s={[0.012, 0.5, 0.012]} c="#c9ccd6" ink={1.5} />
-      <M g="cyl8" p={[0.15, H + 0.24, -0.05]} r={[0, 0, -0.75]} s={[0.012, 0.5, 0.012]} c="#c9ccd6" ink={1.5} />
-      <M g="sphere" p={[-0.25, H + 0.47, -0.05]} s={0.03} c="#c9ccd6" ink={1.5} />
-      <M g="sphere" p={[0.33, H + 0.42, -0.05]} s={0.03} c="#c9ccd6" ink={1.5} />
-    </group>
-  );
-};
+// ------------------------------------------------------------------ press podium
+const MIC_FLAGS: { label: string; bg: string; fg: string }[] = [
+  { label: "KTV", bg: "#d62839", fg: "#ffffff" },
+  { label: "WNEWS", bg: "#1d3fa0", fg: "#ffd23f" },
+  { label: "CH 7", bg: "#ffd23f", fg: "#241726" },
+  { label: "NEWS 4", bg: "#ffffff", fg: "#1d3fa0" },
+  { label: "KRZY", bg: "#2bb7b3", fg: "#ffffff" },
+  { label: "WXQ", bg: "#7a3ad6", fg: "#ffffff" },
+  { label: "CH 11", bg: "#f08a24", fg: "#241726" },
+];
 
-/** VCR with blinking 12:00. Origin bottom centre, faces +Z. */
-export const VCR: React.FC<{ p: V3; rotY?: number; frame: number }> = ({ p, rotY = 0, frame }) => {
-  const on = ((frame % 30) + 30) % 30 < 18;
+/**
+ * Press podium (walnut, gold pinstripes) with a cluster of 7 80s press mics with station-cube flags.
+ * `p` = floor point of the podium centre (put it at STAGE.podium); the speaker stands at STAGE.podiumStand
+ * (0.55 m behind, toward -Z) and faces +Z. Reading top at y+1.12; mic heads at about y+1.42..1.55.
+ * `flashes` (0..1) pops deterministic press camera flashes in front of it.
+ */
+export const Podium: React.FC<{ p: V3; rotY?: number; frame?: number; flashes?: number }> = ({ p, rotY = 0, frame = 0, flashes = 0 }) => {
+  const ready = useFontsReady();
+  const front = podiumFrontTex();
+  const wood = "#6a3622";
+  const mics = useMemo(() => {
+    const r = mulberry32(42);
+    return MIC_FLAGS.map((f, i) => {
+      const t = (i - (MIC_FLAGS.length - 1) / 2) / ((MIC_FLAGS.length - 1) / 2);
+      const base: V3 = [t * 0.2, 1.16, 0.08 + (r() - 0.5) * 0.06];
+      const head: V3 = [t * 0.14 + (r() - 0.5) * 0.04, 1.42 + r() * 0.13, 0.28 + r() * 0.06 + (1 - Math.abs(t)) * 0.03];
+      return { ...f, base, head, tilt: (r() - 0.5) * 0.4 };
+    });
+  }, []);
+  const cords = useMemo(
+    () =>
+      mics.map((m, i) => {
+        const off = (i - 3) * 0.012;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(m.base[0], m.base[1], m.base[2]),
+          new THREE.Vector3(m.base[0] * 0.5, 1.17, 0.25),
+          new THREE.Vector3(0.22 + off, 1.12, 0.31),
+          new THREE.Vector3(0.26 + off, 0.7, 0.3),
+          new THREE.Vector3(0.3 + off * 2, 0.02, 0.42 + 0.02 * i),
+        ]);
+        return customGeo(`podcord2_${i}`, () => new THREE.TubeGeometry(curve, 28, 0.0055, 5, false));
+      }),
+    [mics],
+  );
+  const flashSprites: React.ReactNode[] = [];
+  if (flashes > 0) {
+    for (let i = 0; i < 9; i++) {
+      const r = mulberry32(900 + i);
+      const period = 13 + Math.floor(r() * 17);
+      const ph = Math.floor(r() * period);
+      const d = (frame + ph) % period;
+      if (d < 3) {
+        const k = (1 - d / 3) * flashes;
+        const x = (r() - 0.5) * 4.4;
+        const y = 1.5 + r() * 0.8;
+        const z = 2.2 + r() * 2.8;
+        flashSprites.push(<FlashStar key={i} p={[x, y, z]} k={k} />);
+      }
+    }
+  }
   return (
     <group position={p} rotation={[0, rotY, 0]}>
-      <M p={[0, 0.05, 0]} s={[0.46, 0.1, 0.32]} c="#1f1f25" ink={2} />
-      <M p={[-0.08, 0.06, 0.162]} s={[0.2, 0.03, 0.005]} c="#0a0a0c" ink={false} />
-      <mesh position={[0.13, 0.055, 0.163]} scale={[0.1, 0.032, 1]}>
+      {/* body: tapered lectern */}
+      <M g={podiumGeo()} p={[0, 0, 0]} c={wood} ink={3} />
+      <mesh position={[0, 0.62, 0.262]} rotation={[-0.06, 0, 0]} scale={[0.6, 0.92, 1]}>
         <planeGeometry args={[1, 1]} />
-        <primitive object={on ? glow("#ffffff", 1.6, vcrTex()) : toon("#050806")} attach="material" />
+        <primitive object={toon("#ffffff", front)} attach="material" />
       </mesh>
-      {[0, 1, 2, 3].map((i) => (
-        <M key={i} p={[0.08 + i * 0.03, 0.025, 0.163]} s={[0.02, 0.01, 0.006]} c="#8a8a95" ink={false} />
+      <M p={[0, 0.04, 0.02]} s={[0.84, 0.08, 0.62]} c="#3a1a10" ink={2} />
+      <M p={[0, 1.1, -0.02]} s={[0.8, 0.05, 0.56]} r={[-0.18, 0, 0]} c="#4a2414" ink={2} />
+      <M p={[0, 1.13, 0.26]} s={[0.82, 0.03, 0.04]} c="#e0b04a" ink={2} />
+      {/* mics */}
+      {mics.map((m, i) => {
+        const q = alignY(m.base, m.head);
+        const L = dist3(m.base, m.head);
+        const mid: V3 = [(m.base[0] + m.head[0]) / 2, (m.base[1] + m.head[1]) / 2, (m.base[2] + m.head[2]) / 2];
+        const flagP: V3 = [m.base[0] + (m.head[0] - m.base[0]) * 0.62, m.base[1] + (m.head[1] - m.base[1]) * 0.62, m.base[2] + (m.head[2] - m.base[2]) * 0.62];
+        const tex = ready ? micFlagTex(m.label, m.bg, m.fg) : null;
+        return (
+          <group key={i}>
+            <mesh position={mid} quaternion={q} scale={[0.018, L, 0.018]} geometry={geo("cyl8")} material={toon("#1a1820")} />
+            <M g="sphere" p={m.head} s={[0.07, 0.085, 0.07]} c={i % 3 === 0 ? "#2a2a30" : "#47454e"} ink={2} />
+            <M g="cyl" p={[m.head[0], m.head[1] - 0.06, m.head[2] - 0.005]} s={[0.035, 0.06, 0.035]} c="#1a1820" ink={2} />
+            <group position={flagP} rotation={[0, m.tilt, 0]}>
+              <M p={[0, 0, 0]} s={[0.1, 0.1, 0.1]} c={m.bg} ink={2} />
+              {tex
+                ? ([0, Math.PI / 2, Math.PI, -Math.PI / 2] as number[]).map((a, k) => (
+                    <mesh key={k} rotation={[0, a, 0]} position={[Math.sin(a) * 0.051, 0, Math.cos(a) * 0.051]} scale={[0.094, 0.094, 1]}>
+                      <planeGeometry args={[1, 1]} />
+                      <primitive object={toon("#ffffff", tex)} attach="material" />
+                    </mesh>
+                  ))
+                : null}
+            </group>
+          </group>
+        );
+      })}
+      {cords.map((g, i) => (
+        <mesh key={i} geometry={g} material={toon("#141218")} />
       ))}
+      {flashSprites}
     </group>
   );
 };
-
-/** VHS tape (box sleeve). */
-export const VHS: React.FC<{ p: V3; r?: V3; c?: string }> = ({ p, r, c = "#d62828" }) => (
-  <group position={p} rotation={r}>
-    <M p={[0, 0, 0]} s={[0.19, 0.105, 0.025]} c="#111" ink={1.5} />
-    <M p={[0, 0, 0.0135]} s={[0.17, 0.08, 0.002]} c={c} ink={false} />
-  </group>
-);
-
-// ------------------------------------------------------------------ lava lamp
-export const LavaLamp: React.FC<{ p: V3; frame: number; color?: string; light?: boolean }> = ({
-  p,
-  frame,
-  color = "#ff3fa4",
-  light = true,
-}) => {
-  const blobs = [0, 1, 2, 3].map((i) => {
-    const ph = frame * (0.018 + i * 0.006) + i * 1.7;
-    const y = 0.25 + (Math.sin(ph) * 0.5 + 0.5) * 0.24;
-    return { y, x: Math.sin(ph * 0.7 + i) * 0.015, s: 0.045 + (i % 2) * 0.02 + Math.sin(ph * 1.3) * 0.008 };
-  });
-  return (
-    <group position={p}>
-      <M g="cone" p={[0, 0.11, 0]} s={[0.17, 0.22, 0.17]} r={[Math.PI, 0, 0]} c="#c9ccd6" ink={2} />
-      <M g="cyl" p={[0, 0.015, 0]} s={[0.14, 0.03, 0.14]} c="#c9ccd6" ink={2} />
-      <mesh
-        geometry={customGeo("lavaBottle", () => {
-          const pts = [
-            new THREE.Vector2(0.055, 0),
-            new THREE.Vector2(0.075, 0.12),
-            new THREE.Vector2(0.06, 0.3),
-            new THREE.Vector2(0.035, 0.36),
-          ];
-          return new THREE.LatheGeometry(pts, 16);
-        })}
-        position={[0, 0.21, 0]}
-        material={glow("#ffd0a0", 0.95, null, { transparent: true, opacity: 0.85 })}
-      />
-      {blobs.map((b, i) => (
-        <M key={i} g="sphere" p={[b.x, b.y + 0.06, 0]} s={[b.s, b.s * 1.3, b.s]} mat={glow(color, 1.6)} ink={false} />
-      ))}
-      <M g="cone" p={[0, 0.6, 0]} s={[0.08, 0.06, 0.08]} c="#c9ccd6" ink={2} />
-      <GlowSprite p={[0, 0.38, 0.02]} size={0.6} color={color} opacity={0.55} />
-      {light ? <pointLight position={[0, 0.4, 0.1]} color={color} intensity={0.7} distance={1.6} decay={1.6} /> : null}
-    </group>
-  );
-};
-
-// ------------------------------------------------------------------ lemons + kitchen bits
-const lemonGeo = () =>
-  customGeo("lemonA", () => {
-    const g = new THREE.SphereGeometry(0.5, 18, 12);
+const podiumGeo = () =>
+  customGeo("podiumBody", () => {
+    // tapered box: bottom 0.7 x 0.5, top 0.78 x 0.56, height 1.1
+    const g = new THREE.BoxGeometry(1, 1, 1);
     const pos = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      // pointy nubs at both ends along X
-      const tip = Math.pow(Math.abs(x) * 2, 6);
-      pos.setXYZ(i, x * (1 + 0.28 * tip), y * (1 - 0.1 * tip), z * (1 - 0.1 * tip));
+      const y = pos.getY(i) + 0.5;
+      const w = 0.66 + 0.12 * y;
+      const d = 0.46 + 0.08 * y;
+      pos.setXYZ(i, pos.getX(i) * w, y * 1.08, pos.getZ(i) * d);
     }
     g.computeVertexNormals();
     return g;
   });
 
-export const LemonA: React.FC<{ p: V3; r?: V3; s?: number }> = ({ p, r, s = 1 }) => (
-  <group position={p} rotation={r} scale={s}>
-    <M g={lemonGeo()} s={[0.1, 0.075, 0.075]} c="#ffd21f" ink={2} />
-    <M g="sphere" p={[-0.018, 0.022, 0.02]} s={[0.03, 0.012, 0.012]} mat={glow("#fffbe0", 1.1)} ink={false} />
-  </group>
-);
+const flashMatCache = new Map<number, THREE.SpriteMaterial>();
+const FlashStar: React.FC<{ p: V3; k: number }> = ({ p, k }) => {
+  const q = Math.round(k * 10);
+  let m = flashMatCache.get(q);
+  if (!m) {
+    m = new THREE.SpriteMaterial({
+      map: starTex(),
+      color: new THREE.Color(1, 1, 1).multiplyScalar(0.5 + 3 * (q / 10)),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    flashMatCache.set(q, m);
+  }
+  return <sprite material={m} position={p} scale={[0.9 * k + 0.2, 0.9 * k + 0.2, 1]} />;
+};
 
-/** Cut lemon half lying cut-face up (or `face` = rotation). */
-export const LemonHalf: React.FC<{ p: V3; r?: V3; s?: number }> = ({ p, r, s = 1 }) => (
-  <group position={p} rotation={r} scale={s}>
-    <mesh
-      geometry={customGeo("lemonHalfA", () => new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2))}
-      scale={[0.085, 0.07, 0.07]}
-      position={[0, 0.035, 0]}
-      material={toon("#ffc81a")}
-      castShadow
-    />
-    {/* cut face with segments */}
-    <mesh position={[0, 0.036, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.04, 0.034, 1]}>
-      <circleGeometry args={[1, 24]} />
-      <primitive object={toon("#fff6b0")} attach="material" />
-    </mesh>
-    <mesh position={[0, 0.037, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.034, 0.028, 1]}>
-      <circleGeometry args={[1, 24]} />
-      <primitive object={toon("#ffe14d")} attach="material" />
-    </mesh>
-    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-      <M key={i} p={[0, 0.038, 0]} r={[0, (i * Math.PI) / 8, 0]} s={[0.07, 0.002, 0.003]} c="#fff8d0" ink={false} cast={false} />
-    ))}
-    <M g="sphere" p={[0, 0.039, 0]} s={[0.012, 0.002, 0.012]} c="#fff8d0" ink={false} cast={false} />
-  </group>
-);
-
-export const CuttingBoard: React.FC<{ p: V3; rotY?: number }> = ({ p, rotY = 0 }) => (
-  <group position={p} rotation={[0, rotY, 0]}>
-    <M p={[0, 0.015, 0]} s={[0.46, 0.03, 0.3]} c="#d9a35f" ink={2} />
-    <M p={[0.26, 0.015, 0]} s={[0.08, 0.03, 0.1]} c="#d9a35f" ink={2} />
-    <M g="cyl8" p={[0.27, 0.031, 0]} s={[0.035, 0.003, 0.035]} c="#5a3a1c" ink={false} />
-    {/* knife */}
-    <M p={[-0.02, 0.036, 0.1]} r={[0, 0.25, 0]} s={[0.2, 0.006, 0.035]} c="#dfe3ea" ink={1.5} />
-    <M p={[-0.17, 0.04, 0.138]} r={[0, 0.25, 0]} s={[0.11, 0.018, 0.028]} c="#2a2a30" ink={1.5} />
-  </group>
-);
-
-/** Retro glass citrus juicer (reamer dome in a dish). */
-export const Juicer: React.FC<{ p: V3 }> = ({ p }) => (
-  <group position={p}>
-    <M g="cyl" p={[0, 0.02, 0]} s={[0.2, 0.04, 0.2]} mat={glow("#d8f2ff", 0.9, null, { transparent: true, opacity: 0.7 })} ink={2} />
-    <M g="cone8" p={[0, 0.08, 0]} s={[0.1, 0.1, 0.1]} mat={glow("#e6f7ff", 0.95, null, { transparent: true, opacity: 0.8 })} ink={2} />
-    <M g="cyl" p={[0, 0.025, 0]} s={[0.17, 0.02, 0.17]} c="#ffe14d" ink={false} />
-    <M p={[0.13, 0.03, 0]} s={[0.07, 0.02, 0.03]} mat={glow("#d8f2ff", 0.9, null, { transparent: true, opacity: 0.7 })} ink={1.5} />
-  </group>
-);
-
-/** Bowl heaped with lemons. */
-export const LemonBowl: React.FC<{ p: V3; color?: string }> = ({ p, color = "#2a9d8f" }) => {
-  const lemons = useMemo(() => {
-    const r = mulberry32(55);
-    const out: { p: V3; r: V3 }[] = [];
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const rad = i === 6 ? 0 : 0.085;
-      out.push({ p: [Math.cos(a) * rad, i === 6 ? 0.16 : 0.1, Math.sin(a) * rad], r: [r() * 0.6, r() * 3, r() * 0.6] });
-    }
-    return out;
-  }, []);
+// ------------------------------------------------------------------ flowers, palms, speakers, organ
+/** Big pedestal urn with a mound of pink / white / red blooms. */
+export const FlowerUrn: React.FC<{ p: V3; s?: number; seed?: number; wilted?: boolean }> = ({ p, s = 1, seed = 1, wilted = false }) => {
+  const blooms = useMemo(() => {
+    const r = mulberry32(seed * 31 + 7);
+    const cols = ["#ff5aa8", "#fff4f8", "#e8283e", "#ffb3d6", "#ffd84a", "#c04ad6"];
+    return Array.from({ length: 26 }, () => {
+      const a = r() * Math.PI * 2;
+      const rr = Math.sqrt(r()) * 0.42;
+      const y = 1.02 + (0.42 - rr) * 0.75 + r() * 0.08;
+      return { p: [Math.cos(a) * rr, y, Math.sin(a) * rr] as V3, c: cols[Math.floor(r() * cols.length)], s: 0.11 + r() * 0.07 };
+    });
+  }, [seed]);
+  const leaves = useMemo(() => {
+    const r = mulberry32(seed * 17 + 3);
+    return Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * Math.PI * 2 + r() * 0.4;
+      return { a, tilt: 0.9 + r() * 0.5 };
+    });
+  }, [seed]);
   return (
-    <group position={p}>
-      <mesh
-        geometry={customGeo("bowlA", () => new THREE.SphereGeometry(0.5, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2))}
-        position={[0, 0.12, 0]}
-        scale={[0.34, 0.24, 0.34]}
-        material={toon(color, null, { side: THREE.DoubleSide })}
-        castShadow
-      />
-      <M g="cyl" p={[0, 0.12, 0]} s={[0.34, 0.012, 0.34]} c={color} ink={2} />
-      {lemons.map((l, i) => (
-        <LemonA key={i} p={l.p} r={l.r} />
+    <group position={p} scale={s}>
+      <M g="cyl" p={[0, 0.3, 0]} s={[0.32, 0.6, 0.32]} c="#e9dcc4" ink={2} />
+      <M g="cyl" p={[0, 0.62, 0]} s={[0.46, 0.06, 0.46]} c="#d8c7a6" ink={2} />
+      <M g="cone" p={[0, 0.82, 0]} s={[0.66, 0.36, 0.66]} r={[Math.PI, 0, 0]} c="#e0b04a" ink={2} />
+      {leaves.map((l, i) => (
+        <M key={i} g="cone8" p={[Math.cos(l.a) * 0.35, 1.0, Math.sin(l.a) * 0.35]} s={[0.12, 0.6, 0.05]} r={[Math.sin(l.a) * l.tilt, 0, -Math.cos(l.a) * l.tilt]} c="#2f8a4a" ink={2} />
+      ))}
+      {blooms.map((b, i) => (
+        <M key={i} g="ico" p={wilted ? [b.p[0] * 1.3, b.p[1] - 0.25, b.p[2] * 1.3] : b.p} s={b.s * 2} c={wilted ? "#9a6a7a" : b.c} ink={2} />
       ))}
     </group>
   );
 };
 
-// ------------------------------------------------------------------ police car
-/** 1995 black-and-white police sedan with a light bar. Body faces +X. */
-export const PoliceCar: React.FC<{ p: V3; rotY?: number; frame: number; lights?: boolean }> = ({
-  p,
-  rotY = 0,
-  frame,
-  lights = true,
-}) => {
-  const f = policeFlash(frame);
-  const red = lights ? f.red : 0;
-  const blue = lights ? f.blue : 0;
-  const black = "#16171d";
-  const white = "#f4f4f2";
+/** Potted palm (big fronds), ~2.6 m tall at s=1. */
+export const Palm: React.FC<{ p: V3; s?: number; seed?: number }> = ({ p, s = 1, seed = 1 }) => {
+  const fronds = useMemo(() => {
+    const r = mulberry32(seed * 13 + 5);
+    return Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2 + r() * 0.3, droop: 0.5 + r() * 0.5, len: 1.0 + r() * 0.4 }));
+  }, [seed]);
+  return (
+    <group position={p} scale={s}>
+      <M g="cyl" p={[0, 0.25, 0]} s={[0.55, 0.5, 0.55]} c="#c8a46a" ink={2} />
+      <M g="cyl" p={[0, 0.51, 0]} s={[0.6, 0.05, 0.6]} c="#a8844a" ink={2} />
+      {[0, 1, 2, 3, 4].map((k) => (
+        <M key={k} g="cyl8" p={[0.02 * k, 0.7 + k * 0.32, 0]} s={[0.14 - k * 0.01, 0.34, 0.14 - k * 0.01]} r={[0, 0, 0.03 * k]} c={k % 2 ? "#8a6a42" : "#7a5a36"} ink={2} />
+      ))}
+      {fronds.map((f, i) => (
+        <group key={i} position={[0.1, 2.25, 0]} rotation={[0, f.a, 0]}>
+          <group rotation={[0, 0, -f.droop - 0.3]}>
+            <M g="box" p={[0, f.len / 2, 0]} s={[0.04, f.len, 0.32]} c={i % 2 ? "#2f9a4a" : "#258040"} ink={2} />
+          </group>
+        </group>
+      ))}
+    </group>
+  );
+};
+
+/** PA speaker stack: cols x rows of black cabinets with grilles; faces +Z. */
+export const SpeakerStack: React.FC<{ p: V3; rotY?: number; cols?: number; rows?: number }> = ({ p, rotY = 0, cols = 2, rows = 3 }) => {
+  const gr = rep(grilleTex(), 1, 1);
+  const items: React.ReactNode[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x = (c - (cols - 1) / 2) * 0.82;
+      const y = 0.45 + r * 0.9;
+      items.push(
+        <group key={`${r}_${c}`} position={[x, y, 0]}>
+          <M p={[0, 0, 0]} s={[0.8, 0.88, 0.7]} c="#1c1a22" ink={2} />
+          <mesh position={[0, 0, 0.352]} scale={[0.68, 0.76, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <primitive object={toon("#ffffff", gr)} attach="material" />
+          </mesh>
+          <M g="cyl" p={[0, -0.12, 0.36]} s={[0.42, 0.02, 0.42]} r={[Math.PI / 2, 0, 0]} c="#2c2a34" ink={1.5} />
+          <M g="cyl" p={[0, 0.24, 0.36]} s={[0.2, 0.02, 0.2]} r={[Math.PI / 2, 0, 0]} c="#2c2a34" ink={1.5} />
+        </group>,
+      );
+    }
   return (
     <group position={p} rotation={[0, rotY, 0]}>
-      <M p={[0, 0.6, 0]} s={[4.6, 0.56, 1.8]} c={white} />
-      <M p={[1.75, 0.55, 0]} s={[1.1, 0.5, 1.82]} c={black} />
-      <M p={[-1.75, 0.55, 0]} s={[1.1, 0.5, 1.82]} c={black} />
-      <M p={[-0.2, 1.12, 0]} s={[2.2, 0.55, 1.6]} c={white} />
-      {/* windows */}
-      {[0.81, -0.81].map((z) => (
-        <mesh key={z} position={[-0.2, 1.14, z]} rotation={[0, z > 0 ? 0 : Math.PI, 0]} scale={[1.95, 0.4, 1]}>
-          <planeGeometry args={[1, 1]} />
-          <primitive object={glow("#2a3552", 1)} attach="material" />
-        </mesh>
+      {items}
+    </group>
+  );
+};
+
+/** Wood-grain organ console with a Leslie cabinet; faces +Z. */
+export const Organ: React.FC<{ p: V3; rotY?: number }> = ({ p, rotY = 0 }) => (
+  <group position={p} rotation={[0, rotY, 0]}>
+    <M p={[0, 0.5, 0]} s={[1.3, 1.0, 0.6]} c="#7a4426" ink={2} />
+    <M p={[0, 1.08, -0.12]} s={[1.3, 0.16, 0.36]} c="#6a3a20" ink={2} />
+    <M p={[0, 0.98, 0.22]} s={[1.1, 0.04, 0.18]} c="#f4efe4" ink={1.5} />
+    <M p={[0, 1.04, 0.12]} s={[1.1, 0.04, 0.16]} c="#f4efe4" ink={1.5} />
+    <M p={[0, 1.2, -0.2]} s={[1.0, 0.1, 0.04]} c="#e0b04a" ink={1.5} />
+    <M p={[0, 0.25, 0.5]} s={[0.6, 0.05, 0.4]} c="#3a2214" ink={1.5} />
+    <M p={[1.05, 0.62, -0.05]} s={[0.6, 1.24, 0.55]} c="#7a4426" ink={2} />
+    <mesh position={[1.05, 0.85, 0.231]} scale={[0.46, 0.36, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <primitive object={toon("#ffffff", rep(grilleTex(), 1, 1))} attach="material" />
+    </mesh>
+  </group>
+);
+
+/** Choir riser (3 tiers) with folding chairs draped in empty burgundy robes with gold stoles; faces +Z. */
+export const ChoirRiser: React.FC<{ p: V3; rotY?: number; w?: number }> = ({ p, rotY = 0, w = 3.6 }) => {
+  const chairs = useMemo(() => {
+    const out: ChairPlace[] = [];
+    for (let t = 0; t < 3; t++) {
+      const n = Math.floor(w / 0.62);
+      for (let i = 0; i < n; i++) out.push({ p: [(i - (n - 1) / 2) * 0.62, 0.28 * (t + 1), -t * 0.75], yaw: 0 });
+    }
+    return out;
+  }, [w]);
+  return (
+    <group position={p} rotation={[0, rotY, 0]}>
+      {[0, 1, 2].map((t) => (
+        <M key={t} g={boxUV(w + 0.3, 0.28 * (t + 1), 0.75)} p={[0, (0.28 * (t + 1)) / 2, -t * 0.75]} c="#5a2a4a" ink={2} />
       ))}
-      <mesh position={[0.91, 1.14, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1.4, 0.42, 1]}>
-        <planeGeometry args={[1, 1]} />
-        <primitive object={glow("#3a4870", 1)} attach="material" />
-      </mesh>
-      {/* door stripe + shield */}
-      {[0.905, -0.905].map((z) => (
-        <group key={z}>
-          <M p={[-0.1, 0.62, z]} s={[2.0, 0.08, 0.01]} c="#1d4fa8" ink={false} />
-          <M g="cyl8" p={[0.1, 0.78, z]} r={[Math.PI / 2, 0, 0]} s={[0.22, 0.01, 0.26]} c="#e0b13a" ink={1.5} />
-        </group>
-      ))}
-      {/* light bar */}
-      <M p={[-0.15, 1.44, 0]} s={[0.3, 0.06, 1.4]} c="#2a2a30" ink={2} />
-      <M p={[-0.15, 1.53, 0.36]} s={[0.26, 0.13, 0.62]} mat={glow("#ff2a2a", 0.6 + 3.6 * red)} ink={2} />
-      <M p={[-0.15, 1.53, -0.36]} s={[0.26, 0.13, 0.62]} mat={glow("#2a5bff", 0.6 + 3.6 * blue)} ink={2} />
-      {lights ? (
-        <>
-          <GlowSprite p={[-0.15, 1.55, 0.4]} size={1.2 + 2.2 * red} color="#ff3030" opacity={0.85 * red} />
-          <GlowSprite p={[-0.15, 1.55, -0.4]} size={1.2 + 2.2 * blue} color="#3060ff" opacity={0.85 * blue} />
-        </>
-      ) : null}
-      {/* headlights, bumpers, wheels */}
-      {[-0.6, 0.6].map((z) => (
-        <M key={z} p={[2.31, 0.66, z]} s={[0.04, 0.14, 0.34]} mat={glow("#fff2c8", lights ? 2.2 : 1)} ink={2} />
-      ))}
-      <M p={[2.35, 0.38, 0]} s={[0.1, 0.14, 1.85]} c="#c9ccd6" ink={2} />
-      <M p={[-2.35, 0.38, 0]} s={[0.1, 0.14, 1.85]} c="#c9ccd6" ink={2} />
-      {[
-        [1.45, 0.88],
-        [-1.45, 0.88],
-        [1.45, -0.88],
-        [-1.45, -0.88],
-      ].map(([x, z], i) => (
-        <group key={i} position={[x, 0.36, z]}>
-          <M g="cyl" r={[Math.PI / 2, 0, 0]} s={[0.72, 0.28, 0.72]} c="#1f1f27" />
-          <M g="cyl8" r={[Math.PI / 2, 0, 0]} s={[0.36, 0.3, 0.36]} c="#c9ccd6" ink={false} />
+      <group rotation={[0, Math.PI, 0]}>
+        <FoldingChairs places={chairs.map((c) => ({ ...c, p: [-c.p[0], c.p[1], -c.p[2]] as V3 }))} seat="#6a4a3a" />
+      </group>
+      {chairs.map((c, i) => (
+        <group key={i} position={[c.p[0], c.p[1], c.p[2]]}>
+          {/* robe draped over the chair back */}
+          <M g="box" p={[0, 0.72, -0.2]} s={[0.46, 0.34, 0.07]} c="#7a1430" ink={2} />
+          <M g="box" p={[0, 0.5, -0.02]} s={[0.46, 0.05, 0.38]} c="#7a1430" ink={2} />
+          <M g="box" p={[-0.1, 0.72, -0.16]} s={[0.07, 0.34, 0.02]} c="#e0b04a" ink={false} />
+          <M g="box" p={[0.1, 0.72, -0.16]} s={[0.07, 0.34, 0.02]} c="#e0b04a" ink={false} />
         </group>
       ))}
     </group>
   );
 };
 
-// ------------------------------------------------------------------ boxy 90s sedan
-/** Boxy early-90s sedan (body faces +X). */
-export const Sedan90: React.FC<{ p: V3; rotY?: number; c?: string }> = ({ p, rotY = 0, c = "#c0392b" }) => (
-  <group position={p} rotation={[0, rotY, 0]}>
-    <M p={[0, 0.58, 0]} s={[4.5, 0.5, 1.75]} c={c} />
-    <M p={[-0.25, 1.06, 0]} s={[2.3, 0.5, 1.58]} c={c} />
-    {[0.795, -0.795].map((z) => (
-      <mesh key={z} position={[-0.25, 1.08, z]} rotation={[0, z > 0 ? 0 : Math.PI, 0]} scale={[2.05, 0.38, 1]}>
-        <planeGeometry args={[1, 1]} />
-        <primitive object={glow("#36506e", 1)} attach="material" />
-      </mesh>
-    ))}
-    <mesh position={[0.905, 1.08, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1.42, 0.4, 1]}>
+/** Caged work light (hangs or stands), cold white HDR. */
+export const WorkLight: React.FC<{ p: V3; on: number; color?: string }> = ({ p, on, color = "#e8f0ff" }) => (
+  <group position={p}>
+    <M p={[0, 0, 0]} s={[1.6, 0.1, 0.25]} c="#8a8e98" ink={2} />
+    <mesh position={[0, -0.06, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.45, 0.14, 1]}>
       <planeGeometry args={[1, 1]} />
-      <primitive object={glow("#5c7fa6", 1)} attach="material" />
+      <primitive object={on > 0 ? glow(color, 1 + 3 * on) : toon("#6a6e78")} attach="material" />
     </mesh>
-    <mesh position={[-1.405, 1.08, 0]} rotation={[0, -Math.PI / 2, 0]} scale={[1.42, 0.4, 1]}>
-      <planeGeometry args={[1, 1]} />
-      <primitive object={glow("#5c7fa6", 1)} attach="material" />
-    </mesh>
-    <M p={[0, 0.5, 0.88]} s={[4.3, 0.06, 0.01]} c="#d8dbe4" ink={false} />
-    <M p={[0, 0.5, -0.88]} s={[4.3, 0.06, 0.01]} c="#d8dbe4" ink={false} />
-    <M p={[2.27, 0.38, 0]} s={[0.1, 0.16, 1.8]} c="#9aa0ad" ink={2} />
-    <M p={[-2.27, 0.38, 0]} s={[0.1, 0.16, 1.8]} c="#9aa0ad" ink={2} />
-    {[-0.58, 0.58].map((z) => (
-      <group key={z}>
-        <M p={[2.26, 0.64, z]} s={[0.04, 0.14, 0.4]} c="#fdf6dc" ink={2} />
-        <M p={[-2.26, 0.66, z]} s={[0.04, 0.12, 0.4]} mat={glow("#c0322a", 1)} ink={2} />
-      </group>
-    ))}
-    {[
-      [1.4, 0.85],
-      [-1.4, 0.85],
-      [1.4, -0.85],
-      [-1.4, -0.85],
-    ].map(([x, z], i) => (
-      <group key={i} position={[x, 0.34, z]}>
-        <M g="cyl" r={[Math.PI / 2, 0, 0]} s={[0.68, 0.26, 0.68]} c="#1f1f27" />
-        <M g="cyl8" r={[Math.PI / 2, 0, 0]} s={[0.34, 0.28, 0.34]} c="#c9ccd6" ink={false} />
-      </group>
-    ))}
+    <M p={[-0.6, 1.0, 0]} s={[0.01, 2, 0.01]} c="#2a2830" ink={false} />
+    <M p={[0.6, 1.0, 0]} s={[0.01, 2, 0.01]} c="#2a2830" ink={false} />
+    {on > 0 ? <GlowSprite p={[0, -0.12, 0]} size={2.2} color={color} opacity={0.35 * on} /> : null}
   </group>
 );
 
-// ------------------------------------------------------------------ street bits
-export const NewsBox: React.FC<{ p: V3; rotY?: number }> = ({ p, rotY = 0 }) => (
+/** Glowing EXIT sign box (faces +Z at rotY 0). */
+export const ExitSign: React.FC<{ p: V3; rotY?: number; tex: THREE.Texture; k?: number }> = ({ p, rotY = 0, tex, k = 2.2 }) => (
   <group position={p} rotation={[0, rotY, 0]}>
-    {[-0.17, 0.17].map((x) => (
-      <M key={x} p={[x, 0.2, 0]} s={[0.05, 0.4, 0.4]} c="#163f78" ink={2} />
-    ))}
-    <M p={[0, 0.78, 0]} s={[0.5, 0.78, 0.44]} c="#1e5aa8" />
-    <mesh position={[0, 0.8, 0.222]} scale={[0.46, 0.58, 1]}>
+    <M p={[0, 0, -0.04]} s={[0.66, 0.28, 0.08]} c="#e8e4dc" ink={2} />
+    <mesh position={[0, 0, 0.002]} scale={[0.6, 0.22, 1]}>
       <planeGeometry args={[1, 1]} />
-      <primitive object={toon("#ffffff", newsBoxTex())} attach="material" />
+      <primitive object={glow("#ffffff", k, tex)} attach="material" />
     </mesh>
-    <M p={[0, 1.2, 0.02]} s={[0.54, 0.05, 0.5]} c="#163f78" ink={2} />
-    <M p={[0, 0.48, 0.24]} s={[0.22, 0.04, 0.03]} c="#c9ccd6" ink={1.5} />
+    <GlowSprite p={[0, 0, 0.1]} size={1.3} color="#3aff6a" opacity={0.35} />
   </group>
 );
-
-/** Deposit slip writing stand (pedestal table with slip pads + chained pens). */
-export const SlipStand: React.FC<{ p: V3; rotY?: number; wood: string; brass: string; accent: string }> = ({
-  p,
-  rotY = 0,
-  wood,
-  brass,
-  accent,
-}) => (
-  <group position={p} rotation={[0, rotY, 0]}>
-    <M g="cyl" p={[0, 0.03, 0]} s={[0.6, 0.06, 0.6]} c={brass} ink={2} />
-    <M g="cyl8" p={[0, 0.55, 0]} s={[0.16, 1.0, 0.16]} c={wood} />
-    <M p={[0, 1.08, 0]} r={[0.12, 0, 0]} s={[0.9, 0.06, 0.55]} c={wood} />
-    <M p={[0, 1.115, 0]} r={[0.12, 0, 0]} s={[0.84, 0.01, 0.49]} c="#2f5a3c" ink={false} />
-    {[-0.22, 0.22].map((x) => (
-      <group key={x}>
-        <mesh position={[x, 1.125, 0.02]} rotation={[-Math.PI / 2 + 0.12, 0, 0]} scale={[0.24, 0.13, 1]}>
-          <planeGeometry args={[1, 1]} />
-          <primitive object={toon("#ffffff", slipTex(accent))} attach="material" />
-        </mesh>
-        <M p={[x + 0.1, 1.14, -0.12]} r={[0.12, 0.6, 0]} s={[0.12, 0.012, 0.012]} c="#1a1a1a" ink={1} />
-      </group>
-    ))}
-    <M p={[0, 1.18, -0.24]} r={[0.12, 0, 0]} s={[0.9, 0.12, 0.04]} c={wood} ink={2} />
-  </group>
-);
-
-// ------------------------------------------------------------------ sky
-/** Fluffy cartoon cumulus clouds far away (no fog). */
-export const Cumulus: React.FC<{ seed?: number; count?: number; y?: number; dist?: number; color?: string }> = ({
-  seed = 9,
-  count = 14,
-  y = 40,
-  dist = 140,
-  color = "#ffffff",
-}) => {
-  const items = useMemo(() => {
-    const r = mulberry32(seed);
-    const out: InstItem[] = [];
-    for (let i = 0; i < count; i++) {
-      const a = r() * Math.PI * 2;
-      const d = dist * (0.8 + r() * 0.2);
-      const cx = Math.cos(a) * d;
-      const cz = Math.sin(a) * d;
-      const cy = y + r() * 22;
-      const sz = 6 + r() * 6;
-      for (let k = 0; k < 5; k++) {
-        const off = (k - 2) * sz * 0.75;
-        out.push({
-          p: [cx + -Math.sin(a) * off, cy + (k === 2 ? sz * 0.5 : k % 2 ? sz * 0.25 : 0), cz + Math.cos(a) * off],
-          s: [sz * (k === 2 ? 1.5 : 1.1), sz * (k === 2 ? 1.3 : 0.9), sz * 1.1],
-        });
-      }
-      out.push({ p: [cx, cy - sz * 0.25, cz], s: [sz * 4.2, sz * 0.5, sz * 1.2] });
-    }
-    return out;
-  }, [seed, count, y, dist]);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color, fog: false }), [color]);
-  return <Inst g="sphere" items={items} mat={mat} ink={false} cast={false} />;
-};

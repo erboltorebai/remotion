@@ -29,6 +29,8 @@ export type CharacterProps = {
   opacity?: number | null; // 0..1 whole-card opacity ("invisible" fantasy), shadow + glows fade too (default 1)
   sheen?: number | null; // 0..1 lemon-juice glisten on the face: highlights, twinkles, a drop (default 0)
   drip?: number | null; // 0..1 the juice drop runs temple -> jaw (0..0.85) then falls; null = resting drop
+  earpiece?: number | null; // "Hello, Petey": tiny flesh earpiece in the near ear; 0..1 = visibility/glint (> 0.5 HDR glint), null = none
+  headphones?: boolean; // big padded 80s headphones with a curly cord (also forced by pose "listenHeadphones")
 };
 
 let glowTex: THREE.Texture | null = null;
@@ -95,6 +97,8 @@ export const Character: React.FC<CharacterProps> = ({
   opacity = null,
   sheen = null,
   drip = null,
+  earpiece = null,
+  headphones = false,
 }) => {
   const op = Math.max(0, Math.min(1, opacity ?? 1));
   const R = res ?? RES;
@@ -129,8 +133,10 @@ export const Character: React.FC<CharacterProps> = ({
     res: R,
     sheen: sheen ?? 0,
     drip: drip ?? null,
+    earpiece: earpiece ?? null,
+    headphones,
   };
-  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${sheen}|${drip}|${animKey(params)}`;
+  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${sheen}|${drip}|${earpiece}|${headphones}|${animKey(params)}`;
   const lastKey = useRef("");
   const glowsRef = useRef<GlowRect[]>([]);
   if (lastKey.current !== key) {

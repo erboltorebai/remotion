@@ -1,120 +1,125 @@
-# Sound cues: "The Invisible Robber"
+# Sound cues: "Hello, Petey"
 
-Everything here is synthesized from scratch in Python (numpy/scipy). No samples are used.
-Rebuild from this folder with `./venv/bin/python sfx.py && ./venv/bin/python music.py && ./venv/bin/python mix.py && ./venv/bin/python check.py`
-(about 45 s of CPU in total; the venv needs numpy, scipy and soundfile, plus matplotlib for plots only).
+Everything is synthesized from scratch in Python (numpy/scipy). No samples are used.
+Rebuild from this folder:
 
-Outputs: `video/public/audio/mix_music.wav` and `mix_nomusic.wav`. Both are 48 kHz, stereo, 24-bit, exactly 59.500 s
-(2,856,000 samples), **-14.0 LUFS integrated and -1.1 dBTP true peak** (ffmpeg ebur128; LRA 5.1 / 5.4 LU).
-The voice (`voice.mp3`) starts at **0.200 s**. It is only resampled to 48 kHz and sits in the centre. Its only change
-is the single master gain (-0.99 dB with music, -1.17 dB without); the limiter never touches it (see Mix).
-Stems are in `audio/stems/` (gitignored): `sfx_beds`, `sfx_spots`, `music` (raw) plus `music_bass/vib/ep/drums/bwomp`,
-`mix_*` (at mix level, music already ducked), `sfx_cues.txt` (spot list with levels) and `music_events.txt` (every note
-and the stop windows).
-Frame numbers are at 30 fps and come from `video/src/robber/timing.ts` (`EVENTS`, `SHOTS`, `PHRASES`).
+```
+python3 -m venv venv && venv/bin/pip install numpy scipy soundfile   # once (venv is gitignored)
+venv/bin/python music.py && venv/bin/python sfx.py && venv/bin/python mix.py && venv/bin/python check.py
+```
 
-Levels are in LU relative to the voice's integrated loudness. Spots are levelled by their momentary (400 ms) maximum,
-beds by their integrated loudness.
+The full rebuild takes about 45 s of CPU. `ffmpeg` is used to decode the voice and to measure loudness.
+
+Timing is read straight from `video/src/petey/timing.ts` (`EVENTS`, `PHRASES`) and `video/src/petey/words.json` (`common.py`).
+A hit tied to a word starts 1 frame before the word. The radio squelches start 2.5 frames before. `check.py` verifies this.
+
+## Outputs
+`video/public/audio/mix_music.wav` and `mix_nomusic.wav`:
+- 48 kHz, stereo, 24-bit, exactly 63.500 s (3,048,000 samples).
+- True peak -1.1 dBTP.
+- **-16.2 / -16.0 LUFS integrated** (LRA 8.6 / 9.2 LU).
+
+The voice (`voice.mp3`) starts at 0.200 s. It is only resampled to 48 kHz and placed in the centre (L = R). Its only change is one master gain of -0.75 dB. `check.py` proves this: final mix − gain·voice = the added background, with a residual of -137 dBFS.
+
+**Why not -14 LUFS:** the voice file is peak-normalised: -0.35 dBTP at -18.2 LUFS mono.
+- Its own peaks cap the master gain at -0.75 dB if it is to stay under -1 dBTP.
+- With the voice unprocessed, about -16 LUFS is the ceiling. Adding background in the pauses lowers the gated integrated value slightly.
+- **Alternates at exactly -14.0 LUFS / -1.1 dBTP:** `audio/build/alt_minus14/mix_music.wav` and `mix_nomusic.wav`. They are made by putting the whole mix, voice included, through the same look-ahead true-peak limiter (max 4.2 dB / 3.2 dB of gain reduction on a few voice peaks).
+- They break the "voice gain-only" rule, so they are not the delivered files. To use one, copy it over.
+
+Stems are in `audio/stems/` (gitignored):
+- `music.wav` + `music_<group>.wav`
+- `sfx_beds`, `sfx_spots`
+- `mix_*` (at mix level, music already ducked)
+- `music_events.txt` (cue log + silence windows)
+- `sfx_cues.txt` (every spot with its frame and level)
+
+## Mix (`mix.py`)
+- **Music:** un-ducked, it sits 4 LU under the voice's integrated loudness.
+  - Under words it ducks 9 dB (60 ms look-ahead, 40 ms attack, 380 ms release), with a -5 dB dip at 2.2 kHz.
+  - A phrase-adaptive trim adds up to 9 dB more where the score's voice band gets close to the words. For example, the last "Hello, Petey" gets -9 dB, and "But a magician..." gets -7 dB under the crowd.
+- **SFX:** beds duck 3 dB under words. Spots are not ducked.
+- **Voice-band SNR per phrase:** +7.5 dB minimum mean, +13 dB typical.
+- **Master:** one gain, then a background-only look-ahead true-peak limiter. It turns music and SFX down only where voice + background would pass -1.1 dBTP. The voice is never touched.
+- **SFX level:** featured spots have a median momentary max of **-7 LU vs the voice** (range -13 … -3).
+
+## Music (`music.py`, all synthesized)
+| Time (s) | Frames | Cue |
+|---|---|---|
+| 0.0 – 17.2 | f0–516 | **Gospel-revival shuffle in F**, 124.75 bpm, grid chosen so f282 and f484 land on beats. Elements: Hammond organ (drawbars, percussion, key click, fast Leslie, tube drive) with held chords + upbeat stabs; boogie bass; hand claps on 2/4; tambourine; kick. An organ swell opens; an organ run fills the gap at 5.76 s. |
+| 9.37 | f281 | **Choir "AAH"** (Bbmaj7, formant-synth choir) + crash on "God" |
+| 14.2 – 16.1 | | Snare-roll build → stop-time stab on "and the crowd" (15.17) → **BIG hit on "wild"** (f483: F chord, double crash, choir) → 2 beats of groove |
+| 17.0 | f510 | The organ motor dies (a 14-semitone power-down dive) under "But…" |
+| 17.2 – 27.4 | f516–822 | **Sneaky detective cue in D minor**, 118 bpm. Elements: pizzicato section (detuned plucks + wooden body), muted bass, ticking closed hat, finger snaps, a sneaky pizz line. Also a vib "ting" on the glint (f622) and a **low tom + pizz chord on the 1986 stamp** (f668, beat 10). |
+| 23.3 – 25.3 | f700–758 | Band thins to hat + bass pedal + **radio-static texture** (hiss, crackle, wandering heterodyne whistle) |
+| 25.3 – 27.4 | f758–822 | Signal locks: chromatic pizz climb, 16th hats, a tension swell, crescendo… |
+| **27.40 – 28.45** | **f822–853** | **DEAD STOP: true digital silence** (checked: < -200 dBFS). In the full mix, everything but the voice is at -57 dBFS RMS here. |
+| 28.45 – 37.8 | f853–1134 | **Tense pulse:** dark detuned-saw drone (D/A/Eb) + a faint high minor-second shimmer, plus a heartbeat pulse every 20 frames from the curtain reveal (f863). Pulses land on the highlighter frames ±2. The pulse **drops out for "Hello, Petey. Can you hear me?"** (33.5–35.2) and returns for "If you can't…". Low timpani + pizz on "trouble" (f1104); a tiny pizz on the nod (f1112). |
+| 37.8 – 45.5 | f1134–1364 | **Bouncy exposé funk in G**, 125 bpm. Elements: funk bass, clav chops, 16th hats, backbeat, synth brass. Brass on the tape (f1148). **Rising stabs on the TV pops** (f1205/1220/1234). An indignant falling stab on the accusation (f1263). The groove thins for the admission. **Stop-time stab on "real"** (f1363), then the band is gone. |
+| 47.73 – 49.27 | f1432–1478 | **Sad trombone "wah wah wah waaah"** (plunger-muted, Bb-A-Ab-G). One note on each light clunk (f1432/1440/1448/1456); the last note wobbles and falls. **Then silence** until 49.94. |
+| 49.95 – 53.5 | f1498–1605 | **Cheesy 80s infomercial jingle in F**, 120 bpm. Synth-brass "TA-DAA" + crash + glockenspiel on "came back". Synth bass octaves, gated snare, DX bell chords. A glock run into "miracle". A **"ba-DAA" button** right after "water." (f1589). |
+| 53.0 – 63.45 | f1590–1904 | **Warm, sly resolve in F**, 75 bpm swing, grid on the shots (s30 = beat 4, last "Hello, Petey" = beat 8). Elements: Rhodes (FM), upright bass, brushes/ride, a vib "ting" on "you" (f1674). A sly chromatic turn (Dm7 → Db7#11 → C7sus) with the detective motif on vibes under "check who's whispering". The kit drops out under the last "Hello, Petey". **Organ "amen" Bbm6 → F6/9** on the end card (61.0 / 61.8), then a fade to 63.45. |
 
 ## Ambience beds (`sfx_beds`)
-| Time (s) | Shot | Cue | Level |
+| Time (s) | Shots | Bed | Level (LU vs voice) |
 |---|---|---|---|
-| 0.00 – 6.87 | s01–s04 | Bank lobby: marble-hall air, ventilation, distant indistinct chatter (formant-filtered syllables), far heel clicks. Down to 30 % under the CCTV POV, 45 % under the drip close-up, out at the flashback cut | -22 |
-| 1.87 – 3.33, 30.83 – 32.40 | s02, s16 | CCTV feed: monitor hum (60 Hz harmonics), scan whine, hiss; s16 also a band-limited lobby | -26 / -27 |
-| 28.73 – 30.83 | s15 | Bank lobby again (second build), hard out at the CCTV cut | -22 |
-| 6.87 – 26.67 | s05–s13 | Wheeler's kitchen, daytime: room tone with a fridge hum (+2 dB in the "Nobody knows" lull), plus faint street traffic and birds through the window. Ducked to 25 % under the ink insert | -25 / -29 |
-| 11.33 – 13.80 | s07 | Candle flame flutter and wick crackles; a soft heat sizzle as the ink browns from f370 | -24 / -27 |
-| 26.67 – 28.73, 32.40 – 34.07 | s14, s17 | Sunny Pittsburgh street: city rumble, cars passing (tyre hiss, engine, panned), birds | -19 |
-| 34.07 – 37.00 | s18 | Dark living room: quiet room, CRT tube hum, faint crickets outside | -26 |
-| 37.00 – 38.77 | s19 | Night outside the apartment: crickets, low night air | -24 |
-| 38.77 – 44.33 | s20–s21 | Interrogation room: fluorescent 120 Hz buzz + ballast hiss; VCR playback (tape hiss, head-drum hum) from 39.93 | -26 / -27 |
-| 44.33 – 54.27 | s22–s24 | University office: quiet room, far hallway murmur, autumn birds outside. Down to 35 % under the graph insert | -25 |
-| 54.27 – 59.50 | s25–s26 | The lemon in the spotlight: dark quiet room and lamp hum, fading over the end card | -29 |
+| 0 – 27.4 | s01–s17 | Crusade arena: crowd chatter (formant syllables) + big-crowd wash, 2.4 s arena reverb. Down to 30 % for the scanner insert; **cut dead at f822** with the score. | -23 |
+| 0 – 4.5 | s01–s03 | Opening roar: applause + whoops, decaying under the first line | -14 |
+| 10.25 – 13.5 | s07–s08 | "Amen" cheers + applause in the gap after "God told him", into "Thousands" | -17 |
+| 15.3 – 21.0 | s11–s12 | **The crowd goes wild:** applause + 60 whoops, peak on "wild", settling fast under "But a magician" | -16 |
+| 27.93 – 35.2 | s18–s20 | Backstage: the hall muffled through velvet, transmitter hum, lamp. Lower for the prayer-card insert. | -27 |
+| 35.2 – 37.7 | s21 | Back on stage (live hall) | -27 |
+| 37.7 – 40.0 / 40.0 – 41.8 | s22 / s23 | TV studio air + small audience / CRT hum + hiss growing with the TV grid | -28 / -27 |
+| 41.8 – 46.5 | s24–s25 | Press room: reporters murmuring | -27 |
+| 46.5 – 49.0 | s26 | Empty hall: big empty room tone + four work-light hum layers. **One dies at each clunk.** | -29 / -33 |
+| 49.0 – 50.0 / 50.0 – 53.0 | s27 / s28 | Dark hall (faint) / bright studio air | -36 / -34 |
+| 53.0 – 56.2 | s29 | The hall at the show, soft | -29 |
+| 56.2 – 63.5 | s30–s31 | Backstage in the dark: muffled hall, transmitter hum, fading over the end card | -29 |
 
 ## Spot effects (`sfx_spots`)
 | Time (s) | Frame | Cue | Level |
 |---|---|---|---|
-| 0.01 | | Glass door pushed open (push-bar clack, air, frame thump) | -16 |
-| **0.267** | f8 | Bank door entry chime, "ding-dong" (E6 → C6 struck bars with a little tremolo) | -11 |
-| 0.50, 1.00, 1.50 | | Sneaker steps on marble, on the beat (one squeaks) | -21 |
-| **1.867**, 1.99 | f56 | CCTV REC beep, then the camera servo whirring | -14 / -17 |
-| **5.333** | f160 | In the voice pause, music stopped: a juice-drop "plink" on his cheek | -9 |
-| 5.867 | f176 | Eyes-sting squint: a tight cartoon squeak | -13 |
-| 6.400 | f192 | The drop falls off his chin, "plip" | -12 |
-| **7.133** | f214 | Lemon squeeze squish (squelch onset, swept wet resonance, pulp pops), drips at 7.72 / 7.98, a rub at 7.87 | -11 / -18 / -20 |
-| **10.000** | f300 | Idea **DING** (C7 lightbulb bell) | -10 |
-| 11.40, **12.333** | f342, f370 | Paper lifted over the candle (rustle); the ink browning crackle | -17 / -19 |
-| 14.15 – 15.6 | | Four squelchy cheek rubs (lemon halves), alternating L/R | -21 |
-| 15.47 → **16.07** | f482 | Invisibility sparkle: a rising glissando of glassy grains (peak at f482), kept under the whisper | -14 |
-| **17.667** | f530 | Polaroid picked up (two plastic clacks) | -15 |
-| 19.63 → 20.33 | | Flash charging whine (2.2 → 7.8 kHz) | -17 |
-| **20.333** | f610 | **SHUTTER + FLASH**: two-stage ka-chunk, a bright electric zap, a body thump, a glassy ring. Lands in the voice gap and on the score's stop-time hit | **-5** |
-| **20.533** – 21.33 | f616 | Photo eject: gear-motor whirr and the print sliding out | -14 |
-| 21.45 – 22.0 | | Photo shaken (four paper flaps) | -21 |
-| **24.837** | f746 | **RECORD SCRATCH**: a jazzy "record" yanked back and forth under the needle, then stopped. The score is cut dead here | -7 |
-| 25.867 | f776 | Windbreaker shrug rustle (the score's muted-trombone "bwomp" plays here) | -21 |
-| 26.92 – 27.92 | | Strut steps on the sidewalk, on the beat; a far car horn at 27.55 | -20 / -24 |
-| 28.083, **28.333** | f850 | Bank door pushed; the second door chime (D6 → A5), inside | -16 |
-| **30.843**, 31.07 | f925, f932 | CCTV REC beep; servo zoom whir | -14 / -18 |
-| **31.333** | f940 | Thumbs-up grin gleam "ting!" (C8 bell + sparkle) | -10 |
-| 32.50 – 33.90 | | Skip steps (da-dum, da-dum, da-dum) | -21 |
-| **32.833** | f985 | Cash bag jingle (26 coin clinks inside cloth); smaller jingles on the skips at 33.14 / 33.76 | -10 / -16 |
-| **34.133** | f1024 | TV NEWS JINGLE (original): synth-brass "ta-ta-ta-TAAA" in Bb, timpani, a sweep, through a small TV speaker | -12 |
-| 36.60 – 38.77 | f1110 | Police siren wail from down the street, out on the cut to the interrogation room | -16 |
-| **37.02**, 37.24, 37.46 | f1110 | Three heavy door knocks | -13 |
-| 38.20 | | Police radio: squelch, a garbled dispatcher (formant buzz), squelch tail | -20 |
-| 39.083 | | Remote button click | -21 |
-| **39.333** | f1180 | VCR: cassette in, carriage clunk down, motor spin-up settling into the playback hum | -11 |
-| **41.000** – 41.46 | f1230 | **JAW-DROP SLIDE WHISTLE**: an up-blip, then a breathy slide 1.9 kHz → 360 Hz with vibrato. The score cuts dead with a short stab under it | -9 |
-| **43.900** | f1317 | **BIG COMIC HIT on "juice!"**: sub boom + timpani, a falling brass "BWAAH" stab (Bb cluster bending down 2 semitones), crack and crash cymbal in a hall. Lands on the "-ce" of "juice", in the score's silence | **-3** |
-| **44.667** | f1340 | Newspaper snapped and shaken open | -12 |
-| 45.0 – 46.5 | | Office wall clock ticks | -30 |
-| **47.667** – 49.97 | f1430 | Chalk drawing the curve: gritty strokes with stick-slip squeaks (47.69, 48.57, 49.27, 49.65) | -15 |
-| **49.667** | f1490 | Chalk tap on the peak | -14 |
-| 50.60, 51.05 | | Chalk strokes on the dip and the slow rise | -21 |
-| **54.237** | f1628 | Spotlight on: heavy relay KA-CHUNK and the lamp hum swelling in | -13 |
-| **56.333** | f1690 | Final soft lemon "ting" (D7 bell + sparkle), on the score's D6/9 resolve | -9 |
+| 2.200 | f66 | Follow-spot **THUNK** onto the lady (iris clack, body whomp, arc lamp) | -7 |
+| 3.333 | f100 | Mystic shimmer (high glassy sines with tremolo, air) | -13 |
+| 4.567 | f137 | Crowd gasp "oh!" around the lady (with the intake of breath) | -10 |
+| 6.170 → 6.52 | f196 | Name-plate whoosh, peaking on "name" | -10 |
+| 9.367 | f281 | **Heavenly choir AAAH** swell + beam shimmer on "God" (so the no-music mix has it too) | -7 |
+| 12.817 | f392 | Follow-spot swing whoosh | -11 |
+| 14.333, 14.43 | f430 | Follow-spot **THUNK** onto the grandpa; a small gasp around him | -6 / -18 |
+| 16.107 | f483 | **WILD** cheer burst on "wild" | -6 |
+| 19.200 | f576 | Opera glasses: hinge click + focus-wheel ratchet | -11 |
+| 20.733 | f622 | Earpiece glint "ting" (C8 bell + sparkle) | -9 |
+| 21.000 | f630 | Red marker circle: tip tap + squeak | -10 |
+| 22.287 | f668 | **1986 STAMP** thud, 1.1 frames before "1986" | -5 |
+| 22.533 | f676 | Briefcase latches snap + lid creak | -9 |
+| 23.333 – 25.6 | f700–768 | **Scanner:** power click; knob detents every 3 frames f710–750; tuning static sweeps with crackle and squeals; **two lock beeps + clean carrier at f758**, 1 frame before "in." | -10 |
+| 25.733 | f772 | Headphone rustle + cup click | -13 |
+| 25.93 – 27.40 | f778–822 | Faint radio signal leaking from the headphones, **cut dead at f822** | -26 |
+| 28.48 → 28.78 | f863 | Velvet curtain whoosh + rings on the rod, peaking on "wife" | -8 |
+| 30.833 / 31.500 / 32.167 | f925 / 945 / 965 | Highlighter swipes | -11 |
+| 33.437 | f1003 | **Radio squelch open + PTT click**, 2.5 frames before "Hello, Petey"; it closes with a click at 35.24 after "Can you hear me?" | -9 / -13 |
+| 35.533 | f1066 | Finger on the earpiece | -24 |
+| 38.267, 38.32 | f1148 | VHS tape raised (plastic clack); **studio audience "OOOOH"** | -13 / -11 |
+| 40.167 / 40.667 / 41.200 | f1205 / 1220 / 1236 | **TV pops** ×1 / ×4 / ×16 (relay thunk, HV crackle, line whine, static) | -8 / -7 / -6 |
+| 42.067 → 46.2 | f1262 | Press cameras: a burst of five on the accusation, then sporadic shutters and flashes | -11 / -18 |
+| 45.427 | f1363 | **COMIC HIT on "real"** (sub boom, timpani, falling brass stab, crash) | -4 |
+| 47.727 | f1432 | **BANKRUPT stamp** | -6 |
+| 47.74 / 48.04 / 48.31 / 48.58 | f1432 / 1441 / 1449 / 1457 | Stage-light banks **CLUNK** off (contactor, filament tink, empty-hall tail), each a little darker | -7 … -8.5 |
+| 49.127 | f1474 | **Spotlight KA-CHUNK on** + lamp hum, 1 frame before "then" | -6 |
+| 51.11 → 51.56 | f1546 | Water sparkle, peaking on "miracle" | -9 |
+| 52.000 | f1560 | CALL NOW **"ding!"** | -7 |
+| 56.333 | f1690 | Soft PTT key + squelch as Elizabeth whispers | -22 |
+| 59.397 | f1782 | **Radio squelch open + walkie click**, 2.5 frames before the last "Hello, Petey" | -9 |
+| 60.320 | f1810 | Soft final radio click (squelch close) | -18 |
+| 61.800 | f1854 | Final soft "ting" (F6 bell + sparkle) with the last chord | -10 |
 
-## Score (`music`): original heist-comedy jazz, D minor → D major, 120 bpm swing
-One beat = 0.5 s = 15 video frames, so the bar grid lands on the picture events. Instruments (all synthesized): upright
-pizzicato bass walking lines (plucked-string partials), brushed drums (swirl, snare slaps on 2 and 4, ride taps,
-feathered kick, hat foot, brush rolls), vibraphone with motor tremolo (the sneaky theme), FM electric piano comping,
-and a muted-trombone "bwomp". Note list and stop windows: `stems/music_events.txt`.
-| Time (s) | Section |
-|---|---|
-| 0.00 – 5.00 | Cold open: bass pickup A–C# into Dm6 (1.0), brushes and ride, EP stabs; the vibes play the sneaky theme D–E–F–G#–A / C–B–A–F. Bb7 → A7 |
-| **5.00** | **Stop dead** on the cut to the drip close-up: a Dm stab (bass, EP, vibes, slap, kick), then true silence 5.32 – 6.86 for the voice pause and the drip/squeak gags |
-| 6.87 – 13.87 | Kitchen flashback, lighter groove: Dm6, Gm7 → A7; a rising A7 vibes arpeggio answers the idea ding (10.0); a mysterious tremolo chord for the invisible-ink insert (11.37) |
-| 13.87 – 17.37 | Whispered "cameras can't see you": tiptoe (staccato bass, hat, quiet swirl) and a high Dmaj7 vibes shimmer on the sparkle (f482) |
-| 17.37 – 20.33 | "He even tested it": the confident groove returns, a brush roll builds into the flash |
-| **20.333** | **Stop-time hit on the FLASH** (f610), silence 20.58 – 20.86 |
-| 20.87 – 24.87 | Polaroid develops: Bbmaj7 → A7 → Gm7 → A7 mystery, a questioning vibes line on "Bad film? Bad aim?" |
-| **24.867** | **Cut dead by the record scratch** (f746); silence to 26.66 except a low muted-trombone **"bwomp"** (Bb2 sliding to F2) on the shrug (f776) |
-| 26.67 – 33.67 | Pittsburgh street → bank → second bank: full groove (kick, slaps, ride, walking bass with ghost notes), the theme in the vibes, a high gleam note on the thumbs-up (f940); Dm6, Gm7–C7, Bb7–A7 |
-| **33.67** | "Da-DUM" button, silence 33.97 – 35.99 for the TV news jingle |
-| 36.00 – 41.00 | Uh-oh: a creeping low D–Eb–D–A; from the sirens (37.0) a tense chromatic ostinato D–F–Ab–G with EP stabs; the tape (39.0): chromatic walk-up D → A, roll crescendo |
-| **41.000** | **Stop dead on the jaw drop** (f1230): a short A7b9 stab, then silence 41.14 – 44.66 through "But... I wore the juice!" and the hit |
-| 44.67 – 52.17 | Scientists and the graph (re-enters with the newspaper, f1340): F6 two-feel, D7 → Gm7 → C7; the vibes climb as the curve draws (f1430), a high F6 on the peak (f1490), a falling "whoops" on the dip, a slow rise |
-| **52.167** | An unresolved A7sus stab on the board cut, then **silence 52.47 – 54.25** for "the Dunning-Kruger effect" |
-| 54.27 – 56.33 | The lemon: the clever resolve. Bbmaj7 (deceptive, no longer D minor) → Eb7#11 (tritone sub of A7, 55.6) → **D6/9 at f1690** with the lemon ting |
-| 56.50 – 59.50 | End card tag: the walk-up D–E–F# and the theme in D major on vibes, a cheeky "ba-DUM" button at 58.5 (low D + D6/9 vibes), ringing out; fade by 59.45 |
+## Check (`check.py`)
+`check.py` exits non-zero on failure. It checks:
+- format and exact length;
+- true peak ≤ -1;
+- the voice is gain-only;
+- integrated loudness is at the voice-peak cap;
+- 29 transient cues are detected within 30 ms, and word-tied hits land 0–3 frames before their word;
+- the f822 stop is true silence.
 
-## Mix
-- Music is sidechain-ducked by the voice: down 9 dB while words play, with a 60 ms lookahead, 40 ms attack and 380 ms
-  release. Under words it also gets a 5 dB dip at 2.2 kHz. Unducked, its integrated loudness is 6 LU under the voice.
-  A phrase-adaptive trim (up to 6 dB) keeps the score's voice band at least 14 dB under the words on average
-  (it acts on "and smiled." -6 dB and on "When they showed him the tape" -3.2 dB).
-- In the mix the score sits about 13 LU under the voice overall (short-term about 14–17 LU under during words), about
-  8 LU under on the end card, where there are no words.
-- SFX stems are levelled in `sfx.py` against a reference, and `mix.py` maps that reference to the voice with a single
-  gain. Beds dip 3 dB under words. Featured spots sit 5–12 LU under the voice (the "juice!" hit 3 LU under); the
-  spots stem integrates 13 LU under the voice, the beds 26 LU under.
-- Beds and music have gentle M/S width (1.15 and 1.1). The voice is in the centre.
-- Mastering: a single gain to -14 LUFS (measured with ffmpeg ebur128), then a **voice-preserving** 4x-oversampled
-  look-ahead true-peak limiter at -1.1 dBTP: where voice + background would pass the ceiling it turns down only the
-  music and SFX (under 1 s in total: the coins, the knocks, the newspaper). The voice's own true peak after the gain is
-  -1.19 dBTP (music) and -1.37 dBTP (no music). The small DC (-0.0003) in the files is the voice file's own.
-- Voice-band SNR per phrase (voice vs. everything else, 300–4000 Hz): at least +8 dB mean, usually +13 to +25 dB.
-- `check.py` confirms all 25 transient cues within 30 ms (most within 3 ms), the slow cues by their energy peaks (sparkle
-  peak 16.05 for f482, flash whine peaking at 20.30), true silence in all six score stops (-117 to -132 dBFS), and both
-  files at -14.0 LUFS and -1.1 dBTP, 59.5000 s, no clipped samples.
+It also prints per-section loudness (mix / voice / background / music / no-music). Last run: **PASS**, 29/29 cues.

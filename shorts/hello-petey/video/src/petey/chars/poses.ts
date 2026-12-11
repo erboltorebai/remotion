@@ -11,6 +11,9 @@ export type ArmR = {
   open?: boolean; // open palm (slightly bigger hand)
   mitt?: { rot: number; s?: number } | null; // flat hand shape (fingers toward local -y, rotated clockwise)
   thumb?: boolean; // fist with the thumb up
+  // pointing fist: index finger along screen angle `rot` (0 = forward/+x, -PI/2 = up, clockwise);
+  // toward = finger aimed at the viewer (short fat foreshortened finger + nail), s = scale
+  point?: { rot: number; s?: number; toward?: boolean; pop?: number } | null; // pop 0..1: accent ticks at the tip
 };
 export type LegR = {
   foot: Pt; // sole point under the ankle
@@ -44,7 +47,19 @@ export type PropKind =
   | "remote" // flash = IR click
   | "cash"
   | "drops" // falling juice drops: data = frame in the squeeze cycle, len = fall (HH)
-  | "sparkle"; // twinkles around a point: data = frame
+  | "sparkle" // twinkles around a point: data = frame
+  // ---- "Hello, Petey"
+  | "mic" // 80s corded handheld mic: data 0 chrome/gold (Popoff), 1 black (Elizabeth); len = cord drop to the floor (HH), 0 = short loop
+  | "operaGlasses" // data 0 front (lenses at the viewer), 1 profile (barrels along local +x)
+  | "briefcase" // anchor = bottom centre; data = open 0..1, eject = antenna 0..1, view 0 lap/front, 1 lap/profile, 2 upright (carried)
+  | "vhsTape"
+  | "waterBottle" // data = frame (twinkles)
+  | "earpieceHeld" // pinched in finger + thumb above the hand; data = glint 0..1
+  | "prayerCard"
+  | "caneHeld" // cane along local -y (crook at the top)
+  | "pocketOut" // turned-out trouser pocket lining; data = 0..1 pulled out
+  | "moth" // little moth: data = age in frames (wing flaps), alpha
+  | "pop"; // comic accent strokes radiating from a point: data = age in frames, len = radius (HH)
 export type PropR = {
   kind: PropKind;
   at: Pt;
@@ -57,6 +72,8 @@ export type PropR = {
   len?: number; // length in HH (drops: fall distance)
   flash?: number; // 0..1 camera flash / remote click
   eject?: number; // 0..1 Polaroid photo out of the slot
+  view?: number; // briefcase: 0 front, 1 profile
+  alpha?: number; // 0..1 prop opacity (moth fade)
 };
 export type Brow = [number, number, number]; // inner dy, outer dy, arch (H units; - = up)
 // Pose-driven face override (wins over the expression)
@@ -70,6 +87,7 @@ export type FaceOv = {
   glow?: number; // 0..1 cool screen light on the face from below
   jaw?: number; // 0..1+ jaw drop (stretches the chin and the "drop" mouth)
   lift?: number; // face features shifted up (H units): looking up in front view
+  sweat?: boolean; // nervous sweat drop at the temple
 };
 export type Rig = {
   turn: number; // 0 front .. 1 profile
@@ -86,6 +104,7 @@ export type Rig = {
   caneArm?: "n" | "f" | null;
   breath?: number;
   face?: FaceOv | null;
+  headphones?: boolean; // pose forces the 80s headphones on
 };
 
 export type PoseCtx = {
@@ -101,6 +120,7 @@ export type PoseCtx = {
   hk: number; // head scale (1 adults, bigger for the kid)
   tableH: number; // table height in metres (side/front table poses)
   flexSeat: boolean; // a seatHeight was given: flex poses (outraged, jawDrop) sit
+  cane: boolean; // the character has a cane (spec or carry "cane")
 };
 
 export const WALK_CYCLE = 24;
@@ -130,6 +150,27 @@ export const SELFIE_FLASH = 50; // flash frames 50-54 (s10 starts at 560 -> EVEN
 export const SELFIE_EJECT = 56; // photo slides out 56-66 (EVENTS.photoEject 616)
 export const JAW_DROP_END = 8; // jaw fully open (one-shot 0-8, then holds)
 export const REMOTE_CLICK = 10; // remote LED + IR arcs 10-14
+// ---- "Hello, Petey"
+export const PREACH_CYCLE = 40; // free arm sweeps up and back; bounce every 20 f
+export const PREACH_WALK_CYCLE = 24;
+export const PREACH_WALK_HALF_STRIDE_M = 0.22;
+export const PREACH_WALK_SPEED = (2 * PREACH_WALK_HALF_STRIDE_M) / (PREACH_WALK_CYCLE / 2 / 30); // 1.1 m/s
+export const ARMS_UP_CYCLE = 30;
+export const POINT_RAISE = 6; // pointLens / pointCrowd: arm up 0-6 (overshoot)
+export const POINT_JAB_CYCLE = 24; // pointLens: tiny jab 0-6 of every 24 f, from f10
+export const POINT_UP_RAISE = 8;
+export const RECEIVE_CYCLE = 60;
+export const TOUCH_EAR_NOD: [number, number] = [40, 52]; // nod; satisfied smirk from 46
+export const ACCUSE_JAB = 10; // jab cycle after the 0-5 snap
+export const SHOW_EARPIECE_UP = 8; // raise 0-8, glint 10-24 (peak 17)
+export const POCKETS_PULL = 8; // pockets out 0-8, slump 8-20
+export const POCKET_MOTH = 10; // moth out at 10, flutters up, gone by 80
+export const SELL_CYCLE = 30;
+export const OPERA_UP = 8;
+export const BRIEFCASE_OPEN: [number, number] = [2, 10]; // latches pop 0-3, lid 2-10, antenna 8-14
+export const TAPE_UP = 8;
+export const CHEER_CYCLE = 16;
+export const CLAP_CYCLE = 10;
 
 const TAU = Math.PI * 2;
 export const cyc = (f: number, n: number) => (((f % n) + n) % n) / n;
@@ -272,6 +313,24 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
       r.armF = { hand: add(S, [0.3, 0.12]), elbow: add(S, [0.62, -0.3]) };
       r.props.push({ kind: "moneyBag", at: add(S, [0.58, -0.18 + bob]), rot: -0.25, layer: "back" });
     }
+  } else if (carry === "mic" || carry === "handMic") {
+    const C: Pt = c.side ? add(S, [0.34, -0.5]) : add(S, [-0.36, -0.56]);
+    r.armN = { hand: C, pref: c.side ? [-0.4, -1] : [-1, -0.5] };
+    r.props.push({ kind: "mic", at: C, rot: c.side ? 0.35 : 0.3, data: carry === "mic" ? 0 : 1, len: C[1] });
+  } else if (carry === "cane") {
+    r.caneArm = "f";
+  } else if (carry === "briefcaseScanner") {
+    // closed case carried by the handle at the side
+    const C: Pt = c.side ? add(S, [0.02, -1.0]) : add(S, [0.5, -1.02]);
+    if (c.side) r.armN = { hand: C };
+    else r.armF = { hand: C };
+    r.props.push({ kind: "briefcase", at: add(C, [0, -0.36 / c.m - 0.05]), view: 2, data: 0, layer: "mid" });
+    r.caneArm = null;
+  } else if (carry === "earpieceHeld") {
+    const Hc = headOf(r, c.hk);
+    const C: Pt = c.side ? add(Hc, [0.5 * c.hk, -0.2 * c.hk]) : add(Hc, [-0.62 * c.hk, -0.2 * c.hk]);
+    r.armN = { hand: C, pref: c.side ? [0.2, -1] : [-1, -0.6] };
+    r.props.push({ kind: "earpieceHeld", at: C, data: 1, layer: "front" });
   } else if (carry) {
     // single small prop in the near hand
     const C: Pt = c.side ? add(S, [0.34, -0.62]) : add(S, [-0.36, -0.74]);
@@ -284,6 +343,10 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
     else if (carry === "chalk") r.props.push({ kind: "chalk", at: add(C, [0.06, 0.04]), rot: -0.8 });
     else if (carry === "coffee") r.props.push({ kind: "coffee", at: add(C, [0.0, 0.1]) });
     else if (carry === "remote") r.props.push({ kind: "remote", at: add(C, [0.07, 0.02]), rot: -0.35 });
+    else if (carry === "operaGlasses") r.props.push({ kind: "operaGlasses", at: add(C, [0.04, 0.08]), rot: c.side ? 0.3 : -0.1, data: c.side ? 1 : 0, s: 0.9 });
+    else if (carry === "vhsTape") r.props.push({ kind: "vhsTape", at: add(C, [0.04, 0.1]), rot: -0.12, sq: c.side ? 0.8 : 1 });
+    else if (carry === "waterBottle") r.props.push({ kind: "waterBottle", at: add(C, [0.0, 0.24]), rot: -0.08, data: c.f });
+    else if (carry === "prayerCard") r.props.push({ kind: "prayerCard", at: add(C, [0.05, 0.1]), rot: -0.25, sq: c.side ? 0.75 : 1 });
   }
 };
 
@@ -358,6 +421,28 @@ const seatedBase = (c: PoseCtx, lean = 0.04): Rig => {
   };
   return r;
 };
+
+// ---- "Hello, Petey" helpers
+const hasMic = (c: PoseCtx) => c.carry === "mic" || c.carry === "handMic";
+const micMode = (c: PoseCtx) => (c.carry === "handMic" ? 1 : 0);
+// corded mic gripped at `hand`; head along screen-up rotated clockwise by rot. Cord drops `drop` HH
+// (default: to the floor) then trails (stage mic: backward, desk mic: forward).
+const micP = (hand: Pt, rot: number, mode: number, drop: number | null = null): PropR => ({
+  kind: "mic",
+  at: hand,
+  rot,
+  data: mode,
+  len: drop ?? hand[1],
+});
+// Briefcase lying on the lap (front: on the knees; side: on the thighs)
+const lapCase = (c: PoseCtx, open: number, ant: number, layer: "back" | "mid" | "front"): PropR => ({
+  kind: "briefcase",
+  at: c.side ? [0.5, c.seatY + 0.12] : [0, c.seatY - 0.02],
+  data: open,
+  eject: ant,
+  view: c.side ? 1 : 0,
+  layer,
+});
 
 type PoseFn = (c: PoseCtx) => Rig;
 
@@ -1673,6 +1758,673 @@ const P: Record<Pose, PoseFn> = {
     }
     return r;
   },
+  // ------------------------------------------------------------ Hello, Petey
+  preach: (c) => {
+    // corded mic under the chin; the free arm sweeps up to heaven and back; bounce on the beats
+    const p = cyc(c.f, PREACH_CYCLE);
+    const sw = 0.5 - 0.5 * Math.cos(TAU * p);
+    const bounce = Math.abs(Math.sin(TAU * p));
+    const r = base(c, HIP_Y - 0.02 + 0.035 * bounce, 0.02 - 0.07 * sw);
+    r.breath = 0.01 * bounce;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const a = lerp(2.25, 0.35, ease(sw));
+    if (c.side) {
+      const hand = add(Hc, [0.16 * k, -0.7 * k]);
+      r.armN = { hand, pref: [0.3, -1] };
+      r.props.push(micP(hand, 0.62, 0));
+      r.armF = { hand: add(S, [Math.sin(a) * 0.95, Math.cos(a) * 0.95]), pref: [1, -0.3], mitt: { rot: a - 0.2, s: 0.95 }, behind: true };
+      r.head.tilt = -0.04 - 0.08 * sw;
+      r.head.gaze = [0.02, -0.02 * sw];
+    } else {
+      const hand = add(Hc, [-0.25 * k, -0.8 * k]);
+      r.armN = { hand, pref: [-1, -0.4] };
+      r.props.push(micP(hand, 0.35, 0));
+      r.armF = { hand: add(S, [Math.sin(a) * 0.95, Math.cos(a) * 0.95]), pref: [1, -0.3], mitt: { rot: a - 0.15, s: 0.95 } };
+      r.head.tilt = 0.06 * sw - 0.02;
+      r.head.gaze = [0.03 * sw, -0.025 * sw];
+    }
+    return r;
+  },
+
+  preachWalk: (c) => {
+    // strutting stage walk (PREACH_WALK_SPEED), mic at the chin, free hand pumping palm-out on the beats
+    const p = cyc(c.f, PREACH_WALK_CYCLE);
+    const L = PREACH_WALK_HALF_STRIDE_M / c.m;
+    const beat = Math.abs(Math.sin(TAU * p));
+    const r = base(c, HIP_Y - 0.06 + 0.07 * Math.pow(beat, 0.7), -0.03);
+    Object.assign(r, walkLegs(c, p, L, 1.25));
+    const k = c.hk;
+    const sw = Math.sin(TAU * p);
+    if (c.side) {
+      const S = S_(r);
+      const Hc = headOf(r, k);
+      const hand = add(Hc, [0.16 * k, -0.7 * k]);
+      r.armN = { hand, pref: [0.3, -1] };
+      r.props.push(micP(hand, 0.62, 0));
+      r.armF = { hand: add(S, [0.62 + 0.08 * sw, 0.02 + 0.14 * beat]), pref: [0.2, -1], mitt: { rot: 0.95, s: 0.95 }, behind: true };
+      r.head.tilt = -0.06 + 0.04 * Math.sin(TAU * 2 * p);
+    } else {
+      r.hip = [0.04 * sw, r.hip[1]];
+      const S = S_(r);
+      const Hc = headOf(r, k);
+      const hand = add(Hc, [-0.25 * k, -0.8 * k]);
+      r.armN = { hand, pref: [-1, -0.4] };
+      r.props.push(micP(hand, 0.35, 0));
+      r.armF = { hand: add(S, [0.74, -0.04 + 0.16 * beat]), pref: [1, -0.4], mitt: { rot: 1.15, s: 0.95 } };
+      r.head.off = add(r.head.off, [0.03 * sw, 0]);
+      r.head.tilt = 0.06 * sw;
+    }
+    return r;
+  },
+
+  armsUp: (c) => {
+    // triumphant V, pumping (30 f); carry "mic" keeps the mic in the near hand
+    const p = cyc(c.f, ARMS_UP_CYCLE);
+    const b = 0.5 - 0.5 * Math.cos(TAU * p);
+    const r = base(c, HIP_Y + 0.03 * b, -0.06);
+    r.breath = 0.012 * b;
+    const S = S_(r);
+    const mic = hasMic(c);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.42, 0.86 + 0.07 * b]), pref: [1, -0.3], mitt: mic ? null : { rot: 0.45, s: 0.95 } };
+      r.armF = { hand: add(S, [0.12, 0.93 + 0.07 * b]), pref: [1, -0.3], mitt: { rot: 0.15, s: 0.95 }, behind: true };
+      r.head.tilt = -0.16;
+      r.head.gaze = [0.02, -0.03];
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = { hand: add(S, [sgn * (0.6 + 0.04 * b), 0.84 + 0.07 * b]), pref: [sgn, -0.3], mitt: { rot: sgn * 0.6, s: 0.95 } };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+      if (mic) r.armN.mitt = null;
+      r.face = { lift: 0.04 };
+      r.head.gaze = [0, -0.03];
+    }
+    if (mic) r.props.push(micP(r.armN.hand, c.side ? 0.25 : -0.35, micMode(c)));
+    return r;
+  },
+
+  pointLens: (c) => {
+    // facing 0: a knowing point straight into the lens (raise 0-6), then tiny jabs (6 f of every 24, from f10)
+    const f = c.f;
+    const up = easeBack(f / POINT_RAISE);
+    const ph = f - POINT_RAISE - 4;
+    const jab = ph >= 0 && ph % POINT_JAB_CYCLE < 6 ? Math.sin((Math.PI * (ph % POINT_JAB_CYCLE)) / 6) : 0;
+    const r = base(c, HIP_Y, 0.05 * up + 0.03 * jab);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    const mic = hasMic(c);
+    if (c.side) {
+      const hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.8 + 0.06 * jab, 0.06]), up);
+      r.armN = { hand, pref: [0, -1], point: up > 0.3 ? { rot: -0.08, s: 1.15 + 0.1 * jab, pop: jab } : null };
+      r.armF = mic ? { hand: add(S, [0.3, -0.6]), behind: true } : fistOnHip(c, 1, true);
+      if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
+      r.head.tilt = 0.03;
+    } else {
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [0.18, -0.12 + 0.02 * jab]), up);
+      r.armF = {
+        hand,
+        elbow: lerpP(add(S, [0.5, -0.5]), add(S, [0.66, -0.42]), up),
+        point: up > 0.3 ? { rot: -1.95, s: 1.5 + 0.2 * jab, toward: true, pop: jab } : null,
+      };
+      r.armN = mic ? { hand: add(S, [-0.36, -0.6]), pref: [-1, -0.5] } : fistOnHip(c, -1);
+      if (mic) r.props.push(micP(r.armN.hand, 0.3, micMode(c)));
+      r.head.tilt = -0.05 * up;
+    }
+    return r;
+  },
+
+  pointCrowd: (c) => {
+    // side: points forward along facing (raise 0-6), then a slow searching sway (40 f); front: points screen-right (mirror)
+    const f = c.f;
+    const up = easeBack(f / POINT_RAISE);
+    const search = f > POINT_RAISE ? Math.sin((TAU * (f - POINT_RAISE)) / 40) : 0;
+    const r = base(c, HIP_Y, 0.08 * up);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    const mic = hasMic(c);
+    if (c.side) {
+      const hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.96, 0.14 + 0.07 * search]), up);
+      r.armN = { hand, pref: [0, -1], point: up > 0.3 ? { rot: -0.12 - 0.07 * search, s: 1.1 } : null };
+      r.armF = mic ? { hand: add(S, [0.3, -0.6]), behind: true } : fistOnHip(c, 1, true);
+      if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
+      r.head.tilt = -0.04 - 0.03 * search;
+      r.head.gaze = [0.025, -0.01];
+    } else {
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [1.0, 0.18 + 0.07 * search]), up);
+      r.armF = { hand, pref: [1, -0.6], point: up > 0.3 ? { rot: -0.15 - 0.07 * search, s: 1.1 } : null };
+      r.armN = mic ? { hand: add(S, [-0.36, -0.6]), pref: [-1, -0.5] } : fistOnHip(c, -1);
+      if (mic) r.props.push(micP(r.armN.hand, 0.3, micMode(c)));
+      r.head.turnAdd = 0.32 * up;
+      r.head.gaze = [0.03, -0.01];
+    }
+    return r;
+  },
+
+  pointUp: (c) => {
+    // points up to heaven (raise 0-8, overshoot), face lifted, preacher vibrato in the hold
+    const f = c.f;
+    const up = easeBack(f / POINT_UP_RAISE);
+    const vib = f > POINT_UP_RAISE ? 0.012 * Math.sin(f * 1.4) : 0;
+    const r = base(c, HIP_Y + 0.02 * up, -0.07 * up);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    const mic = hasMic(c);
+    if (c.side) {
+      const hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.3, 1.02 + vib]), up);
+      r.armN = { hand, pref: [1, -0.2], point: up > 0.3 ? { rot: -Math.PI / 2 + 0.18, s: 1.1 } : null };
+      r.armF = mic ? { hand: add(S, [0.3, -0.6]), behind: true } : { hand: add(S, [0.55, -0.3]), mitt: { rot: 1.2 }, behind: true };
+      if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
+      r.head.tilt = -0.36 * up;
+      r.head.off = add(r.head.off, [-0.04 * up, -0.02 * up]);
+      r.head.gaze = [0.02, -0.035 * up];
+    } else {
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [0.34, 1.02 + vib]), up);
+      r.armF = { hand, pref: [1, -0.2], point: up > 0.3 ? { rot: -Math.PI / 2 + 0.1, s: 1.1 } : null };
+      r.armN = mic
+        ? { hand: add(S, [-0.36, -0.6]), pref: [-1, -0.5] }
+        : { hand: lerpP(add(S, [-0.46, -1.0]), add(S, [-0.74, -0.14]), up), pref: [-1, -0.3], mitt: up > 0.5 ? { rot: -1.1 } : null };
+      if (mic) r.props.push(micP(r.armN.hand, 0.3, micMode(c)));
+      r.face = { lift: 0.075 * up };
+      r.head.gaze = [0.01, -0.045 * up];
+      r.head.tilt = 0.04 * up;
+    }
+    return r;
+  },
+
+  receive: (c) => {
+    // fingertips at the temple, eyes shut, "receiving"; slow sway (60 f), other palm open to the side
+    const sway = Math.sin((TAU * c.f) / RECEIVE_CYCLE);
+    const r = base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * c.f) / RECEIVE_CYCLE) * 0.014;
+    if (!c.side) r.hip = [0.03 * sway, r.hip[1]];
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const mic = hasMic(c);
+    if (c.side) {
+      r.head.tilt = 0.05 + 0.03 * sway;
+      r.armN = { hand: add(Hc, [0.12 * k, -0.04 * k]), pref: [0.6, -1], point: { rot: -1.15, s: 0.9 } };
+      r.armF = mic ? { hand: add(S, [0.3, -0.6]), behind: true } : { hand: add(S, [0.5, -0.35 + 0.03 * sway]), mitt: { rot: 1.3 }, behind: true };
+      if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
+    } else {
+      r.head.tilt = 0.06 + 0.04 * sway;
+      r.armF = { hand: add(Hc, [0.62 * k, 0.04 * k]), pref: [1, -0.5], point: { rot: Math.PI + 0.3, s: 0.9 } };
+      r.armN = mic
+        ? { hand: add(S, [-0.38, -0.7]), pref: [-1, -0.5] }
+        : { hand: add(S, [-0.72, -0.28 + 0.03 * sway]), pref: [-1, -0.4], mitt: { rot: -1.25 } };
+      if (mic) r.props.push(micP(r.armN.hand, 0.2, micMode(c)));
+    }
+    r.face = { eyes: "serene" };
+    return r;
+  },
+
+  touchEar: (c) => {
+    // finger pressed to the near ear (raise 0-6), listening; nod TOUCH_EAR_NOD, satisfied smirk from 46
+    const f = c.f;
+    const up = easeBack(f / 6);
+    const [n0, n1] = TOUCH_EAR_NOD;
+    const nod = f >= n0 && f < n1 ? Math.sin((Math.PI * (f - n0)) / (n1 - n0)) : 0;
+    const r = base(c, HIP_Y, 0.03);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const mic = hasMic(c);
+    if (c.side) {
+      const ear = add(Hc, [-0.32 * k, -0.02 * k]);
+      const hand = lerpP(add(S, [-0.15, -0.95]), add(ear, [-0.05, -0.17]), up);
+      r.armN = { hand, pref: [0.5, -1], point: up > 0.4 ? { rot: -Math.PI / 2 + 0.22, s: 0.85 } : null };
+      r.armF = mic ? { hand: add(S, [0.3, -0.6]), behind: true } : { hand: add(S, [0.12, -0.97]), behind: true };
+      if (mic) r.props.push({ ...micP(r.armF.hand, 0.3, micMode(c)), layer: "back" });
+      r.head.tilt = 0.03 + 0.14 * nod;
+      r.head.off = add(r.head.off, [0.02 * nod, -0.03 * nod]);
+      r.head.gaze = [0.02, 0];
+    } else {
+      const ear = add(Hc, [-0.56 * k, -0.08 * k]);
+      const hand = lerpP(add(S, [-0.46, -1.0]), add(ear, [-0.1, -0.14]), up);
+      r.armN = { hand, pref: [-1, -0.5], point: up > 0.4 ? { rot: -0.95, s: 0.85 } : null };
+      r.armF = mic ? { hand: add(S, [0.4, -0.65]), pref: [1, -0.5] } : { hand: add(S, [0.46, -1.0]) };
+      if (mic) r.props.push(micP(r.armF.hand, -0.2, micMode(c)));
+      r.head.tilt = -0.07 * up;
+      r.head.off = add(r.head.off, [0, -0.035 * nod]);
+      r.face = { lift: -0.025 * nod };
+      r.head.gaze = [-0.02, 0];
+    }
+    if (f >= n0 + 6) r.face = { ...(r.face ?? {}), mouth: "smirk", eyes: "half" };
+    return r;
+  },
+
+  accuse: (c) => {
+    // at a podium (tableHeight = podium top, default 1.08 m): snap 0-5, then indignant finger jabs (10 f)
+    const f = c.f;
+    const out = easeBack(f / 5);
+    const jab = f > 5 ? Math.pow(Math.max(0, Math.sin((TAU * (f - 5)) / ACCUSE_JAB)), 2) : 0;
+    const r = base(c, HIP_Y, 0.1 * out + 0.03 * jab);
+    const S = S_(r);
+    const top = c.tableH / c.m;
+    if (c.side) {
+      const hand = lerpP(add(S, [0.1, -0.95]), add(S, [0.86 + 0.1 * jab, 0.14 + 0.03 * jab]), out);
+      r.armN = { hand, pref: [0, -1], point: out > 0.3 ? { rot: -0.18, s: 1.1 + 0.12 * jab, pop: jab } : null };
+      r.armF = { hand: [0.5, top + 0.02], behind: true };
+      r.head.off = add(r.head.off, [0.04 * jab, 0]);
+      r.head.tilt = 0.04 + 0.04 * jab;
+    } else {
+      const hand = lerpP(add(S, [0.46, -1.0]), add(S, [0.66 + 0.06 * jab, 0.12 + 0.04 * jab]), out);
+      r.armF = { hand, pref: [1, -0.5], point: out > 0.3 ? { rot: -0.55, s: 1.2 + 0.14 * jab, pop: jab } : null };
+      r.armN = { hand: [-0.5, top + 0.03 - 0.03 * jab], pref: [-1, -0.2] };
+      r.head.tilt = 0.05 * jab;
+      r.head.off = add(r.head.off, [0.02 * jab, -0.02 * jab]);
+    }
+    r.breath = 0.012 * jab;
+    return r;
+  },
+
+  showEarpiece: (c) => {
+    // sheepish: earpiece pinched up by the face (raise 0-8, overshoot), other hand rubbing the back of the neck;
+    // the earpiece glints 10-24 (peak 17); sweat drop
+    const f = c.f;
+    const up = easeBack(f / SHOW_EARPIECE_UP);
+    const rub = f > SHOW_EARPIECE_UP ? Math.sin(f * 0.9) : 0;
+    const r = base(c, HIP_Y, -0.02);
+    r.breath = Math.sin((TAU * f) / 60) * 0.012;
+    r.head.off = add(r.head.off, [0, -0.04 * up]);
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const g0 = SHOW_EARPIECE_UP + 2;
+    const glint = f >= g0 && f < g0 + 14 ? Math.sin((Math.PI * (f - g0)) / 14) : 0;
+    let hand: Pt;
+    if (c.side) {
+      hand = lerpP(add(S, [0.1, -0.95]), add(Hc, [0.52 * k, -0.18 * k]), up);
+      r.armN = { hand, pref: [0.4, -1] };
+      r.armF = { hand: add(Hc, [-0.42 * k, -0.4 * k + 0.02 * rub]), elbow: add(S, [-0.12, 0.34]), behind: true };
+      r.head.tilt = 0.06 * up;
+    } else {
+      hand = lerpP(add(S, [0.46, -1.0]), add(Hc, [0.64 * k, -0.16 * k]), up);
+      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = { hand: add(Hc, [-0.36 * k + 0.025 * rub, -0.34 * k]), elbow: add(S, [-0.74, 0.2]), behind: true };
+      r.head.tilt = -0.07 * up;
+      r.head.gaze = [0.03, 0];
+    }
+    r.props.push({ kind: "earpieceHeld", at: hand, data: 0.5 + 0.5 * glint, s: 1.15, layer: "front" });
+    r.face = { sweat: true };
+    return r;
+  },
+
+  pocketsOut: (c) => {
+    // bankrupt: both trouser pockets pulled out 0-8 (overshoot), slump 8-20; a moth flutters out of the
+    // screen-right pocket from POCKET_MOTH, up and away (gone by 80)
+    const f = c.f;
+    const pull = easeBack(f / POCKETS_PULL);
+    const droop = ease((f - POCKETS_PULL) / 12);
+    const r = base(c, HIP_Y - 0.02 * droop, 0.05 * droop);
+    r.breath = Math.sin((TAU * f) / 80) * 0.01;
+    r.head.off = add(r.head.off, [0, -0.05 * droop]);
+    r.head.tilt = (c.side ? 0.08 : 0.04) * droop;
+    r.head.gaze = [0, 0.015 * droop];
+    const S = S_(r);
+    let mothFrom: Pt;
+    if (c.side) {
+      const P1: Pt = [0.06, HIP_Y - 0.1];
+      r.armN = { hand: lerpP(add(S, [-0.1, -0.95]), add(P1, [0.06, -0.2]), pull), pref: [-0.3, -1] };
+      r.armF = { hand: add(S, [0.1, -1.0]), behind: true };
+      r.props.push({ kind: "pocketOut", at: P1, data: clamp01(pull), rot: 0.25, layer: "mid" });
+      mothFrom = P1;
+    } else {
+      for (const sgn of [-1, 1]) {
+        const P: Pt = [sgn * 0.42, HIP_Y - 0.06];
+        const arm: ArmR = { hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(P, [sgn * 0.1, -0.2]), pull), pref: [sgn, -0.3] };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+        r.props.push({ kind: "pocketOut", at: P, data: clamp01(pull), rot: sgn * 0.4, layer: "mid" });
+      }
+      mothFrom = [0.42, HIP_Y - 0.06];
+    }
+    const age = f - POCKET_MOTH;
+    if (age >= 0 && age < 70) {
+      const at = add(mothFrom, [0.012 * age + 0.22 * Math.sin(age * 0.15), 0.035 * age + 0.06 * Math.sin(age * 0.55)]);
+      r.props.push({ kind: "moth", at, data: age, alpha: 1 - clamp01((age - 50) / 20), layer: "front" });
+    }
+    return r;
+  },
+
+  sellWater: (c) => {
+    // infomercial: bottle held up by the grin, other thumb up; sales bounce (2 per 30 f) + bottle wag
+    const f = c.f;
+    const b = Math.abs(Math.sin((TAU * f) / SELL_CYCLE));
+    const wag = Math.sin((TAU * f) / SELL_CYCLE);
+    const r = base(c, HIP_Y + 0.025 * b, -0.05);
+    r.breath = 0.01 * b;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    let hand: Pt;
+    if (c.side) {
+      hand = add(Hc, [0.55 * k, -0.52 * k + 0.02 * b]);
+      r.armN = { hand, pref: [0.2, -1] };
+      r.armF = { hand: add(S, [0.34, 0.05 + 0.03 * b]), pref: [0, -1], thumb: true, behind: true };
+      r.head.tilt = -0.04;
+    } else {
+      hand = add(Hc, [-0.7 * k, -0.54 * k + 0.02 * b]);
+      r.armN = { hand, pref: [-1, -0.5] };
+      r.armF = { hand: add(S, [0.62, 0.08 + 0.04 * b]), pref: [1, -0.6], thumb: true };
+      r.head.tilt = 0.05;
+    }
+    r.props.push({ kind: "waterBottle", at: add(hand, [0.01, 0.12]), rot: (c.side ? 0.06 : -0.1) + 0.06 * wag, data: f, layer: "mid" });
+    return r;
+  },
+
+  sitMic: (c) => {
+    // elizabeth: seated, black handheld mic at the mouth, reading a prayer card held low (60 f read bob)
+    const r = seatedBase(c, 0.12);
+    const read = Math.sin((TAU * c.f) / 60);
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.01;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    if (c.side) {
+      const hand = add(Hc, [0.12 * k, -0.72 * k]);
+      r.armN = { hand, pref: [0.3, -1] };
+      r.props.push(micP(hand, 0.55, 1, 0.7));
+      const cardH = add(S, [0.56, -0.5 + 0.01 * read]);
+      r.armF = { hand: cardH, pref: [0.2, -1], behind: true };
+      r.props.push({ kind: "prayerCard", at: add(cardH, [0.06, 0.12]), rot: -0.5 + 0.03 * read, sq: 0.8, layer: "mid" });
+      r.head.tilt = 0.1 + 0.015 * read;
+      r.head.gaze = [0.02, 0.03];
+    } else {
+      const hand = add(Hc, [-0.22 * k, -0.8 * k]);
+      r.armN = { hand, pref: [-1, -0.4] };
+      r.props.push(micP(hand, 0.32, 1, 0.7));
+      const cardH = add(S, [0.36, -0.62 + 0.01 * read]);
+      r.armF = { hand: cardH, pref: [1, -0.4] };
+      r.props.push({ kind: "prayerCard", at: add(cardH, [0.0, 0.14]), rot: 0.12 + 0.03 * read, layer: "mid" });
+      r.head.tilt = 0.06;
+      r.head.gaze = [0.02, 0.035];
+    }
+    return r;
+  },
+
+  whisperMic: (c) => {
+    // elizabeth: leans in close, mic at the lips, other hand cupped round it (48 f lean pulse)
+    const p = Math.sin((TAU * c.f) / 48);
+    const r = seatedBase(c, 0.3 + 0.02 * p);
+    const k = c.hk;
+    r.head.off = add(r.head.off, c.side ? [0.04, -0.04] : [0, -0.06]);
+    r.head.tilt = c.side ? 0.1 : 0.05 + 0.01 * p;
+    const Hc = headOf(r, k);
+    if (c.side) {
+      const hand = add(Hc, [0.16 * k, -0.64 * k]);
+      r.armF = { hand, pref: [0.3, -1], behind: true };
+      r.props.push(micP(hand, 0.85, 1, 0.7));
+      r.armN = { hand: add(Hc, [0.54 * k, -0.36 * k]), pref: [0.4, -1], mitt: { rot: 0.25, s: 0.8 } };
+      r.head.gaze = [0.02, 0.01];
+    } else {
+      const hand = add(Hc, [-0.2 * k, -0.78 * k]);
+      r.armN = { hand, pref: [-1, -0.4] };
+      r.props.push(micP(hand, 0.28, 1, 0.7));
+      r.armF = { hand: add(Hc, [0.27 * k, -0.42 * k]), pref: [1, -0.6], mitt: { rot: -0.55, s: 0.85 } };
+      r.head.gaze = [0, 0.01];
+    }
+    return r;
+  },
+
+  sitArmsCrossed: (c) => {
+    // seated, arms folded, leaning back, unimpressed (96 f breath); carry "briefcaseScanner" = closed case on the lap
+    const r = seatedBase(c, -0.03);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.36, -0.37]), elbow: add(S, [0.14, -0.52]) };
+      r.armF = { hand: add(S, [0.3, -0.32]), elbow: add(S, [0.3, -0.54]), behind: true };
+    } else {
+      r.armF = { hand: add(S, [-0.26, -0.4]), elbow: add(S, [0.42, -0.56]) };
+      r.armN = { hand: add(S, [0.28, -0.36]), elbow: add(S, [-0.42, -0.56]) };
+    }
+    r.head.tilt = (c.side ? -0.04 : 0.05) + 0.02 * Math.sin((TAU * c.f) / 96);
+    if (c.carry === "briefcaseScanner") r.props.push(lapCase(c, 0, 0, "back"));
+    return r;
+  },
+
+  operaGlasses: (c) => {
+    // seated: little opera glasses up to the eyes (0-8, overshoot), brows knit; focus twiddle after 12
+    const f = c.f;
+    const up = easeBack(f / OPERA_UP);
+    const r = seatedBase(c, 0.08 + 0.06 * up);
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const tw = f > OPERA_UP + 4 ? Math.sin((f - OPERA_UP) * 0.5) * 0.02 : 0;
+    if (c.side) {
+      const G = lerpP(add(S, [0.4, -0.55]), add(Hc, [0.5 * k, -0.07 * k]), up);
+      r.armN = { hand: add(G, [-0.05, -0.13]), pref: [0.3, -1] };
+      r.armF = { hand: add(G, [0.07, -0.12]), pref: [0.3, -1], behind: true };
+      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 1 });
+      r.head.gaze = [0.02, 0];
+    } else {
+      const G = lerpP(add(S, [0, -0.6]), add(Hc, [0, -0.07 * k]), up);
+      r.armN = { hand: add(G, [-0.2, -0.13 + tw]), pref: [-1, -0.6] };
+      r.armF = { hand: add(G, [0.2, -0.13 - tw]), pref: [1, -0.6] };
+      r.props.push({ kind: "operaGlasses", at: G, rot: tw, data: 0, s: 1.05 });
+    }
+    if (up > 0.6) r.face = { brows: [0.04, 0.0, -0.005] };
+    return r;
+  },
+
+  openBriefcase: (c) => {
+    // seated: briefcase on the lap; latches pop 0-3, lid 2-10 (overshoot), antenna 8-14
+    const f = c.f;
+    const [o0, o1] = BRIEFCASE_OPEN;
+    const open = f < o0 ? 0 : easeBack((f - o0) / (o1 - o0));
+    const ant = ease((f - 8) / 6);
+    const r = seatedBase(c, 0.12 + 0.06 * clamp01(open));
+    const k = c.hk;
+    const pop = f < 3 ? Math.sin((Math.PI * f) / 3) : 0;
+    const q = lapCase(c, open, ant, "mid");
+    const B = q.at;
+    const Lh = 0.46 / c.m;
+    const Th = 0.11 / c.m;
+    const lidH = 0.34 / c.m;
+    const rel = ease((open - 0.55) / 0.45);
+    if (c.side) {
+      const ang = 1.85 * clamp01(open);
+      const tip: Pt = [B[0] - Lh / 2 + Math.cos(ang) * Lh, B[1] + Th + Math.sin(ang) * Lh];
+      r.armN = { hand: lerpP(add(tip, [0, 0.02 + 0.03 * pop]), add(B, [Lh * 0.3, Th + 0.02]), rel), pref: [0.3, -1] };
+      r.armF = { hand: lerpP(add(tip, [0.04, 0.02]), add(B, [Lh * 0.42, Th + 0.03]), rel), pref: [0.3, -1], behind: true };
+    } else {
+      const lift = Math.max(0, Math.sin(1.85 * clamp01(open))) * lidH;
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(B, [sgn * Lh * 0.4, Th + 0.03 * pop + lift * 0.9]), add(B, [sgn * Lh * 0.52, Th * 0.6]), rel),
+          pref: [sgn, -0.4],
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+    }
+    r.props.push(q);
+    r.head.gaze = [0.01, 0.035];
+    r.head.tilt = c.side ? 0.12 : 0.04;
+    void k;
+    return r;
+  },
+
+  listenHeadphones: (c) => {
+    // seated, headphones forced on, near hand pressing the ear cup, scanner open on the lap, leaning in (40 f)
+    const f = c.f;
+    const p = Math.sin((TAU * f) / 40);
+    const r = seatedBase(c, 0.2 + 0.015 * p);
+    r.headphones = true;
+    const k = c.hk;
+    const q = lapCase(c, 1, 1, "mid");
+    const B = q.at;
+    r.props.push(q);
+    if (c.side) {
+      r.head.tilt = 0.08 + 0.02 * p;
+      const Hc = headOf(r, k);
+      r.armN = { hand: add(Hc, [-0.28 * k, -0.06 * k]), pref: [0.6, -1], mitt: { rot: -0.25, s: 0.85 } };
+      r.armF = { hand: add(B, [0.12, 0.3]), pref: [0.3, -1], behind: true };
+    } else {
+      r.head.tilt = -0.1 + 0.015 * p;
+      const Hc = headOf(r, k);
+      r.armN = { hand: add(Hc, [-0.62 * k, -0.1 * k]), pref: [-1, -0.4], mitt: { rot: 0.2, s: 0.85 } };
+      r.armF = { hand: add(B, [0.36, 0.24]), pref: [1, -0.3] };
+    }
+    r.head.gaze = [0.025, 0];
+    return r;
+  },
+
+  holdTape: (c) => {
+    // seated guest: VHS tape raised high (0-8, overshoot), "ta-da" wag decaying, little sparkle at the top
+    const f = c.f;
+    const up = easeBack(f / TAPE_UP);
+    const wag = f > TAPE_UP ? 0.06 * Math.sin((f - TAPE_UP) * 0.55) * Math.exp(-(f - TAPE_UP) / 30) : 0;
+    const r = seatedBase(c, 0.04 - 0.06 * clamp01(up));
+    r.breath = Math.sin((TAU * f) / 90) * 0.01;
+    const S = S_(r);
+    let tape: Pt;
+    if (c.side) {
+      const hand = lerpP(add(S, [0.3, -0.6]), add(S, [0.38, 0.92]), up);
+      r.armN = { hand, pref: [1, -0.3] };
+      r.armF = { hand: [0.6, c.seatY + 0.14], behind: true };
+      tape = add(hand, [0.02, 0.17]);
+      r.props.push({ kind: "vhsTape", at: tape, rot: wag, sq: 0.85 });
+      r.head.tilt = -0.1 * up;
+      r.head.gaze = [0.02, -0.02 * up];
+    } else {
+      const hand = lerpP(add(S, [0.4, -0.8]), add(S, [0.52, 0.94]), up);
+      r.armF = { hand, pref: [1, -0.2] };
+      r.armN = { hand: lerpP(add(S, [-0.46, -0.9]), add(S, [-0.64, -0.38]), up), pref: [-1, -0.3], mitt: up > 0.5 ? { rot: -1.0 } : null };
+      tape = add(hand, [0, 0.17]);
+      r.props.push({ kind: "vhsTape", at: tape, rot: 0.06 + wag });
+      r.head.tilt = 0.06 * up;
+      r.head.gaze = [0.03, -0.02];
+    }
+    if (f >= TAPE_UP - 2 && f < TAPE_UP + 16) r.props.push({ kind: "sparkle", at: tape, data: f, s: 1.3, layer: "front" });
+    return r;
+  },
+
+  sitDesk: (c) => {
+    // host at the desk (tableHeight, default 0.76 m): leaning in, intrigued; side: chin on the near fist (80 f)
+    const p = Math.sin((TAU * c.f) / 80);
+    const r = seatedBase(c, 0.32 + 0.03 * p);
+    const k = c.hk;
+    r.head.off = add(r.head.off, [c.side ? 0.03 : 0, -0.04]);
+    if (c.side) {
+      r.head.tilt = 0.06 + 0.02 * p;
+      const Hc = headOf(r, k);
+      r.armN = { hand: add(Hc, [0.24 * k, -0.52 * k]), elbow: [tableX(c) - 0.02, tableY(c) + 0.06] };
+      r.armF = { hand: [tableX(c) + 0.2, tableY(c) + 0.05], pref: [-0.3, -1], behind: true };
+    } else {
+      r.head.tilt = 0.09 + 0.02 * p;
+      r.armN = { hand: [-0.08, tableY(c) + 0.1], elbow: [-0.55, tableY(c) + 0.04] };
+      r.armF = { hand: [0.08, tableY(c) + 0.12], elbow: [0.55, tableY(c) + 0.04] };
+    }
+    r.head.gaze = [0.02, 0];
+    return r;
+  },
+
+  handsCheeks: (c) => {
+    // gasp: hands fly to the cheeks (0-5, overshoot), then tremble; seated if seatHeight is given
+    const f = c.f;
+    const up = easeBack(f / 5);
+    const jit: Pt = f > 5 ? tremble(f, 0.008) : [0, 0];
+    const r = c.flexSeat ? seatedBase(c, 0.02) : base(c, HIP_Y, -0.04);
+    const k = c.hk;
+    r.head.off = add(r.head.off, [0, -0.03 * up]);
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const m = up > 0.4;
+    if (c.side) {
+      r.armN = { hand: lerpP(add(S, [-0.1, -0.95]), add(add(Hc, [0.1 * k, -0.26 * k]), jit), up), pref: [0.6, -1], mitt: m ? { rot: 0.15, s: 0.9 } : null };
+      r.armF = { hand: lerpP(add(S, [0.12, -0.98]), add(Hc, [0.42 * k, -0.24 * k]), up), pref: [0.6, -1], mitt: m ? { rot: -0.1, s: 0.9 } : null, behind: true };
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(Hc, [sgn * (0.5 * k + jit[0]), -0.27 * k + jit[1]]), up),
+          pref: [sgn * 0.5, -1],
+          mitt: m ? { rot: -sgn * 0.18, s: 0.95 } : null,
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+    }
+    return r;
+  },
+
+  frozenAmazed: (c) => {
+    // jolt 0-4 (overshoot) then FROZEN still: cane planted, free hand splayed, mouth O, a comic "pop"
+    const f = c.f;
+    const j = easeBack(f / 4);
+    const r = base(c, HIP_Y + 0.03 * j, -0.06 * j);
+    r.breath = 0;
+    r.head.off = add(r.head.off, [c.side ? -0.03 * j : 0, 0.05 * j]);
+    r.caneArm = c.cane ? "f" : null;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: lerpP(add(S, [-0.1, -0.95]), add(S, [0.44, -0.5]), j), pref: [0.2, -1], open: true };
+    } else {
+      r.armN = { hand: lerpP(add(S, [-0.46, -1.0]), add(S, [-0.68, -0.42]), j), pref: [-1, -0.2], open: true };
+      if (!c.cane) r.armF = { hand: lerpP(add(S, [0.46, -1.0]), add(S, [0.68, -0.42]), j), pref: [1, -0.2], open: true };
+    }
+    r.face = { mouth: "gasp" };
+    if (f < 14) r.props.push({ kind: "pop", at: headOf(r, c.hk), data: f, len: 0.78 * c.hk, layer: "front" });
+    return r;
+  },
+
+  cheer: (c) => {
+    // arms up, jumping (16 f): crouch on landing, tuck in the air; a cane (spec or carry) is waved overhead
+    const p = cyc(c.f, CHEER_CYCLE);
+    const hop = Math.sin(Math.PI * p);
+    const air = Math.max(0, hop - 0.2) / 0.8;
+    const squat = Math.max(0, 0.2 - hop) / 0.2;
+    const r = base(c, HIP_Y - 0.1 * squat + 0.3 * air, 0.05 * squat - 0.04);
+    if (c.side) {
+      r.legN = { foot: [-0.1, 0.32 * air], toe: -0.3 * air };
+      r.legF = { foot: [0.14, 0.26 * air], toe: -0.3 * air };
+    } else {
+      r.legN = { foot: [-0.22, 0.32 * air], front: true };
+      r.legF = { foot: [0.22, 0.32 * air], front: true };
+    }
+    const S = S_(r);
+    const wave = Math.sin(TAU * p);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.3 + 0.05 * wave, 0.82 + 0.08 * hop]), pref: [1, -0.3], open: true };
+      r.armF = { hand: add(S, [0.08, 0.86 + 0.08 * hop]), pref: [1, -0.3], open: true, behind: true };
+      r.head.tilt = -0.12;
+    } else {
+      r.armN = { hand: add(S, [-0.6 - 0.04 * wave, 0.8 + 0.1 * hop]), pref: [-1, -0.2], open: true };
+      r.armF = { hand: add(S, [0.6 - 0.04 * wave, 0.8 + 0.1 * hop]), pref: [1, -0.2], open: true };
+      r.head.tilt = 0.05 * wave;
+      r.face = { lift: 0.03 };
+    }
+    r.caneArm = null;
+    if (c.cane) r.props.push({ kind: "caneHeld", at: r.armF.hand, rot: (c.side ? 0.3 : 0.45) + 0.35 * wave, layer: c.side ? "back" : "mid" });
+    return r;
+  },
+
+  sitClap: (c) => {
+    // seated clapping (10 f, hands meet at frame 0 of each cycle)
+    const ph = cyc(c.f, CLAP_CYCLE);
+    const open = 0.5 - 0.5 * Math.cos(TAU * ph);
+    const r = seatedBase(c, 0.06);
+    r.hip = [r.hip[0], r.hip[1] + 0.015 * open];
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.42 - 0.06 * open, -0.42 + 0.03 * open]), pref: [-0.3, -1], mitt: { rot: 0.5 - 0.5 * open, s: 0.85 } };
+      r.armF = { hand: add(S, [0.5 + 0.1 * open, -0.4 + 0.04 * open]), pref: [-0.3, -1], mitt: { rot: 0.3 + 0.4 * open, s: 0.85 }, behind: true };
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = { hand: add(S, [sgn * (0.05 + 0.2 * open), -0.46 + 0.03 * open]), pref: [sgn, -0.6], mitt: { rot: -sgn * (0.35 + 0.35 * open), s: 0.85 } };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+    }
+    r.head.tilt = 0.03 * Math.sin((TAU * c.f) / 20);
+    return r;
+  },
 };
 
 export const poseRig = (pose: Pose, c: PoseCtx): Rig => P[pose](c);
@@ -1725,4 +2477,28 @@ export const POSE_CYCLES: Partial<Record<Pose, number>> = {
   think: 80,
   pointBoard: 30,
   proud: 90,
+  preach: PREACH_CYCLE,
+  preachWalk: PREACH_WALK_CYCLE,
+  armsUp: ARMS_UP_CYCLE,
+  pointLens: 0,
+  pointCrowd: 0,
+  pointUp: 0,
+  receive: RECEIVE_CYCLE,
+  touchEar: 0,
+  accuse: 0,
+  showEarpiece: 0,
+  pocketsOut: 0,
+  sellWater: SELL_CYCLE,
+  sitMic: 60,
+  whisperMic: 48,
+  sitArmsCrossed: 96,
+  operaGlasses: 0,
+  openBriefcase: 0,
+  listenHeadphones: 40,
+  holdTape: 0,
+  sitDesk: 80,
+  handsCheeks: 0,
+  frozenAmazed: 0,
+  cheer: CHEER_CYCLE,
+  sitClap: CLAP_CYCLE,
 };
