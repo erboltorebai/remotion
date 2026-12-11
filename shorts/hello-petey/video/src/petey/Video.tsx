@@ -109,8 +109,8 @@ const shot04 = (f: number): ShotRender => {
     scene: <Stage variant="show" frame={abs} godRay={0.35} crowdCheer={0.2} />,
     cast: [{ char: "popoff", pose: "receive", expr: "mystic", position: S.center, frame: since(abs, EVENTS.receive - 6), facing: 0, res: 3 }],
     cam: [
-      { f: 0, pos: [0.1, 2.75, -1.15], look: add(S.center, [0, 1.6, 0]), fov: 29 },
-      { f: 38, pos: [0.1, 2.74, -1.3], look: add(S.center, [0, 1.62, 0]), fov: 28 },
+      { f: 0, pos: [0.1, 2.6, 0.3], look: add(S.center, [0, 1.5, 0]), fov: 34 },
+      { f: 38, pos: [0.1, 2.6, 0.05], look: add(S.center, [0, 1.52, 0]), fov: 33 },
     ],
     tint: T_GOD,
     bloom: 0.7,
@@ -156,8 +156,8 @@ const shot07 = (f: number): ShotRender => {
     scene: <Stage variant="show" frame={abs} godRay={g} crowdCheer={0.3} />,
     cast: [{ char: "popoff", pose: "pointUp", expr: g > 0.5 ? "mystic" : "knowing", position: S.center, frame: since(abs, 256), facing: 0 }],
     cam: [
-      { f: 0, pos: [0.7, 1.3, 1.7], look: [0, 4.0, -2.5], fov: 50 },
-      { f: 70, pos: [0.6, 1.25, 1.2], look: [0, 4.4, -2.5], fov: 48 },
+      { f: 0, pos: [0.8, 1.35, 2.6], look: [0, 3.1, -2.5], fov: 52 },
+      { f: 70, pos: [0.7, 1.3, 2.2], look: [0, 3.4, -2.5], fov: 50 },
     ],
     kicks: [EVENTS.godRay - 250],
     tint: mixTint(T_SHOW, T_GOD, g),
@@ -238,7 +238,7 @@ const shot11 = (f: number): ShotRender => {
 // s12 510-570: Randi in the back row, unimpressed
 const shot12 = (f: number): ShotRender => {
   const abs = 510 + f;
-  const cam0: V3 = [1.75, 4.75, 34.4];
+  const cam0: V3 = [1.9, 4.55, 35.6];
   return {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.8} hide={hideNear(cam0)} />,
     cast: [
@@ -246,8 +246,8 @@ const shot12 = (f: number): ShotRender => {
       { char: "popoff", pose: "preach", expr: "smile", position: S.center, frame: abs, facing: 0, tint: T_SHOW },
     ],
     cam: [
-      { f: 0, pos: cam0, look: [0.6, 3.9, 18], fov: 40 },
-      { f: 60, pos: [1.6, 4.65, 33.6], look: [0.7, 3.95, 18], fov: 39 },
+      { f: 0, pos: cam0, look: [0.4, 4.1, 18], fov: 44 },
+      { f: 60, pos: [1.6, 4.4, 34.0], look: [0.5, 4.15, 18], fov: 42 },
     ],
     tint: T_BACKROW,
   };
@@ -256,13 +256,13 @@ const shot12 = (f: number): ShotRender => {
 // s13 570-600: opera glasses up
 const shot13 = (f: number): ShotRender => {
   const abs = 570 + f;
-  const cam0: V3 = [1.55, 4.35, 33.4];
+  const cam0: V3 = [1.6, 4.4, 34.4];
   return {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.7} hide={hideNear(cam0)} />,
     cast: [{ char: "randi", pose: "operaGlasses", expr: "skeptical", position: S.randiSeat, frame: since(abs, EVENTS.binoculars), facing: -1, seatHeight: SEAT, carry: "operaGlasses", res: 3 }],
     cam: [
-      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 1, 0]), fov: 30 },
-      { f: 30, pos: [1.53, 4.33, 33.1], look: add(S.randiSeat, [0, 1, 0]), fov: 29 },
+      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 0.95, 0]), fov: 40 },
+      { f: 30, pos: [1.55, 4.35, 34.1], look: add(S.randiSeat, [0, 0.95, 0]), fov: 38 },
     ],
     tint: T_BACKROW,
   };
@@ -275,9 +275,9 @@ const shot14 = (f: number): ShotRender => {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.5} />,
     cast: [{ char: "popoff", pose: "preach", expr: "smile", position: S.center, frame: abs, facing: 1, earpiece: abs < EVENTS.earGlint ? 0.4 : 1, res: 3 }],
     cam: [
-      { f: 0, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.62, 0]), fov: 4.6 },
-      { f: 26, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.66, 0]), fov: 2.4 },
-      { f: 55, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.66, 0]), fov: 2.1 },
+      { f: 0, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.45, 0]), fov: 6 },
+      { f: 26, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.5, 0]), fov: 3.6 },
+      { f: 55, pos: [1.25, 4.3, 31], look: add(S.center, [0, 1.5, 0]), fov: 3.3 },
     ],
     creep: 0,
     tint: T_SHOW,
@@ -287,13 +287,13 @@ const shot14 = (f: number): ShotRender => {
 // s15 655-700: the briefcase scanner
 const shot15 = (f: number): ShotRender => {
   const abs = 655 + f;
-  const cam0: V3 = [1.15, 4.85, 33.8];
+  const cam0: V3 = [1.15, 4.8, 34.8];
   return {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.6} hide={hideNear(cam0)} />,
     cast: [{ char: "randi", pose: "openBriefcase", expr: "knowing", position: S.randiSeat, frame: since(abs, EVENTS.briefcase), facing: -1, seatHeight: SEAT, carry: "briefcaseScanner", res: 3 }],
     cam: [
-      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 0.9, 0]), fov: 36 },
-      { f: 45, pos: [1.2, 4.75, 33.3], look: add(S.randiSeat, [0, 0.85, 0]), fov: 34 },
+      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 1.25, 0]), fov: 42 },
+      { f: 45, pos: [1.2, 4.75, 34.2], look: add(S.randiSeat, [0, 1.22, 0]), fov: 40 },
     ],
     tint: T_BACKROW,
   };
@@ -302,14 +302,14 @@ const shot15 = (f: number): ShotRender => {
 // s17 768-838: headphones on, listening
 const shot17 = (f: number): ShotRender => {
   const abs = 768 + f;
-  const cam0: V3 = [1.6, 4.45, 33.3];
+  const cam0: V3 = [1.65, 4.5, 34.5];
   const shocked = abs >= EVENTS.notGod;
   return {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.5} hide={hideNear(cam0)} />,
     cast: [{ char: "randi", pose: "listenHeadphones", expr: shocked ? "shock" : "listening", position: S.randiSeat, frame: since(abs, EVENTS.headphones), facing: -1, seatHeight: SEAT, headphones: true, res: 3 }],
     cam: [
-      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 1, 0]), fov: 34 },
-      { f: 70, pos: [1.58, 4.43, 33.1], look: add(S.randiSeat, [0, 1.02, 0]), fov: 27 },
+      { f: 0, pos: cam0, look: add(S.randiSeat, [0, 0.95, 0]), fov: 42 },
+      { f: 70, pos: [1.6, 4.45, 33.9], look: add(S.randiSeat, [0, 0.98, 0]), fov: 35 },
     ],
     kicks: [EVENTS.notGod + 4 - 768],
     creep: 0,
@@ -356,8 +356,8 @@ const shot21 = (f: number): ShotRender => {
     scene: <Stage variant="show" frame={abs} crowdCheer={0.3} />,
     cast: [{ char: "popoff", pose: "touchEar", expr: abs >= EVENTS.nod - 6 ? "knowing" : "listening", position: S.center, frame: since(abs, EVENTS.earTouch), facing: 0, earpiece: 1, res: 3 }],
     cam: [
-      { f: 0, pos: [-0.55, 2.75, -0.85], look: add(S.center, [0, 1.6, 0]), fov: 27 },
-      { f: 76, pos: [-0.5, 2.74, -1.05], look: add(S.center, [0, 1.62, 0]), fov: 26 },
+      { f: 0, pos: [-0.7, 2.65, 0.1], look: add(S.center, [0, 1.48, 0]), fov: 34 },
+      { f: 76, pos: [-0.65, 2.65, -0.15], look: add(S.center, [0, 1.5, 0]), fov: 33 },
     ],
     tint: T_SHOW,
   };
@@ -373,8 +373,8 @@ const shot22 = (f: number): ShotRender => {
       { char: "randi", pose: "holdTape", expr: "knowing", position: ST.guestSeat, frame: since(abs, EVENTS.tapeUp - 4), facing: -1, seatHeight: 0.46, carry: "vhsTape" },
     ],
     cam: [
-      { f: 0, pos: [0.55, 1.42, 4.3], look: [-0.16, 1.12, -0.7], fov: 36 },
-      { f: 68, pos: [0.5, 1.4, 4.0], look: [-0.16, 1.12, -0.7], fov: 35 },
+      { f: 0, pos: [0.85, 1.45, 4.3], look: [-0.16, 1.12, -0.7], fov: 36 },
+      { f: 68, pos: [0.8, 1.43, 4.0], look: [-0.16, 1.12, -0.7], fov: 35 },
     ],
     tint: setTint("studio", "talk"),
   };
@@ -392,8 +392,8 @@ const shot24 = (f: number): ShotRender => {
     ),
     cast: [{ char: "popoff", pose: "accuse", expr: "outraged", position: S.podiumStand, frame: since(abs, EVENTS.accuse - 4), facing: 0, talking: true }],
     cam: [
-      { f: 0, pos: [0.7, 2.15, 2.7], look: add(S.podiumStand, [0, 1.35, 0]), fov: 38 },
-      { f: 66, pos: [0.62, 2.15, 2.3], look: add(S.podiumStand, [0, 1.38, 0]), fov: 37 },
+      { f: 0, pos: [0.9, 2.95, 2.9], look: add(S.podiumStand, [0, 1.35, 0]), fov: 38 },
+      { f: 66, pos: [0.82, 2.95, 2.5], look: add(S.podiumStand, [0, 1.38, 0]), fov: 37 },
     ],
     tint: T_SHOW,
   };
@@ -411,8 +411,8 @@ const shot25 = (f: number): ShotRender => {
     ),
     cast: [{ char: "popoff", pose: "showEarpiece", expr: "sheepish", position: S.podiumStand, frame: since(abs, 1326), facing: 0, carry: "earpieceHeld", res: 3 }],
     cam: [
-      { f: 0, pos: [0.25, 2.5, 0.75], look: add(S.podiumStand, [0, 1.48, 0]), fov: 31 },
-      { f: 75, pos: [0.22, 2.5, 0.45], look: add(S.podiumStand, [0, 1.5, 0]), fov: 30 },
+      { f: 0, pos: [0.6, 3.05, 1.9], look: add(S.podiumStand, [0, 1.5, 0]), fov: 31 },
+      { f: 75, pos: [0.55, 3.0, 1.6], look: add(S.podiumStand, [0, 1.52, 0]), fov: 30 },
     ],
     kicks: [EVENTS.admitKick - 1320],
     tint: T_SHOW,
@@ -492,8 +492,8 @@ const shot30 = (f: number): ShotRender => {
     scene: <Backstage variant="dark" frame={abs} onBlink />,
     cast: [{ char: "elizabeth", pose: "whisperMic", expr: "whisper", position: B.chairSit, frame: abs, facing: 0, seatHeight: 0.46, frontOffset: 0, carry: "handMic", res: 3 }],
     cam: [
-      { f: 0, pos: [-0.36, 1.12, 1.65], look: [0, 1.04, -0.55], fov: 24 },
-      { f: 96, pos: [-0.33, 1.11, 1.45], look: [0, 1.04, -0.55], fov: 24 },
+      { f: 0, pos: [-0.36, 1.15, 1.95], look: [0, 1.02, -0.55], fov: 30 },
+      { f: 96, pos: [-0.33, 1.14, 1.7], look: [0, 1.02, -0.55], fov: 29 },
     ],
     creep: 0.001,
     tint: setTint("backstage", "dark"),
@@ -558,8 +558,8 @@ const DEFS: Def[] = [
   { from: 1782, to: 1905, render: shot31 },
 ];
 // Screen position of the earpiece in the binocular POV (tuned from stills).
-const EAR_X = 560;
-const EAR_Y = 860;
+const EAR_X = 370;
+const EAR_Y = 990;
 
 const ShotLayer: React.FC<{ def: Def }> = ({ def }) => {
   const f = useCurrentFrame();
@@ -575,7 +575,9 @@ const LAYERS: Layer[] = [
   { from: 1200, to: 1254, el: (f) => <TVGrid frame={f} steps={[EVENTS.tv1 - 1200, EVENTS.tv2 - 1200, EVENTS.tv3 - 1200]} /> },
 ];
 const SUBS_TOP: { from: number; to: number; top: number }[] = [
+  { from: 510, to: 570, top: 1450 },
   { from: 600, to: 655, top: 1400 },
+  { from: 655, to: 700, top: 1450 },
   { from: 1395, to: 1470, top: 1330 },
 ];
 
@@ -583,7 +585,7 @@ const SUBS_TOP: { from: number; to: number; top: number }[] = [
 type Overlay = { from: number; to: number; el: (f: number) => React.ReactNode };
 const OVERLAYS: Overlay[] = [
   { from: 176, to: 250, el: (f) => <NamePlate frame={f + 176 - EVENTS.namePlate} name="PETER POPOFF" role="TV faith healer · 1980s" /> },
-  { from: 655, to: 700, el: (f) => <Stamp frame={f + 655 - EVENTS.stamp1986} text="1986" color="#FFD84A" top={300} /> },
+  { from: 655, to: 700, el: (f) => <Stamp frame={f + 655 - EVENTS.stamp1986} text="1986" color="#FFD84A" top={170} /> },
   { from: 990, to: 1056, el: (f) => <RadioRings frame={f + 990} from={EVENTS.radioHello} x={540} y={1040} strength={0.8} /> },
   { from: 1056, to: 1132, el: (f) => <RadioRings frame={f + 1056} from={1062} x={430} y={700} strength={0.45} /> },
   { from: 1132, to: 1200, el: (f) => (f + 1132 >= EVENTS.tapeUp ? <TapeOverlay frame={f} /> : null) },
