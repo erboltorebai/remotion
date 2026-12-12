@@ -163,7 +163,7 @@ export const Lab: React.FC<LabProps> = ({
   spoonBend = 0,
 }) => {
   const L = LOOKS[variant];
-  const dim = hallway ? 1 : 1 - 0.38 * clamp01(doorOpen * 1.5);
+  const dim = hallway ? 1 : 1 - 0.5 * clamp01(doorOpen * 1.5);
   const sign1 = variant === "empty" ? 0 : signLevel(frame, signOn, 0);
   const sign2 = variant === "empty" ? 0 : signLevel(frame, signOn, 1);
   const signK = (sign1 + sign2) / 2;
@@ -326,8 +326,8 @@ const HallFace: React.FC<{ hallway: boolean }> = ({ hallway }) => {
 /** Hallway material: toon normally; unlit HDR-bright when blazing (backlight seen through the door). */
 function hallMat(color: string, map: THREE.Texture | null, blaze: boolean): THREE.Material {
   if (!blaze) return toon(color, map);
-  const c = new THREE.Color(color).lerp(new THREE.Color("#fff4dc"), 0.55);
-  return glow(`#${c.getHexString()}`, 2.1, map);
+  const c = new THREE.Color(color).lerp(new THREE.Color("#fff6e4"), 0.8);
+  return glow(`#${c.getHexString()}`, 3.0, map);
 }
 
 // ------------------------------------------------------------------ door
@@ -830,7 +830,7 @@ const Desk: React.FC<{ lampOn: boolean }> = ({ lampOn }) => {
         </group>
       </group>
       {/* gooseneck desk lamp */}
-      <group position={[dx - 0.2, dy, dz + 0.55]}>
+      <group position={[dx + 0.05, dy, dz + 0.5]}>
         <M g="cyl" p={[0, 0.02, 0]} s={[0.2, 0.04, 0.2]} c="#e0a81e" ink={2} />
         <Strut a={[0, 0.04, 0]} b={[0.05, 0.42, -0.05]} r={0.012} c="#c8962c" />
         <Strut a={[0.05, 0.42, -0.05]} b={[0.26, 0.5, -0.12]} r={0.012} c="#c8962c" />
@@ -846,7 +846,7 @@ const Desk: React.FC<{ lampOn: boolean }> = ({ lampOn }) => {
         ) : null}
       </group>
       {/* swivel chair */}
-      <group position={[dx + 0.65, 0, dz + 0.45]} rotation={[0, -1.2, 0]}>
+      <group position={[dx + 0.5, 0, dz + 0.85]} rotation={[0, -Math.PI / 2 + 0.35, 0]}>
         <M g="cyl8" p={[0, 0.22, 0]} s={[0.06, 0.3, 0.06]} c="#2a2a30" ink={1.5} />
         {[0, 1, 2, 3, 4].map((i) => {
           const a = (i / 5) * Math.PI * 2;

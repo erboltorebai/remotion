@@ -70,7 +70,7 @@ const A_SEGS: Seg[] = [
       const prog = clamp01((f - EVENTS.limo) / 34);
       return (
         <>
-          <Cam pos={mix3([-9.4, 1.4, 17.0], [-8.8, 1.35, 16.0], smooth(t))} look={[0.4, 3.9, -4.0]} fov={42} />
+          <Cam pos={mix3([-7.6, 1.4, 16.4], [-7.0, 1.35, 15.4], smooth(t))} look={[1.9, 3.5, -3.0]} fov={42} />
           <Campus frame={f} limo={prog} limoDoor={clamp01((f - 40) / 8)} />
           {f >= 44 ? <Stand p={CAMPUS.limoDoor} c={RICH} h={1.72} /> : null}
         </>
@@ -83,7 +83,7 @@ const A_SEGS: Seg[] = [
     label: "s02 check on the steps (low, arch behind), confetti f96",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([0.15, 0.62, 0.4], [0.15, 0.64, -0.1], smooth(t))} look={[0, 2.55, -6.6]} fov={46} />
+        <Cam pos={mix3([0.15, 0.62, 0.4], [0.15, 0.64, -0.1], smooth(t))} look={[0, 2.35, -6.6]} fov={38} />
         <Campus frame={f} confetti />
         <Stand p={CAMPUS.giver} c={RICH} h={1.72} />
         <Stand p={CAMPUS.receiver} c={PROF} />
@@ -125,12 +125,12 @@ const A_SEGS: Seg[] = [
       const walk = clamp01((f - 266) / 30);
       return (
         <>
-          <Cam pos={[-1.7, 0.32, 0.9]} look={[-2.55, 1.4, -3.5]} fov={56} />
+          <Cam pos={[-2.15, 0.28, 0.4]} look={[-2.6, 1.3, -3.5]} fov={52} />
           <Lab frame={f} variant="normal" doorOpen={open} />
           {f >= 262 ? (
             <>
-              <Stand p={mix3(add(LAB.door, [0, 0, -0.9]), LAB.doorInside, walk)} c={STEVE} h={1.74} />
-              <Stand p={mix3(add(LAB.door, [0.6, 0, -1.3]), add(LAB.doorInside, [0.75, 0, -0.2]), walk)} c={MIKE} h={1.78} />
+              <Stand p={mix3(add(LAB.door, [-0.15, 0, -1.0]), LAB.doorInside, walk)} c={STEVE} h={1.74} />
+              <Stand p={mix3(add(LAB.door, [0.25, 0, -1.6]), add(LAB.doorInside, [0.75, 0, -0.2]), walk)} c={MIKE} h={1.78} />
             </>
           ) : null}
         </>
@@ -275,7 +275,7 @@ const A_SEGS2: Seg[] = [
     label: "s20 professor tosses the letter into the bin (f1176)",
     render: (f) => (
       <>
-        <Cam pos={[-0.95, 1.42, 3.55]} look={[-2.55, 1.05, 0.45]} fov={44} />
+        <Cam pos={[-0.7, 1.45, 3.4]} look={[-2.6, 1.0, 0.35]} fov={48} />
         <Lab frame={f} variant="normal" />
         <Stand p={LAB.deskStand} c={PROF} />
       </>
@@ -287,7 +287,7 @@ const A_SEGS2: Seg[] = [
     label: "s21 strict: dome lowers over the spoon (f1244), tally on",
     render: (f) => (
       <>
-        <Cam pos={[1.25, 1.32, 2.4]} look={[0.25, 0.98, -0.2]} fov={44} />
+        <Cam pos={[2.35, 1.55, 3.1]} look={[0.3, 0.95, -0.3]} fov={44} />
         <Lab frame={f} variant="strict" dome={smooth((f - 1219) / 25)} />
         <Stand p={LAB.domeStand} c={PROF} />
       </>
@@ -311,7 +311,7 @@ const A_SEGS2: Seg[] = [
     label: "s28 empty lab, desk lamp: professor + bent spoon",
     render: (f) => (
       <>
-        <Cam pos={[-1.15, 1.5, 3.0]} look={[-2.4, 1.3, 0.8]} fov={40} />
+        <Cam pos={[-0.85, 1.45, 3.05]} look={[-2.45, 1.2, 0.85]} fov={44} />
         <Lab frame={f} variant="empty" heroSpoon={false} />
         <Stand p={LAB.deskStand} c={PROF} />
         <Spoon p={add(LAB.deskStand, [0.25, 1.45, 0.3])} r={[0, 0.4, Math.PI / 2 - 0.2]} scale={1.6} bend={1} />

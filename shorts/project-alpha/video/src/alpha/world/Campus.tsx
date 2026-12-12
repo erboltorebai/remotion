@@ -294,7 +294,7 @@ const Building: React.FC<{ frame: number }> = ({ frame }) => {
         </mesh>
         <mesh geometry={archRingGeo(archW - 0.36, archHs, 0.18, 0.05)} position={[0, 0, 0.02]} material={toon(LIME_D)} />
         {/* warm hall beyond + double oak doors swung open into the recess */}
-        <mesh geometry={archGeo(archW - 0.02, archHs, 0.02)} position={[0, 0, -SKIN + 0.01]} material={glow("#ffd9a0", 1.3)} />
+        <mesh geometry={archGeo(archW - 0.02, archHs, 0.02)} position={[0, 0, -SKIN + 0.01]} material={glow("#e8a060", 0.95)} />
         <M p={[-archW / 2 + 0.25, 1.35, -SKIN + 0.3]} r={[0, -0.85, 0]} s={[0.66, 2.7, 0.08]} c="#6a3a1e" ink={2} />
         <M p={[archW / 2 - 0.25, 1.35, -SKIN + 0.3]} r={[0, 0.85, 0]} s={[0.66, 2.7, 0.08]} c="#6a3a1e" ink={2} />
         {[-1, 1].map((sx) =>

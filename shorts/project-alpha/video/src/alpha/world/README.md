@@ -1,165 +1,116 @@
-# World sets (`src/robber/world/`): "The Invisible Robber"
+# World — "The Fake Psychics" sets
+
+Import everything from `./world` (`index.ts`). All sets are pure functions of `frame` (no `useFrame`, no clock, seeded randomness only).
+Textures are Canvas2D. Lighting is toon with HDR accents (`glow`, k>1) for the shared `BloomPass` (threshold 0.92).
+Preview everything in the `WorldPreview` comp (stand-ins at the anchors, real shot frames, all sets; World B also in `WorldPreviewB`).
+
+## Final report (World A)
+
+**API.**
+- `<Campus frame confetti? limo? limoDoor?>`: Gothic university steps on an autumn day.
+  - `confetti`: true means the burst starts at f96.
+  - `limo`: pull-up progress 0..1, or false to hide it.
+- `<Lab frame variant signOn? fusePop? dome? doorOpen? hallway? heroSpoon? spoonBend?>`.
+  - `variant`: normal, mystic, strict or empty.
+- Props:
+  - `<Spoon bend 0..1 sparkle up scale>`.
+  - `<GiantCheck>`.
+  - `<Limo progress doorOpen>` and `limoPose`.
+  - `<FuseBox pop>` and `<BellJar>`.
+  - `<Confetti t>`, `<MysticSparkles>` and `<Twinkle>`.
+  - `zenerTex`.
+
+**Anchors.**
+- `CAMPUS`: steps/giver/receiver on the landing (y 1), limoFrom→limoTo, limoDoor, checkMid.
+- `LAB`: door, doorInside, doorOutside, table, spoon, subjectSeat (seat 0.46), scientists, profStand, teens, desk, deskStand, bin and hallStand1/2.
+- The World B anchors are re-exported.
+- `setTint(set, variant)` covers campus, lab, study, press and stage. `pressTint` and `stageTint` are time-based.
+
+**Caveats.**
+- `doorOpen` without `hallway` blows the corridor out to white HDR.
+- Use the `lab:backlit` tint for the teens in the doorway.
+- In s10 the camera is a macro: hide `heroSpoon` and render your own `Spoon` in the hand.
+- `dome` is undefined (no jar) by default.
+- `Lab` dims by half while the door is open.
+- Character cards are about 1.6 m wide. Keep subjects at least 0.6 m from walls.
 
 ## Files
-- **World A:**
-  - Sets: `Apartment.tsx`, `Bank.tsx`, `BankStreet.tsx`.
-  - Helpers: `BridgeA.tsx` (the yellow arch bridge, river and hills), `propsA.tsx` (SecurityCamera, CRT, VCR, LavaLamp, PoliceCar, Sedan90, stanchions, plants, kitchen lemons), `paintA.ts` (textures).
-- **World B:** `PoliceRoom.tsx`, `Office.tsx`, `lemonProps.tsx`, `paintB.ts`, `PreviewB.tsx`. See `B_EXPORTS.md`.
-- **Shared toolkit:** `toon.tsx`, `paint.ts`, `props.tsx` (plus `paintHome.ts` for `plaidTex`; `homeProps.tsx` is a leftover and unused).
-- **Wiring:** `index.ts` (all exports), `anchors.ts`, `tint.ts`.
-- **Preview:** `Preview.tsx` is comp `WorldPreview`.
-  - It shows every set at its shot-list frames from `timing.ts`, with the cameras below, stand-ins and BloomPass 0.55.
-  - Insert frames show spare angles.
-
-## API
-```ts
-Apartment{ variant: "day"|"night", frame, policeLights?, mirrorCam?, doorOpen?: 0..1 /* default policeLights?1:0 */ }
-Bank{ variant: "bank1"|"bank2", frame }
-BankStreet{ variant: "bank1"|"bank2", frame }
-PoliceRoom{ frame, tvOn?, spotlight? }   Office{ frame }   Lemon{ p, rotY?, scale?, leaf?, glint?, glintSpin? }
-APT, BANK, BANKST, POLICE, OFFICE anchors; setTint(set, variant?); aptPoliceTint(frame); policeFlash(frame) -> {red, blue}
-```
-
-**Apartment**
-- Layout:
-  - Kitchen on the left: an L counter with a range, a red kettle, yellow-green 70s tiles, and an almond fridge with a "BE INVISIBLE" note.
-  - The island holds the lemon station: cutting board, lemon halves, juicer, bowl of lemons and a glass of juice.
-  - The sink and a mirror cabinet with three Hollywood globe bulbs are on the left wall.
-  - Living area on the right: wood panelling, a saggy plaid couch, a coffee table with pizza, a CRT with rabbit ears on a stand with a VCR blinking 12:00, a lava lamp, and posters (lemon "BE COOL", SLAM!, BELIEVE, THE SQUEEZE).
-- The ceiling lamp is the hero prop: a frosted HDR glass bowl with a brass finial and a couple of dead bugs inside.
-- The back wall has the front door and a blinds window. Outside are a walkway, an upper walkway, the parking lot and a far apartment block.
-- `day`: sun stripes through the blinds; the TV shows a game show.
-- `night`: warm lamp, TV static, a lit porch light and a street lamp in the lot.
-- `policeLights`: deterministic red/blue strobes (16-frame double flash).
-  - The lights wash the facade and spill inside.
-  - Two cruisers with HDR lightbars park in the lot. One is framed by the open door.
-- `mirrorCam` hides the mirror cabinet, so a camera can sit on the wall and look out at him.
-
-**Bank**
-- A marble checker floor, a teller line with glass windows and brass, TELLER 1/2 and CLOSED placards with NEXT lamps, and beige terminals.
-- A round vault door stands ajar behind the tellers. The big Roman-numeral clock is on the back wall, with the name plaque above it.
-- The lobby has stanchions with velvet ropes, deposit-slip stands, fluted columns, globe pendants, plants, a bench, a NEW ACCOUNTS desk, and posters (FREE CHECKING, rates board, HOME LOANS).
-- The front glass doors show a painted sunny street outside.
-- HERO: a boxy beige CCTV camera on a wall bracket.
-  - It sits high on the left wall near the teller line. It has a sun hood, a blue stripe and a blinking HDR REC LED.
-  - A yellow "SMILE! YOU'RE ON CAMERA" sign hangs below it, and the "THREE RIVERS SAVINGS" plaque is right beside it.
-- `bank2` is ALLEGHENY TRUST: blush/navy, light oak, chrome, blue rope. The vault, columns, plants, desk and posters are moved.
-
-**BankStreet**
-- A limestone bank with fluted columns, a pediment, steps, brass globe lamps, a flag and the name carved in the frieze.
-- West of the bank: brick shops (VIDEO RENTAL, DINER, HARDWARE). The street has 90s sedans, a newspaper box, a payphone, a mailbox, a hydrant and street lamps.
-- East of the bank: a riverfront plaza with a railing.
-- In the background, a yellow steel through-arch bridge spans a river, with green hills and little houses behind it. Look east (+X).
-- `bank2` is ALLEGHENY TRUST: rosy granite with pilasters, a flat attic with a clock and a navy awning. The shops become PHARMACY and BAKERY.
-
-## Anchors [x, y, z] (details in `anchors.ts`)
-
-**APT** (floor 0, ceiling 2.6, back wall z=-2.6)
-
-| Anchor | Value | Note |
-|---|---|---|
-| counter | [-1.65,.92,-.45] | island top |
-| cookStand | [-1.65,0,-1.3] | behind the island, faces +Z |
-| mirrorStand | [-2.6,0,-1.15] | faces -X |
-| mirror | [-3.5,1.6,-1.15] | |
-| couchSit | [2.95,0,-1.0] | faces -X; seat 0.44 |
-| tv | [1.82,.85,-1.86] | |
-| door | [.35,0,-2.2] | |
-| doorOutside | [.35,0,-3.7] | |
-| ceilingLamp | [.9,2.25,-.4] | |
-| selfieStand | [.35,0,-.4] | face +1; the lamp is ahead and above |
-| policeCar | [.6,-.15,-7.6] | |
-
-**BANK**
-
-| Anchor | Value | Note |
-|---|---|---|
-| entrance | [0,0,3.9] | |
-| lobbyStand | [-3.33,0,-.51] | |
-| cctv | [-4.529,3.23,-2.338] | lens |
-| cctvMount | [-5.2,3.6,-2.6] | |
-| teller | [-.4,0,-4.25] | |
-| tellerFront | [-.4,0,-2.7] | |
-| counterTop | [-.4,1.12,-3.55] | |
-| clock | [-.4,3.75,-5.35] | |
-
-**BANKST**
-
-| Anchor | Value | Note |
-|---|---|---|
-| door | [0,.45,.45] | landing |
-| walkFrom | [8.5,0,3.4] | east; walk toward -X |
-| walkTo | [.6,0,2.6] | foot of the steps |
-| steps | [0,0,2.15] | |
-| stepTop | [0,.45,.95] | |
-| bridge | [128,33,-25] | arch apex |
-
-**POLICE / OFFICE**: World B's values, re-exported. See `B_EXPORTS.md`.
-
-## Recommended cameras (pos → look, fov; `a→b` = move over the shot)
-
-| Shot | Camera |
+| File | What |
 |---|---|
-| s01 bank enter | [-1.7,1.45,-.9]→[-1.5,1.42,-.5], look [-.2,1.3,4.6], fov 45 (walk entrance → [-.9,0,1.6] → lobbyStand) |
-| s02/s16 CCTV POV | pos BANK.cctv, look lobbyStand+[0,1.2,0], fov 58-60 (pitch ~38°) |
-| s03/s04 face CU, bank | [-3.05,1.52,1.25]→[-3.12,1.52,1.0], look lobbyStand+[0,1.45,0], fov 34 |
-| s15 low angle (CCTV upper-left, him right) | [-3.4,.32,2.05]→[-3.38,.34,1.9], look [-3.8,1.55,-1.05], fov 52 |
-| s05 kitchen (lemons in the foreground) | [-1.5,1.62,2.1]→[-1.55,1.6,1.85], look [-1.65,1.3,-1.1], fov 40 |
-| s06 genius push | [-1.55,1.6,1.8]→[-1.6,1.55,1.2], look [-1.65,1.42,-1.3], fov 40 |
-| s08 mirror POV (`mirrorCam`) | [-3.45,1.58,-1.15], look [-2.6,1.48,-1.15], fov 50 (couch and posters behind) |
-| s08 mirror 3/4 | [-1.15,1.55,.95], look [-3.0,1.42,-1.3], fov 42 (facing -1) |
-| s09 Polaroid pickup | [.25,1.45,2.3], look [.4,1.3,-.4], fov 42 |
-| s10 selfie front | [.45,1.25,1.75], look [.55,1.6,-.4], fov 50 (lamp at top) |
-| s11 lamp from below (Polaroid reference) | [.55,1.45,-.25], look APT.ceilingLamp, fov 40 |
-| s12 side angle, aim at the lamp | [.75,1.3,2.7] → (f746) [.7,1.45,1.7], look [.7,1.62,-.4]→[.62,1.75,-.4], fov 48→42 (facing +1) |
-| s13 shrug | [.45,1.42,1.95], look [.35,1.22,-.4], fov 40 |
-| s14 street, bridge behind | [-4.6,1.35,6.6]→[-4.3,1.35,6.4], look [9,3.4,-.5], fov 46 |
-| s17 bank2 skip out | [-3.2,1.3,5.6], look [4,2.6,.6], fov 46 (door → [-1.6,0,3.4]) |
-| bridge establishing | [24,2.2,4], look [128,16,-25], fov 40 |
-| s19 arrest, inside | [1.9,1.4,2.8], look [.3,1.1,-3.0], fov 45 (`night`, `policeLights`) |
-| s19 arrest, from the lot | [-2.4,1.75,-11.6], look [.35,1.25,-3.3], fov 40 |
-| s20-s26 | World B cameras (`B_EXPORTS.md`), also in WorldPreview f1163-1785 |
+| `Campus.tsx` | Campus set (tower + pointed-arch doorway, wings, steps, plaza, road, trees, monument sign, sun + sky) |
+| `Lab.tsx` | Psychical research lab + door + hallway; `signLevel(frame, on, line)` neon flicker |
+| `propsCampusA.tsx` | `Limo`, `limoPose`, `LIMO_LEN`, `GiantCheck`, `giantCheckTex`, `Confetti`, `LampPost`, `LeafLitter`, `Ivy` |
+| `propsLabA.tsx` | `Spoon`, `Fork`, `BellJar`, `FuseBox`, `meterNeedle`, `Oscilloscope`, `ReelToReel`, `Gauge`, `VideoCam`, `PolaroidCam`, `MysticSparkles`, `Twinkle`, `Smoke`, `steelMat`, `glassMat` |
+| `paintLabA.ts` | Lab textures (Zener cards, boards, tiles, lockers, signs, posters) |
+| `toon.tsx`, `paint.ts`, `props.tsx`, `paintA.ts`, `propsA.tsx` | Shared toolkit (`M` + ink, `toon`, `glow`, `Spot`, `SkyDome`, `GlowSprite`, trees, ...) |
+| `anchors.ts`, `tint.ts` | Anchors and character tints for all sets (B values come from `anchorsB.ts`) |
+| `Preview.tsx`, `PreviewBSegsA.tsx` | `WorldPreview` (A + B shots at the real frames) |
+| `Study.tsx`, `PressRoom.tsx`, `Stage.tsx`, `fxB.tsx`, `anchorsB.ts`, `PreviewB.tsx` | World B (see `B_EXPORTS.md`) |
 
-## setTint
+## Set props
+**Campus.**
+- `confetti`: true means the burst starts at `EVENTS.confetti` (f96); pass a number to start at that frame.
+- `limo`: 0..1 pull-up progress, ease-out from `CAMPUS.limoFrom` to `limoTo`. The default 1 means parked; `false` hides it.
+- `limoDoor`: rear door on the camera side, 0..1.
+- To place your own copy, use `<GiantCheck p r scale>` (1.6×0.7 m, default `CAMPUS.checkMid`) or `<Limo>`.
 
-| Set | Variant | Colour |
+**Lab.**
+- `variant`:
+  - `normal`: warm day.
+  - `mystic`: dim purple, fog and sparkles.
+  - `strict`: cool and bright, with hazard tape at `LAB.tapeLine`, a NO TOUCHING easel and the camcorder tally on.
+  - `empty`: night, lit only by the desk lamp.
+- `signOn`: the frame the neon "PSYCHICAL / RESEARCH LAB" flickers on. Undefined means already on.
+- `fusePop`: the frame of the pop, with flash, sparks, smoke and the meter needle slamming.
+- `dome`: the bell jar, from 0 (up, out of shot) to 1 (down over the spoon).
+- `doorOpen` (0..1): the door swings inward.
+- `hallway`: set it when the camera is in the corridor (normal lighting instead of the HDR blaze).
+- `heroSpoon` and `spoonBend` control the table spoon.
+- `<Spoon p r scale bend up sparkle>`: the origin is the neck. The handle points -X and the bowl +X. `bend` 0..1 folds the neck up to 70°.
+
+## Anchors (metres; y = floor unless noted). Full docs are in `anchors.ts`.
+**CAMPUS.**
+- steps [0,1,−6] (landing y 1)
+- giver [−.72,1,−6.35], receiver [.72,1,−6.35]
+- limoFrom [17,−.12,1.3] → limoTo [.8,−.12,1.3]; limoDoor [1.95,−.12,2.65]
+- checkMid [0,2.1,−6.2]; arch [0,2.9,−7]; sign [−5.2,.55,−2]; plaza [0,0,−2.4]
+
+**LAB** (the room spans x −3.6..3.6, z −3.5..4.6; the hallway is at z ≈ −6):
+- Door: door [−2.6,0,−3.2], doorInside [−2.35,0,−1.75], doorOutside [−2.6,0,−4.3]
+- Table: table [.3,.78,0], spoon [.32,.78,.2], fuseBox [.78,.78,−.06]
+- Subject: subjectSeat [.3,0,−.66] (seat .46), subjectStand [.82,0,−.66]
+- Scientists: scientist1 [−.85,0,−1.05], scientist2 [1.55,0,−1.05]
+- Professor and teens: profStand [.3,0,1.35], teen1 [−.25,0,1.25], teen2 [.85,0,1.25], domeStand [−.75,0,.55]
+- Desk area: deskStand [−2.15,0,1.0], bin [−2.98,0,−.05]
+- Hallway: hallStand1 [−2.95,0,−4.6], hallStand2 [−2.2,0,−4.65]
+- Camcorder: videoCam [1.75,0,1.15]
+
+**World B** (`STUDY`, `PRESS`, `STAGE`, …): see `B_EXPORTS.md`.
+
+## Tints (`setTint(set, variant)`)
+- **campus**: day `#fff1dc`, arch `#f6e2c8`
+- **lab**: normal `#fff0dc`, mystic `#d8b4ff`, strict `#eef5ff`, empty `#f2c08a`, backlit `#a89a8c`, hallway `#f6efdc`
+- **study**: default/reveal/desk
+- **press**: default (`pressTint(frame, flashes)`)
+- **stage**: dark/spot/lit/audience (`stageTint(frame, spot, marquee)`)
+
+## Recommended cameras — World A (pos → look, fov; `a→b` = move over the shot)
+| Shot | Set props | Camera |
 |---|---|---|
-| apartment | day (default) | #fff0dc |
-| apartment | kitchen | #fff3e0 |
-| apartment | mirror | #fff6e6 |
-| apartment | night | #ffd6a6 |
-| apartment | police | #c9bde6 (or `aptPoliceTint(frame)` to strobe in sync) |
-| apartment | outside | #b9b4e0 |
-| bank | bank1 (default) | #fff5e6 |
-| bank | bank2 | #f5f6ff |
-| bank | cctv | #f2f2ea |
-| bankStreet | bank1 / bank2 | #fff3dc |
-| police | normal (default) | #f0e2c6 |
-| police | spotlight | #ffe2b0 |
-| police | tv | #d3def5 |
-| office | default | #ffe3c0 |
+| s01 limo arrives (f0-56) | `Campus limo=clamp((f−6)/34) limoDoor=clamp((f−40)/8)` | [−7.6,1.4,16.4]→[−7.0,1.35,15.4] → [1.9,3.5,−3.0], fov 42 |
+| s02 check handover (56-110) | `Campus confetti` + `GiantCheck p=[0,2.05,−6.1]` | low on the steps [.15,.62,.4]→[.15,.64,−.1] → [0,2.35,−6.6], fov 38 |
+| s04 lab intro (180-252) | `Lab normal signOn=186` | [.45,1.3,4.35]→[.45,1.28,3.9] → [.5,1.45,−3], fov 52 |
+| s05 door, low angle (252-300) | `doorOpen=smooth((f−254)/14)` | [−2.15,.28,.4] → [−2.6,1.3,−3.5], fov 52 |
+| s06 / s07 teens | normal | doorInside+[.2,1.5,1.45] → doorInside+[0,1.45,0], fov 36 / doorInside+[.95,1.52,1.25] → +[.75,1.48,−.2], fov 36 |
+| s08 powers (360-450) | `mystic` (from 375) | [.3,1.3,4.3]→[.3,1.28,3.7] → [.3,1.25,.6], fov 46 |
+| s09 spoon test | mystic, `heroSpoon={false}` | [.5,1.58,2.35]→[.45,1.55,2.05] → [.3,1.0,−.5], fov 42 |
+| s10 macro spoon CU | `Spoon p=H=[.3,1.1,.32] r=[.55,0,0] scale 1.5 bend=smooth((f−525)/14)` | H+[−.04,.03,.62] → H+[−.04,−.01,0], fov 38 |
+| s11 fuse | `fusePop=590` | [1.1,1.3,1.55] → [.95,.95,−.2], fov 40 |
+| s13 | normal | [.35,1.45,2.7]→[.35,1.45,2.4] → [.35,1.4,−1], fov 40 |
+| s15 hallway wink | `hallway doorOpen=.85` | [−1.15,1.45,−5.8]→[−1.3,1.45,−5.75] → [−2.6,1.3,−3.6], fov 50 |
+| s20 letter in the bin | normal | [−.7,1.45,3.4] → [−2.6,1.0,.35], fov 48 |
+| s21 strict + dome | `strict dome=smooth((f−1219)/25)` | [2.35,1.55,3.1] → [.3,.95,−.3], fov 44 |
+| s22 fizzle | `strict dome=1` | [.3,1.12,1.75]→[.3,1.1,1.5] → [.3,1.0,−.5], fov 40 |
+| s28 empty lab | `empty` (bent spoon in hand at deskStand+[.25,1.45,.3]) | [−.85,1.45,3.05] → [−2.45,1.2,.85], fov 44 |
 
-## Caveats
-
-**Shadows and lighting**
-- One shadow light per set:
-  - Apartment `day`: sun through the blinds.
-  - Apartment `night`: the lamp (point light).
-  - Bank: sun through the front glass.
-  - Street: the sun, ±22 m around the bank.
-- The vista (bridge, river, hills) never casts shadows.
-
-**Character cards**
-- Cards are Y-axis billboards. The CCTV POV pitches down about 38°, so the card looks slightly foreshortened.
-- The low-angle shot uses an off-axis camera. With an on-axis camera, his head hides the CCTV.
-
-**Framing**
-- In the s19 inside shot the lamp bowl crowds the top of the frame. Lower the look point, or raise the camera above the lamp, if needed.
-- The bank's left plant sits in the s15 foreground. It is intentional depth.
-
-**Street**
-- The bridge sits about 130 m away, and the hills up to about 370 m. Keep the camera far plane at 400 m or more.
-- `walkFrom` is EAST of the bank. He struts toward a camera that looks east, with the bridge behind him.
-
-**Naming**
-- `propsA` has its own kitchen `LemonHalf`. `index.ts` exports World B's `Lemon` and `LemonHalf` as the hero lemons.
+World B cameras (s16-s18, s23-s27, s30-s33) are listed in `B_EXPORTS.md`. They are also wired into `WorldPreview` at the real frames.

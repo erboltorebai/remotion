@@ -14,3 +14,26 @@ export type { Anchors } from "./anchors";
 export { setTint } from "./tint";
 export type { SetName } from "./tint";
 export { GlowSprite } from "./props";
+// World B (see B_EXPORTS.md)
+export { Study, SwivelChair, Typewriter } from "./Study";
+export type { StudyProps, SwivelChairProps, TypewriterProps } from "./Study";
+export { PressRoom, flashSpot } from "./PressRoom";
+export type { PressRoomProps } from "./PressRoom";
+export { Stage, spotK, washK } from "./Stage";
+export type { StageProps } from "./Stage";
+export { LightCone, Haze, FlashBurst, flashEnv, flashSum } from "./fxB";
+export {
+  STUDY,
+  PRESS,
+  STAGE,
+  PRESS_REPORTERS,
+  PRESS_CHAIRS,
+  FLASH_SPOTS,
+  STUDY_SEAT_Y,
+  STUDY_DESK_Y,
+  PRESS_SEAT_Y,
+  PRESS_TABLE_Y,
+  B_TINTS,
+  pressTint,
+  stageTint,
+} from "./anchorsB";

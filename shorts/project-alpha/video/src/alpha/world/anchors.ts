@@ -88,7 +88,8 @@ export const LAB_DIMS = {
  * - deskStand:    professor standing beside the desk (s20 letter toss / s28 lesson), faces +Z. The bin is behind him.
  * - bin:          waste-paper bin floor centre (rim y=0.41, radius 0.16).
  * - sign:         centre of the neon "PSYCHICAL RESEARCH LAB" sign (2.75 x 0.82 m) on the back wall.
- * - hallStand1/2: Steve / Mike in the hallway right outside the door (s15), face +Z... the hallway camera looks -Z... see README.
+ * - hallStand1/2: Steve / Mike in the hallway just outside the door (s15), facing the door (+Z). The s15 camera stands
+ *                behind them further down the hallway and looks +Z at the door, so they read from behind / 3/4.
  * - videoCam:     floor point of the 70s video camera tripod (info). deskLamp: lamp bulb (info).
  * - window/blackboard: centres (info). tapeLine: strict floor tape line (z). noTouchSign: easel sign floor point.
  */
@@ -109,15 +110,29 @@ export const LAB: Anchors = {
   teen2: [0.85, 0, 1.25],
   domeStand: [-0.75, 0, 0.55],
   desk: [-3.2, 0.76, 1.1],
-  deskStand: [-2.3, 0, 1.15],
-  bin: [-3.1, 0, -0.25],
+  deskStand: [-2.15, 0, 1.0],
+  bin: [-2.98, 0, -0.05],
   sign: [0.62, 2.48, -3.45],
   hallStand1: [-2.95, 0, -4.6],
   hallStand2: [-2.2, 0, -4.65],
   videoCam: [1.75, 0, 1.15],
-  deskLamp: [-3.1, 1.17, 1.52],
+  deskLamp: [-2.85, 1.23, 1.47],
   window: [-3.6, 1.65, 1.1],
   blackboard: [3.6, 1.55, 0.3],
   tapeLine: [0.3, 0, 0.92],
   noTouchSign: [-1.35, 0, 0.75],
 };
+
+// World B anchors (Study, PressRoom, Stage) live in anchorsB.ts; re-exported here so one import covers all sets.
+export {
+  STUDY,
+  PRESS,
+  STAGE,
+  PRESS_REPORTERS,
+  PRESS_CHAIRS,
+  FLASH_SPOTS,
+  STUDY_SEAT_Y,
+  STUDY_DESK_Y,
+  PRESS_SEAT_Y,
+  PRESS_TABLE_Y,
+} from "./anchorsB";

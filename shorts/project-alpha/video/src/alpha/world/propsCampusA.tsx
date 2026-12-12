@@ -255,11 +255,16 @@ export const giantCheckTex = () =>
       c.fillRect(170, 196, 800, 3);
       // words line + amount box
       c.fillStyle = "#16162a";
-      c.font = `italic bold 30px ${SERIF}`;
+      let wp = 30;
+      c.font = `italic bold ${wp}px ${SERIF}`;
+      while (c.measureText("Five Hundred Thousand and 00/100").width > 470) {
+        wp -= 1;
+        c.font = `italic bold ${wp}px ${SERIF}`;
+      }
       c.fillText("Five Hundred Thousand and 00/100", 56, 250);
       c.fillStyle = "#1a3a2a";
       c.font = `bold 22px ${FONT}`;
-      c.fillText("DOLLARS", 545, 252);
+      c.fillText("DOLLARS", 538, 252);
       c.fillRect(56, 276, 590, 3);
       c.fillStyle = "#ffffff";
       c.fillRect(668, 214, 314, 92);
@@ -342,7 +347,7 @@ const groundAt = (x: number, z: number) => {
  * Deterministic confetti burst from two cannons beside the landing + a shower falling over the steps.
  * t = frames since the burst. Flakes land and stay on the steps / plaza.
  */
-export const Confetti: React.FC<{ t: number; count?: number }> = ({ t, count = 420 }) => {
+export const Confetti: React.FC<{ t: number; count?: number }> = ({ t, count = 600 }) => {
   const flakes = useMemo(() => {
     const r = mulberry32(1979);
     const out: Flake[] = [];
@@ -352,18 +357,18 @@ export const Confetti: React.FC<{ t: number; count?: number }> = ({ t, count = 4
       let v0: V3;
       if (kind < 2) {
         const sx = kind === 0 ? -1 : 1;
-        p0 = [sx * 2.6, 1.6, -6.3];
-        const sp = 0.16 + r() * 0.14;
-        const ang = 0.9 + r() * 0.55;
-        v0 = [-sx * Math.cos(ang) * sp * (0.4 + r() * 0.8), Math.sin(ang) * sp, (r() - 0.25) * 0.12];
+        p0 = [sx * 2.5, 1.7, -6.3];
+        const sp = 0.17 + r() * 0.15;
+        const ang = 0.95 + r() * 0.5;
+        v0 = [-sx * Math.cos(ang) * sp * (0.6 + r() * 0.9), Math.sin(ang) * sp, (r() - 0.2) * 0.1];
       } else {
-        p0 = [(r() - 0.5) * 6, 4.5 + r() * 2.5, -6.6 + r() * 4.8];
+        p0 = [(r() - 0.5) * 5.5, 3.6 + r() * 2.2, -6.5 + r() * 4.5];
         v0 = [(r() - 0.5) * 0.03, -0.01 - r() * 0.02, (r() - 0.5) * 0.03];
       }
       out.push({
         p0,
         v0,
-        delay: kind < 2 ? r() * 6 : r() * 18,
+        delay: kind < 2 ? r() * 5 : r() * 8,
         ph: r() * Math.PI * 2,
         spin: [0.1 + r() * 0.25, 0.05 + r() * 0.2, 0.1 + r() * 0.3],
         col: Math.floor(r() * CONFETTI_COLS.length),
@@ -373,7 +378,7 @@ export const Confetti: React.FC<{ t: number; count?: number }> = ({ t, count = 4
     return out;
   }, [count]);
   const mesh = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.055, 0.035);
+    const g = new THREE.PlaneGeometry(0.09, 0.06);
     const m = new THREE.MeshToonMaterial({ side: THREE.DoubleSide, gradientMap: gradientMap() });
     const im = new THREE.InstancedMesh(g, m, count);
     const col = new THREE.Color();
