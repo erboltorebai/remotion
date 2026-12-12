@@ -24,7 +24,7 @@ export const EndCard: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          top: 330,
+          top: 230,
           left: 80,
           right: 80,
           textAlign: "center",
@@ -46,7 +46,7 @@ export const EndCard: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          top: 700,
+          top: 480,
           left: 80,
           right: 80,
           textAlign: "center",

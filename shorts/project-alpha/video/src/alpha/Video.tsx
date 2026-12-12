@@ -189,8 +189,8 @@ const shot08 = (f: number): ShotRender => {
       { char: "mike", pose: abs >= EVENTS.powers - 4 ? "mystic" : "stand", expr: "mysterious", position: LAB.teen2, frame: abs - (EVENTS.powers - 4), facing: 0, glow: g },
     ],
     cam: [
-      { f: 0, pos: [0.3, 1.3, 4.3], look: [0.3, 1.25, 0.6], fov: 46 },
-      { f: 90, pos: [0.3, 1.28, 3.5], look: [0.3, 1.3, 0.6], fov: 46 },
+      { f: 0, pos: [0.3, 1.32, 5.6], look: [0.3, 1.25, 1.25], fov: 44 },
+      { f: 90, pos: [0.3, 1.3, 4.9], look: [0.3, 1.28, 1.25], fov: 44 },
     ],
     kicks: [EVENTS.powers - 360],
     tint: mystic ? T_MYSTIC : T_LAB,
@@ -204,8 +204,8 @@ const shot09 = (f: number): ShotRender => {
   return {
     scene: <LabSet f={abs} heroSpoon={false} />,
     cast: [
-      { char: "professor", pose: "leanIn", expr: "stunned", position: LAB.scientist1, frame: abs, facing: 1 },
-      { char: "scientist", pose: "leanIn", expr: "stunned", position: LAB.scientist2, frame: abs, facing: -1 },
+      { char: "professor", pose: "leanIn", expr: "stunned", position: [-0.38, 0, -1.05], frame: abs, facing: 1 },
+      { char: "scientist", pose: "leanIn", expr: "stunned", position: [0.98, 0, -1.05], frame: abs, facing: -1 },
       { char: "steve", pose: "stareSpoon", expr: "mysterious", position: LAB.subjectSeat, frame: abs, facing: 0, seatHeight: SEAT, tableHeight: 0.78, carry: "spoon", bend: 0 },
     ],
     cam: [
@@ -230,8 +230,8 @@ const shot10 = (f: number): ShotRender => {
     ),
     cast: [],
     cam: [
-      { f: 0, pos: add(held, [-0.04, 0.03, 0.62]), look: add(held, [-0.04, -0.01, 0]), fov: 38 },
-      { f: 57, pos: add(held, [-0.04, 0.02, 0.5]), look: add(held, [-0.04, -0.02, 0]), fov: 38 },
+      { f: 0, pos: add(held, [0.0, 0.06, 0.95]), look: add(held, [0.0, -0.08, 0]), fov: 38 },
+      { f: 57, pos: add(held, [0.0, 0.05, 0.82]), look: add(held, [0.0, -0.09, 0]), fov: 38 },
     ],
     kicks: [EVENTS.spoonBend + 10 - 515],
     creep: 0,
@@ -247,8 +247,8 @@ const shot11 = (f: number): ShotRender => {
     scene: <LabSet f={abs} fusePop={EVENTS.fusePop} />,
     cast: [{ char: "mike", pose: "handsOver", expr: abs >= EVENTS.fusePop ? "smirk" : "mysterious", position: LAB.subjectStand, frame: abs, facing: 0, glow: abs < EVENTS.fusePop ? 0.5 + 0.3 * Math.sin(abs * 0.5) : clamp01(1 - (abs - EVENTS.fusePop) / 12) }],
     cam: [
-      { f: 0, pos: [1.1, 1.3, 1.75], look: [0.95, 1.0, -0.4], fov: 40 },
-      { f: 60, pos: [1.1, 1.28, 1.45], look: [0.95, 1.0, -0.4], fov: 40 },
+      { f: 0, pos: [1.0, 1.45, 2.5], look: [0.85, 1.12, -0.5], fov: 44 },
+      { f: 60, pos: [1.0, 1.42, 2.15], look: [0.85, 1.12, -0.5], fov: 44 },
     ],
     kicks: [EVENTS.fusePop - 572],
     tint: T_LAB,
@@ -263,12 +263,12 @@ const shot13 = (f: number): ShotRender => {
   return {
     scene: <LabSet f={abs} fusePop={EVENTS.fusePop} />,
     cast: [
-      { char: "professor", pose: st ? "stunned" : "leanIn", expr: st ? "stunned" : "smile", position: add(LAB.scientist1, [0.25, 0, 0.6]), frame: abs - EVENTS.stunned, facing: 0, carry: st ? "clipboard" : null, res: 2.5 },
-      { char: "scientist", pose: st ? "stunned" : "leanIn", expr: st ? "stunned" : "smile", position: add(LAB.scientist2, [-0.35, 0, 0.6]), frame: abs - EVENTS.stunned - 2, facing: 0, carry: st ? "clipboard" : null, res: 2.5 },
+      { char: "professor", pose: st ? "stunned" : "leanIn", expr: st ? "stunned" : "smile", position: [-0.05, 0, -0.5], frame: abs - EVENTS.stunned, facing: 0, carry: st ? "clipboard" : null, res: 2.5 },
+      { char: "scientist", pose: st ? "stunned" : "leanIn", expr: st ? "stunned" : "smile", position: [0.78, 0, -0.5], frame: abs - EVENTS.stunned - 2, facing: 0, carry: st ? "clipboard" : null, res: 2.5 },
     ],
     cam: [
-      { f: 0, pos: [0.35, 1.45, 2.9], look: [0.35, 1.4, -1.0], fov: 40 },
-      { f: 60, pos: [0.35, 1.45, 2.55], look: [0.35, 1.42, -1.0], fov: 40 },
+      { f: 0, pos: [0.36, 1.45, 3.3], look: [0.36, 1.32, -0.5], fov: 40 },
+      { f: 60, pos: [0.36, 1.45, 2.95], look: [0.36, 1.34, -0.5], fov: 40 },
     ],
     kicks: [EVENTS.stunned - 716],
     tint: T_LAB,
@@ -282,13 +282,13 @@ const shot15 = (f: number): ShotRender => {
   return {
     scene: <LabSet f={abs} hallway doorOpen={0.85} />,
     cast: [
-      { char: "mike", pose: abs < 872 ? "coolWalk" : "stand", expr: "smirk", position: lerp3(add(LAB.hallStand2, [0.1, 0, 0.6]), LAB.hallStand2, walk), frame: abs - 852, facing: 0 },
-      { char: "steve", pose: abs >= EVENTS.wink - 2 ? "wink" : abs < 872 ? "coolWalk" : "stand", expr: abs >= EVENTS.wink ? "wink" : "smirk", position: lerp3(add(LAB.hallStand1, [0.1, 0, 0.6]), LAB.hallStand1, walk), frame: abs >= EVENTS.wink - 2 ? abs - (EVENTS.wink - 2) : abs - 852, facing: 0, res: 2.5 },
+      { char: "mike", pose: abs < 872 ? "coolWalk" : "stand", expr: "smirk", position: lerp3([-2.75, 0, -4.15], [-2.3, 0, -5.0], walk), frame: abs - 852, facing: 0 },
+      { char: "steve", pose: abs >= EVENTS.wink - 2 ? "wink" : abs < 872 ? "coolWalk" : "stand", expr: abs >= EVENTS.wink ? "wink" : "smirk", position: lerp3([-2.6, 0, -3.8], [-2.2, 0, -4.25], walk), frame: abs >= EVENTS.wink - 2 ? abs - (EVENTS.wink - 2) : abs - 852, facing: 0, res: 2.5 },
     ],
     cam: [
-      { f: 0, pos: [-1.15, 1.45, -5.8], look: [-2.6, 1.3, -3.6], fov: 50 },
-      { f: 28, pos: [-1.3, 1.45, -5.75], look: [-2.6, 1.32, -3.6], fov: 50 },
-      { f: 48, pos: [-1.75, 1.48, -5.35], look: [-2.85, 1.45, -4.0], fov: 46 },
+      { f: 0, pos: [0.4, 1.5, -4.6], look: [-2.3, 1.3, -4.6], fov: 44 },
+      { f: 28, pos: [0.1, 1.5, -4.6], look: [-2.3, 1.32, -4.6], fov: 44 },
+      { f: 48, pos: [-0.25, 1.5, -4.5], look: [-2.3, 1.36, -4.5], fov: 48 },
     ],
     tint: T_HALL,
   };
@@ -315,11 +315,11 @@ const shot21 = (f: number): ShotRender => {
     scene: <LabSet f={abs} variant="strict" dome={smooth((abs - 1219) / 25)} />,
     cast: [
       { char: "steve", pose: "sitListen", expr: abs >= EVENTS.domeDown ? "stunned" : "smirk", position: LAB.subjectSeat, frame: abs, facing: 0, seatHeight: SEAT },
-      { char: "professor", pose: abs >= 1219 && abs < EVENTS.domeDown + 4 ? "lowerDome" : abs >= EVENTS.domeDown + 4 ? "sternArms" : "stand", expr: "stern", position: LAB.domeStand, frame: abs >= EVENTS.domeDown + 4 ? abs - EVENTS.domeDown - 4 : abs - 1219, facing: 1 },
+      { char: "professor", pose: abs >= 1219 && abs < EVENTS.domeDown + 4 ? "lowerDome" : abs >= EVENTS.domeDown + 4 ? "sternArms" : "stand", expr: "stern", position: [-0.2, 0, 0.62], frame: abs >= EVENTS.domeDown + 4 ? abs - EVENTS.domeDown - 4 : abs - 1219, facing: 1 },
     ],
     cam: [
-      { f: 0, pos: [2.35, 1.55, 3.1], look: [0.3, 0.95, -0.3], fov: 44 },
-      { f: 64, pos: [2.1, 1.5, 2.7], look: [0.3, 0.95, -0.3], fov: 44 },
+      { f: 0, pos: [1.25, 1.5, 3.3], look: [0.1, 1.0, -0.2], fov: 44 },
+      { f: 64, pos: [1.15, 1.46, 3.0], look: [0.1, 1.0, -0.2], fov: 44 },
     ],
     kicks: [EVENTS.domeDown - 1206],
     tint: T_STRICT,
@@ -391,8 +391,8 @@ const shot17 = (f: number): ShotRender => {
     scene: <Study frame={abs} />,
     cast: [{ char: "randi", pose: "cardFlick", expr: "smirk", position: STUDY.chair, frame: abs - (EVENTS.card - 12), facing: 0, seatHeight: STUDY_SEAT_Y, res: 3 }],
     cam: [
-      { f: 0, pos: [-0.1, 1.28, 0.05], look: [-0.42, 1.14, -1.2], fov: 36 },
-      { f: 50, pos: [-0.12, 1.27, -0.15], look: [-0.42, 1.14, -1.2], fov: 36 },
+      { f: 0, pos: [-0.2, 1.32, 0.85], look: [-0.47, 1.18, -1.25], fov: 36 },
+      { f: 50, pos: [-0.22, 1.3, 0.6], look: [-0.47, 1.18, -1.25], fov: 36 },
     ],
     tint: T_STUDY,
     bloom: 0.65,
