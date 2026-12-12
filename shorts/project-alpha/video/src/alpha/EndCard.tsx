@@ -41,7 +41,7 @@ export const EndCard: React.FC = () => {
           translate: `0px ${(1 - a) * 40}px`,
         }}
       >
-        Don't be the lemon guy. 🍋
+        Anyone can be fooled. 🥄
       </div>
       <div
         style={{

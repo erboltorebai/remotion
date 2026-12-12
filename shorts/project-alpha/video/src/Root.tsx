@@ -1,5 +1,6 @@
 import { Composition, Folder } from "remotion";
 import { CharsPreview } from "./alpha/chars/Preview";
+import { InsertsPreview } from "./alpha/InsertsPreview";
 import { TOTAL_FRAMES } from "./alpha/timing";
 import { AlphaVideo } from "./alpha/Video";
 import { WorldPreview } from "./alpha/world/Preview";
@@ -27,6 +28,14 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={{ music: false }}
       />
       <Folder name="Previews">
+        <Composition
+          id="InsertsPreview"
+          component={InsertsPreview}
+          durationInFrames={600}
+          fps={30}
+          width={1080}
+          height={1920}
+        />
         <Composition
           id="WorldPreview"
           component={WorldPreview}
