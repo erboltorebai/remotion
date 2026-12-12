@@ -100,7 +100,7 @@ const shot02 = (f: number): ShotRender => {
   const y = CAMPUS.giver[1];
   const z = CAMPUS.giver[2];
   return {
-    scene: <Campus frame={abs} confetti />,
+    scene: <Campus frame={abs} confetti limo={false} />,
     cast: [
       { char: "millionaire", pose: "presentCheck", expr: "smile", position: [-0.54, y, z], frame: abs - 62, facing: 0, carry: "checkLeft" },
       { char: "professor", pose: "presentCheck", expr: abs >= EVENTS.confetti ? "laugh" : "smile", position: [0.54, y, z], frame: abs - 62, facing: 0, carry: "checkRight" },
