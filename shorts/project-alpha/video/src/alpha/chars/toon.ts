@@ -879,15 +879,14 @@ const drawHead = (a: HeadArgs) => {
     const circ: [number, number, number][] = [[off, -0.28 * H, 0.5 * W]];
     for (const k of [-1, 1]) {
       const kx = k === s && at > 0.3 ? 0.78 : 1;
-      circ.push([k * 0.53 * W * kx + off, -0.16 * H, 0.15 * W]);
-      circ.push([k * 0.56 * W * kx + off, 0.06 * H, 0.13 * W]);
+      circ.push([k * 0.5 * W * kx + off, -0.16 * H, (long ? 0.15 : 0.17) * W]);
+      circ.push([k * (long ? 0.56 : 0.5) * W * kx + off, (long ? 0.06 : 0.0) * H, 0.13 * W]);
       if (long) {
         circ.push([k * 0.6 * W * kx + off, 0.28 * H, 0.13 * W]);
         circ.push([k * 0.56 * W * kx + off, 0.46 * H, 0.12 * W]);
         circ.push([k * 0.72 * W * kx + off, 0.52 * H, 0.1 * W]); // flipped-out ends
       } else {
-        circ.push([k * 0.52 * W * kx + off, 0.2 * H, 0.1 * W]);
-        circ.push([k * 0.6 * W * kx + off, 0.24 * H, 0.07 * W]);
+        circ.push([k * 0.55 * W * kx + off, 0.1 * H, 0.08 * W]); // short flick at the jaw
       }
     }
     pen.blob(circ, hair, { shade: hairSh, sh: W * 0.045, ink });
@@ -1217,12 +1216,12 @@ const drawHead = (a: HeadArgs) => {
         const far = cx0 * s > 0 && at > 0.3 ? 1 - 0.35 * at : 1;
         const rx = (full ? 0.47 : 0.45) * W * far;
         const y0 = full ? 0.0 : 0.08;
-        const depth = (full ? 0.5 : 0.44) * H + jy;
-        const rr = (full ? 0.1 + 0.07 * Math.sin(an) : 0.06 + 0.035 * Math.sin(an)) * W;
+        const depth = (full ? 0.43 : 0.44) * H + jy;
+        const rr = (full ? 0.09 + 0.055 * Math.sin(an) : 0.06 + 0.035 * Math.sin(an)) * W;
         circ.push([bx + cx0 * rx, y0 * H + Math.sin(an) * depth + faceDy * 0.4, rr]);
       }
       circ.push([fx * 0.8, (full ? 0.4 : 0.38) * H + jy * 0.8 + faceDy * 0.4, (full ? 0.22 : 0.15) * W]);
-      if (full) circ.push([fx * 0.85, 0.56 * H + jy + faceDy * 0.4, 0.17 * W]);
+      if (full) circ.push([fx * 0.85, 0.5 * H + jy + faceDy * 0.4, 0.14 * W]);
     }
     pen.blob(circ, bc, { shade: shadeOf(bc, 0.9), sh: W * 0.035, ink: ink * 0.9 });
     // a few soft strands
@@ -1768,10 +1767,10 @@ const drawEye = (
     }
     case "flat": {
       // deadpan: heavy flat lids over the top half, pupils dead ahead, faint bags
-      const R = r * 1.08;
-      pen.dot(cx, cy + 0.2 * r, R);
-      if (shine) pen.dot(cx - 0.32 * R, cy + 0.12 * r, 0.22 * R, "#ffffff");
-      const ly = y + 0.02 * r;
+      const R = r * 1.1;
+      pen.dot(cx, cy + 0.12 * r, R);
+      if (shine) pen.dot(cx - 0.3 * R, cy + 0.32 * r, 0.24 * R, "#ffffff");
+      const ly = y - 0.32 * r;
       ctx.fillStyle = skin;
       ctx.fill(poly([[x - 1.8 * r, ly - 2.6 * r], [x + 1.8 * r, ly - 2.6 * r], [x + 1.8 * r, ly], [x - 1.8 * r, ly]]));
       pen.line([[x - 1.5 * r, ly], [x + 1.5 * r, ly]], 0.56 * r);
@@ -2500,11 +2499,10 @@ const drawFrontHair = (a: HeadArgs, fx: number) => {
       pen.quad([x + dir * 0.0 * W, -0.25 * H], [x + dir * 0.07 * W, -0.16 * H], [x + dir * 0.04 * W, -0.06 * H], 1.8, rgba(INK, 0.3));
     };
     if (at < 0.25) {
-      tuft(-0.5 * W, -1, 1);
-      tuft(0.5 * W, 1, 1);
+      tuft(-0.47 * W, -1, 0.8);
+      tuft(0.47 * W, 1, 0.8);
     } else {
-      tuft(-s * (0.47 - 0.04 * at) * W, -s, 1.25);
-      tuft(s * 0.47 * W, s, 0.72);
+      tuft(-s * (0.45 - 0.04 * at) * W, -s, 0.95);
     }
   } else if (ch === "reporter") {
     // 1983 fedora with a PRESS card in the band

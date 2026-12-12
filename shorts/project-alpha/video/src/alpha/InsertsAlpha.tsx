@@ -210,7 +210,7 @@ export const LabReport: React.FC<{ frame: number; duration: number; stampAt: num
   const years = [1979, 1980, 1981, 1982];
   const yi = Math.min(3, Math.floor(clamp01(frame / (duration - 10)) * 4));
   const flip = (frame / ((duration - 10) / 4)) % 1;
-  const stamps = STAMP_ROWS.map((_, i) => stampAt + i * 13);
+  const stamps = STAMP_ROWS.map((_, i) => stampAt + i * 15);
   const lastStamp = [...stamps].reverse().find((s) => frame >= s) ?? -99;
   const [sx, sy] = shake(frame, lastStamp, 12);
   return (

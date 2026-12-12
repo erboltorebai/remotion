@@ -191,7 +191,7 @@ export const Spoon: React.FC<{
       <mesh geometry={g} material={steelMat(tint)} castShadow receiveShadow={false}>
         {ink ? <mesh geometry={g} material={inkMat(ink)} /> : null}
       </mesh>
-      {sparkle > 0 ? <Twinkle p={[0.004, 0.006, 0]} size={0.12 * sparkle} spin={sparkleSpin} /> : null}
+      {sparkle > 0 ? <Twinkle p={[0.004, 0.008, 0.01]} size={0.022 * sparkle} spin={sparkleSpin} /> : null}
     </group>
   );
 };
@@ -509,7 +509,7 @@ export const FuseBox: React.FC<{ p: V3; rotY?: number; frame: number; pop?: numb
         <>
           <GlowSprite p={[0, y0 + 0.11, 0]} size={1.6 * flash + 0.2} color="#fff6e0" opacity={Math.min(1, flash * 1.4)} />
           <GlowSprite p={[0, y0 + 0.11, 0]} size={0.5} color="#bfe8ff" opacity={flash} />
-          <pointLight position={[0, y0 + 0.14, 0.05]} color="#fff2d8" intensity={14 * flash} distance={4} decay={1.6} />
+          <pointLight position={[0, y0 + 0.14, 0.05]} color="#fff2d8" intensity={9 * flash * flash} distance={3} decay={1.8} />
         </>
       ) : null}
       {blown && t < 12

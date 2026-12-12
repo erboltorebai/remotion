@@ -70,7 +70,7 @@ const A_SEGS: Seg[] = [
       const prog = clamp01((f - EVENTS.limo) / 34);
       return (
         <>
-          <Cam pos={mix3([-6.2, 1.15, 10.5], [-5.6, 1.1, 9.6], smooth(t))} look={[0.6, 3.6, -3.0]} fov={44} />
+          <Cam pos={mix3([-9.4, 1.4, 17.0], [-8.8, 1.35, 16.0], smooth(t))} look={[0.4, 3.9, -4.0]} fov={42} />
           <Campus frame={f} limo={prog} limoDoor={clamp01((f - 40) / 8)} />
           {f >= 44 ? <Stand p={CAMPUS.limoDoor} c={RICH} h={1.72} /> : null}
         </>
@@ -83,7 +83,7 @@ const A_SEGS: Seg[] = [
     label: "s02 check on the steps (low, arch behind), confetti f96",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([0, 1.3, -1.6], [0, 1.32, -2.1], smooth(t))} look={[0, 2.35, -6.6]} fov={46} />
+        <Cam pos={mix3([0.15, 0.62, 0.4], [0.15, 0.64, -0.1], smooth(t))} look={[0, 2.55, -6.6]} fov={46} />
         <Campus frame={f} confetti />
         <Stand p={CAMPUS.giver} c={RICH} h={1.72} />
         <Stand p={CAMPUS.receiver} c={PROF} />
@@ -110,7 +110,7 @@ const A_SEGS: Seg[] = [
     label: "s04 lab wide: sign flickers on f186, proud professor",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([0.45, 1.55, 4.35], [0.45, 1.5, 3.9], smooth(t))} look={[0.5, 1.5, -3.0]} fov={54} />
+        <Cam pos={mix3([0.45, 1.3, 4.35], [0.45, 1.28, 3.9], smooth(t))} look={[0.5, 1.45, -3.0]} fov={52} />
         <Lab frame={f} variant="normal" signOn={EVENTS.signOn} />
         <Stand p={LAB.profStand} c={PROF} />
       </>
@@ -180,7 +180,7 @@ const A_SEGS: Seg[] = [
     label: "s09 test table: Steve seated, scientists lean in",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([0.45, 1.28, 2.45], [0.4, 1.24, 2.15], smooth(t))} look={[0.3, 1.02, -0.6]} fov={42} />
+        <Cam pos={mix3([0.5, 1.58, 2.35], [0.45, 1.55, 2.05], smooth(t))} look={[0.3, 1.0, -0.5]} fov={42} />
         <Lab frame={f} variant="normal" heroSpoon={false} />
         <Stand p={LAB.subjectSeat} c={STEVE} h={1.74} seat={SEAT} />
         <Stand p={LAB.scientist1} c={PROF} />
@@ -194,12 +194,12 @@ const A_SEGS: Seg[] = [
     label: "s10 macro spoon: Spoon prop bends at f525",
     render: (f) => {
       const b = smooth((f - EVENTS.spoonBend) / 14);
-      const held: V3 = [0.3, 1.02, 0.32];
+      const held: V3 = [0.3, 1.1, 0.32];
       return (
         <>
-          <Cam pos={add(held, [0.02, 0.06, 0.36])} look={add(held, [0.02, -0.02, 0])} fov={30} />
+          <Cam pos={add(held, [-0.04, 0.03, 0.62])} look={add(held, [-0.04, -0.01, 0])} fov={38} />
           <Lab frame={f} variant="normal" heroSpoon={false} />
-          <Spoon p={held} r={[0.25, 0.15, 0]} scale={1.5} bend={b} sparkle={f >= 528 && f < 552 ? Math.sin(((f - 528) / 24) * Math.PI) : 0} sparkleSpin={f * 0.05} />
+          <Spoon p={held} r={[0.55, 0, 0]} scale={1.5} bend={b} sparkle={f >= 528 && f < 552 ? Math.sin(((f - 528) / 24) * Math.PI) : 0} sparkleSpin={f * 0.05} />
         </>
       );
     },
@@ -210,7 +210,7 @@ const A_SEGS: Seg[] = [
     label: "s11 fuse box: POP f590, Mike handsOver at subjectStand",
     render: (f) => (
       <>
-        <Cam pos={[1.15, 1.22, 1.35]} look={[0.8, 0.98, -0.25]} fov={40} />
+        <Cam pos={[1.1, 1.3, 1.55]} look={[0.95, 0.95, -0.2]} fov={40} />
         <Lab frame={f} variant="normal" fusePop={EVENTS.fusePop} />
         <Stand p={LAB.subjectStand} c={MIKE} h={1.78} />
       </>
@@ -259,7 +259,7 @@ const A_SEGS: Seg[] = [
     label: "s15 hallway: teens step out, Steve winks f880",
     render: (f, t) => (
       <>
-        <Cam pos={mix3([0.9, 1.42, -5.45], [0.7, 1.42, -5.35], t)} look={[-2.6, 1.3, -4.35]} fov={46} />
+        <Cam pos={mix3([-1.15, 1.45, -5.8], [-1.3, 1.45, -5.75], t)} look={[-2.6, 1.3, -3.6]} fov={50} />
         <Lab frame={f} variant="normal" hallway doorOpen={0.85} />
         <Stand p={LAB.hallStand1} c={STEVE} h={1.74} />
         <Stand p={LAB.hallStand2} c={MIKE} h={1.78} />

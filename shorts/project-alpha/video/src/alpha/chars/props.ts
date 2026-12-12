@@ -876,8 +876,9 @@ const giantCheck = (pen: Pen, x: number, y: number, s: number, mode: number) => 
   if (mode === 2) c.translate(-W, 0);
   if (mode !== 0) {
     c.beginPath();
-    if (mode === 1) c.rect(-20, -H, W / 2 + 20, H * 2);
-    else c.rect(W / 2, -H, W / 2 + 20, H * 2);
+    // halves overlap by 3 px so the two cards meet without a gap
+    if (mode === 1) c.rect(-20, -H, W / 2 + 23, H * 2);
+    else c.rect(W / 2 - 3, -H, W / 2 + 23, H * 2);
     c.clip();
   }
   const paperC = "#eef7e6";
@@ -907,7 +908,7 @@ const giantCheck = (pen: Pen, x: number, y: number, s: number, mode: number) => 
   pen.line([[W - 200, -H / 2 + 120], [W - 44, -H / 2 + 120]], 2, rgba(ink, 0.7));
   pen.text("PAY TO THE", 40, -18, F(18, "normal"), ink, { align: "left" });
   pen.text("ORDER OF", 40, 4, F(18, "normal"), ink, { align: "left" });
-  pen.text("PSYCHIC RESEARCH", 160, -6, F(46), "#13263f", { align: "left" });
+  pen.text("PSYCHIC RESEARCH", 160, -6, F(40), "#13263f", { align: "left", maxW: W - 420 });
   pen.line([[150, 22], [W - 250, 22]], 2.2, rgba(ink, 0.8));
   // amount box
   const ab = roundRect(W - 236, -42, 200, 64, 6);

@@ -269,7 +269,7 @@ export const doorGlassTex = () =>
 export const labFloorTex = () =>
   canvasTex("labFloorA", 256, 256, (c, w, h) => {
     const s = w / 2;
-    const cols = ["#efe2c2", "#c98a4b"];
+    const cols = ["#efe2c2", "#d6a066"];
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 2; j++) {
         c.fillStyle = cols[(i + j) % 2];

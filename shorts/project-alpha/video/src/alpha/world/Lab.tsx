@@ -84,10 +84,10 @@ type Look = {
 };
 const LOOKS: Record<LabVariant, Look> = {
   normal: {
-    hemi: ["#fff2dc", "#a87a52", 1.25],
-    amb: ["#ffe9cc", 0.38],
-    key: ["#fff0d6", 2.2],
-    troffer: 1.3,
+    hemi: ["#fff2dc", "#8a6040", 1.0],
+    amb: ["#ffe9cc", 0.28],
+    key: ["#fff0d6", 2.0],
+    troffer: 1.05,
     trofferCol: "#fffbea",
     fill: ["#ffe2b8", 1.6],
     bg: "#1a1210",
@@ -112,10 +112,10 @@ const LOOKS: Record<LabVariant, Look> = {
     wallTint: "#d8c8ff",
   },
   strict: {
-    hemi: ["#f4fbff", "#8a9aaa", 1.45],
-    amb: ["#eef6ff", 0.46],
-    key: ["#f2f7ff", 2.5],
-    troffer: 1.7,
+    hemi: ["#f4fbff", "#8a9aaa", 1.2],
+    amb: ["#eef6ff", 0.36],
+    key: ["#f2f7ff", 2.3],
+    troffer: 1.35,
     trofferCol: "#f2f8ff",
     fill: ["#e8f2ff", 2.0],
     bg: "#10141a",
@@ -327,7 +327,7 @@ const HallFace: React.FC<{ hallway: boolean }> = ({ hallway }) => {
 function hallMat(color: string, map: THREE.Texture | null, blaze: boolean): THREE.Material {
   if (!blaze) return toon(color, map);
   const c = new THREE.Color(color).lerp(new THREE.Color("#fff4dc"), 0.55);
-  return glow(`#${c.getHexString()}`, 1.55, map);
+  return glow(`#${c.getHexString()}`, 2.1, map);
 }
 
 // ------------------------------------------------------------------ door
@@ -353,7 +353,7 @@ const Door: React.FC<{ open: number; blaze: boolean }> = ({ open, blaze }) => {
   const W = DOOR_W - 0.04;
   const Hd = DOOR_H - 0.02;
   const ang = -clamp01(open) * 1.75;
-  const glassIn = blaze ? glow("#fff2d6", 1.35, mirroredTex(doorGlassTex())) : toon("#ffffff", mirroredTex(doorGlassTex()));
+  const glassIn = blaze ? glow("#fff2d6", 1.8, mirroredTex(doorGlassTex())) : toon("#ffffff", mirroredTex(doorGlassTex()));
   const glassOut = toon("#ffffff", doorGlassTex());
   const oak = "#9a5a2c";
   return (
@@ -641,10 +641,11 @@ const glassMatLite = () => {
 const NeonSign: React.FC<{ sign1: number; sign2: number; frame: number }> = ({ sign1, sign2, frame }) => {
   const [sx, sy] = [0.62, 2.48];
   const hum = 1 + 0.03 * Math.sin(frame * 0.9);
+  const z = BACK + 0.1;
   const l1 = glow("#ff58e0", sign1 > 0 ? 2.4 * sign1 * hum : 0.35, neonLineTex("PSYCHICAL", "neonPsy"), { additive: true });
   const l2 = glow("#44f0ff", sign2 > 0 ? 2.2 * sign2 * hum : 0.3, neonLineTex("RESEARCH LAB", "neonRes"), { additive: true });
   return (
-    <group position={[sx, sy, BACK + 0.02]}>
+    <group position={[sx, sy, z]}>
       <M p={[0, 0, 0]} s={[2.75, 0.82, 0.05]} c="#2a1630" ink={2.5} />
       <M p={[0, 0, 0.03]} s={[2.62, 0.7, 0.01]} c="#3a2244" ink={false} cast={false} />
       {/* standoffs */}
@@ -916,7 +917,7 @@ const Ceiling: React.FC<{ L: Look }> = ({ L }) => {
   return (
     <group>
       <mesh geometry={planeUV(X1 - X0, FRONT - BACK)} rotation={[Math.PI / 2, 0, 0]} position={[0, H, zc]}>
-        <primitive object={toon("#ffffff", rep(ceilingTileTex(), 1 / 1.2, 1 / 1.2))} attach="material" />
+        <primitive object={toon("#e8ddc6", rep(ceilingTileTex(), 1 / 1.2, 1 / 1.2))} attach="material" />
       </mesh>
       {[-1.9, 0.3, 2.5].map((x) =>
         [-2.1, 0.3, 2.7].map((z) => (
@@ -956,15 +957,15 @@ const TestTable: React.FC<{ frame: number; variant: LabVariant; fusePop?: number
   return (
     <group>
       {/* table */}
-      <M p={[tx, TABLE_Y - 0.025, tz]} s={[TW, 0.05, TD]} c="#f8f6f0" ink={3} />
+      <M p={[tx, TABLE_Y - 0.025, tz]} s={[TW, 0.05, TD]} c="#e9e2d2" ink={3} />
       <M p={[tx, TABLE_Y - 0.06, tz]} s={[TW - 0.06, 0.05, TD - 0.06]} c="#2a2a30" ink={1.5} cast={false} />
       {legs.map((p, i) => (
         <M key={i} g="cyl8" p={[p[0], (TABLE_Y - 0.08) / 2, p[2]]} s={[0.05, TABLE_Y - 0.08, 0.05]} c="#cfd3da" ink={2} />
       ))}
       <M p={[tx, 0.22, tz]} s={[TW - 0.16, 0.03, TD - 0.16]} c="#e9e4d6" ink={1.5} />
       {/* things on the lower shelf */}
-      <M p={[tx - 0.45, 0.31, tz]} s={[0.4, 0.16, 0.3]} c="#c8962c" ink={1.5} />
-      <M p={[tx + 0.4, 0.29, tz + 0.05]} s={[0.3, 0.12, 0.26]} c="#2f6fb0" ink={1.5} />
+      <M p={[tx - 0.45, 0.29, tz - 0.15]} s={[0.34, 0.12, 0.26]} c="#c8962c" ink={1.5} />
+      <M p={[tx + 0.4, 0.28, tz - 0.15]} s={[0.26, 0.1, 0.22]} c="#2f6fb0" ink={1.5} />
       {/* subject chair (orange molded shell) */}
       <SubjectChair p={LAB.subjectSeat} />
       {/* table-top: tray, hero spoon, fuse box + meter, Polaroid, placard, clipboard */}

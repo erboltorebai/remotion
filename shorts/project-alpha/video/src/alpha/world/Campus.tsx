@@ -32,6 +32,21 @@ const BRICK = "#ffffff"; // brickTex is pre-coloured
 const LIME = "#efe4c8";
 const LIME_D = "#d9cba8";
 const SLATE = "#5a6478";
+const SKIN = 0.9; // tower front skin thickness (arch recess depth)
+
+/** Tower front skin: a TOWER_W x TOWER_H slab with the pointed-arch opening (base at LANDING_Y). Extrudes +Z. */
+const towerSkinGeo = (archW: number, archHs: number) =>
+  customGeo(`towerSkin_${archW}_${archHs}`, () => {
+    const s = new THREE.Shape();
+    s.moveTo(-TOWER_W / 2, 0);
+    s.lineTo(TOWER_W / 2, 0);
+    s.lineTo(TOWER_W / 2, TOWER_H);
+    s.lineTo(-TOWER_W / 2, TOWER_H);
+    s.closePath();
+    const hole = new THREE.Path(archShape(archW, archHs).getPoints(24).map((v) => new THREE.Vector2(v.x, v.y + LANDING_Y)));
+    s.holes.push(hole);
+    return new THREE.ExtrudeGeometry(s, { depth: SKIN, bevelEnabled: false, curveSegments: 12 });
+  });
 
 export const Campus: React.FC<CampusProps> = ({ frame, confetti, limo = 1, limoDoor = 0 }) => {
   const cStart = confetti === undefined || confetti === false ? null : confetti === true ? EVENTS.confetti : confetti;
@@ -237,10 +252,18 @@ const Building: React.FC<{ frame: number }> = ({ frame }) => {
   const archTop = LANDING_Y + archHs + archW * 0.866;
   return (
     <group>
-      {/* ---------- tower */}
-      <mesh geometry={boxUV(TOWER_W, TOWER_H, TD)} material={brick} position={[0, TOWER_H / 2, FACADE_Z - TD / 2]} castShadow receiveShadow />
-      {/* limestone base + band courses */}
-      <M g={boxUV(TOWER_W + 0.1, LANDING_Y + 0.4, TD + 0.1)} p={[0, (LANDING_Y + 0.4) / 2, FACADE_Z - TD / 2]} mat={lime} ink={2} />
+      {/* ---------- tower: deep brick block + a 0.9 m front skin with the pointed-arch opening */}
+      <mesh geometry={boxUV(TOWER_W, TOWER_H, TD - SKIN)} material={brick} position={[0, TOWER_H / 2, FACADE_Z - SKIN - (TD - SKIN) / 2]} castShadow receiveShadow />
+      <mesh geometry={towerSkinGeo(archW, archHs)} material={brick} position={[0, 0, FACADE_Z - SKIN]} castShadow receiveShadow>
+        <mesh geometry={towerSkinGeo(archW, archHs)} material={inkMat(2.5)} />
+      </mesh>
+      {/* limestone base (behind the skin) + plinth strips either side of the arch */}
+      <M g={boxUV(TOWER_W + 0.1, LANDING_Y + 0.4, TD - SKIN)} p={[0, (LANDING_Y + 0.4) / 2, FACADE_Z - SKIN - (TD - SKIN) / 2]} mat={lime} ink={2} />
+      {[-1, 1].map((sx) => (
+        <M key={sx} g={boxUV(TOWER_W / 2 - archW / 2 - 0.4, LANDING_Y + 0.4, 0.12)} p={[sx * (TOWER_W / 4 + archW / 4 + 0.2), (LANDING_Y + 0.4) / 2, FACADE_Z + 0.04]} mat={lime} ink={2} />
+      ))}
+      {/* recess floor */}
+      <M g={boxUV(archW + 0.1, 0.1, SKIN + 0.1)} p={[0, LANDING_Y - 0.05, FACADE_Z - SKIN / 2]} mat={lime} ink={false} />
       {[archTop + 0.5, 12.6, 15.0].map((y) => (
         <M key={y} p={[0, y, FACADE_Z + 0.06]} s={[TOWER_W + 0.14, 0.24, 0.24]} c={LIME} ink={2} />
       ))}
@@ -270,21 +293,20 @@ const Building: React.FC<{ frame: number }> = ({ frame }) => {
           <mesh geometry={archRingGeo(archW, archHs, 0.42, 0.3)} material={inkMat(3)} />
         </mesh>
         <mesh geometry={archRingGeo(archW - 0.36, archHs, 0.18, 0.05)} position={[0, 0, 0.02]} material={toon(LIME_D)} />
-        <mesh geometry={archGeo(archW, archHs, 0.02)} position={[0, 0, -0.62]} material={toon("#3a2418")} />
-        {/* double oak doors (open, warm hall behind) */}
-        <mesh geometry={archGeo(archW - 0.2, archHs - 0.1, 0.02)} position={[0, 0, -0.6]} material={glow("#ffd9a0", 1.25)} />
-        <M p={[-0.98, 1.4, -0.42]} r={[0, -1.1, 0]} s={[0.95, 2.8, 0.08]} c="#6a3a1e" ink={2} />
-        <M p={[0.98, 1.4, -0.42]} r={[0, 1.1, 0]} s={[0.95, 2.8, 0.08]} c="#6a3a1e" ink={2} />
+        {/* warm hall beyond + double oak doors swung open into the recess */}
+        <mesh geometry={archGeo(archW - 0.02, archHs, 0.02)} position={[0, 0, -SKIN + 0.01]} material={glow("#ffd9a0", 1.3)} />
+        <M p={[-archW / 2 + 0.25, 1.35, -SKIN + 0.3]} r={[0, -0.85, 0]} s={[0.66, 2.7, 0.08]} c="#6a3a1e" ink={2} />
+        <M p={[archW / 2 - 0.25, 1.35, -SKIN + 0.3]} r={[0, 0.85, 0]} s={[0.66, 2.7, 0.08]} c="#6a3a1e" ink={2} />
         {[-1, 1].map((sx) =>
-          [0.6, 1.4, 2.2].map((y) => <M key={`${sx}_${y}`} p={[sx * 0.98, y, -0.37]} r={[0, sx * 1.1, 0]} s={[0.9, 0.05, 0.1]} c="#2a2226" ink={false} cast={false} />),
+          [0.6, 1.4, 2.2].map((y) => (
+            <M key={`${sx}_${y}`} p={[sx * (archW / 2 - 0.23), y, -SKIN + 0.35]} r={[0, sx * 0.85, 0]} s={[0.6, 0.05, 0.1]} c="#2a2226" ink={false} cast={false} />
+          )),
         )}
         {/* lantern inside the arch */}
-        <M g="cyl8" p={[0, archHs + 1.2, -0.3]} s={[0.03, 0.8, 0.03]} c="#22222a" ink={1} />
-        <M g="cyl8" p={[0, archHs + 0.65, -0.3]} s={[0.3, 0.42, 0.3]} mat={glow("#ffe2a8", 1.8)} ink={2} />
-        <GlowSprite p={[0, archHs + 0.65, -0.1]} size={1.3} color="#ffd9a0" opacity={0.55} />
-        {/* side reveals */}
-        <M p={[-archW / 2 - 0.02, archHs / 2, -0.3]} s={[0.04, archHs, 0.6]} c={LIME_D} ink={1.5} cast={false} />
-        <M p={[archW / 2 + 0.02, archHs / 2, -0.3]} s={[0.04, archHs, 0.6]} c={LIME_D} ink={1.5} cast={false} />
+        <M g="cyl8" p={[0, archHs + 1.35, -0.45]} s={[0.03, 0.7, 0.03]} c="#22222a" ink={1} />
+        <M g="cyl8" p={[0, archHs + 0.8, -0.45]} s={[0.3, 0.42, 0.3]} mat={glow("#ffe2a8", 1.8)} ink={2} />
+        <GlowSprite p={[0, archHs + 0.8, -0.25]} size={1.3} color="#ffd9a0" opacity={0.55} />
+        <pointLight position={[0, archHs, -0.4]} color="#ffd9a0" intensity={1.5} distance={3} decay={1.5} />
       </group>
       {/* carved UNIVERSITY band */}
       <group position={[0, archTop + 1.15, FACADE_Z + 0.02]}>
@@ -564,11 +586,11 @@ const Landscape: React.FC = () => {
     { p: [14.8, 0, -2.0], s: 1.2, k: 1 },
     { p: [-19, 0, -4], s: 1.4, k: 4 },
     { p: [19.5, 0, -4.5], s: 1.4, k: 0 },
-    { p: [-5.5, 0, 8.5], s: 1.3, k: 1 },
-    { p: [3.5, 0, 10.5], s: 1.4, k: 0 },
-    { p: [9.5, 0, 7.6], s: 1.2, k: 2 },
-    { p: [-12, 0, 9.5], s: 1.35, k: 3 },
-    { p: [15, 0, 10], s: 1.3, k: 4 },
+    { p: [9.5, 0, 8.0], s: 1.2, k: 2 },
+    { p: [15, 0, 10.5], s: 1.3, k: 4 },
+    { p: [-18, 0, 8.5], s: 1.35, k: 3 },
+    { p: [6, 0, 17], s: 1.4, k: 0 },
+    { p: [-24, 0, 13], s: 1.4, k: 1 },
     { p: [-22, 0, 4], s: 1.5, k: 2 },
     { p: [23, 0, 5], s: 1.5, k: 1 },
   ];

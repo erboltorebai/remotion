@@ -409,7 +409,7 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
       {card.chars.map((c, i) => {
         if (!c.table && !c.podium) return null;
         const h = c.podium ? 1.05 : 0.76;
-        const tx = c.podium ? c.x : c.facing === 0 ? c.x : c.x + c.facing * 0.72;
+        const tx = c.podium ? c.x : c.facing === 0 ? c.x : c.x + c.facing * 0.62;
         const tz = (c.z ?? 0) + (c.facing === 0 ? (c.podium ? 0.42 : 0.72) : 0);
         const w: V3 = c.podium ? [0.62, h, 0.4] : c.facing === 0 ? [0.9, 0.05, 0.6] : [0.6, 0.05, 0.8];
         return (

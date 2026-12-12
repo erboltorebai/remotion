@@ -242,36 +242,41 @@ export const giantCheckTex = () =>
       // pay to
       c.textAlign = "left";
       c.font = `bold 24px ${FONT}`;
-      c.fillText("PAY TO:", 56, 160);
+      c.fillText("PAY TO:", 56, 158);
       c.fillStyle = "#16162a";
-      c.font = `bold 64px ${SERIF}`;
-      c.fillText("PSYCHIC RESEARCH", 176, 160);
+      let np = 70;
+      c.font = `bold ${np}px ${SERIF}`;
+      while (c.measureText("PSYCHIC RESEARCH").width > 770) {
+        np -= 2;
+        c.font = `bold ${np}px ${SERIF}`;
+      }
+      c.fillText("PSYCHIC RESEARCH", 176, 156);
       c.fillStyle = "#1a3a2a";
-      c.fillRect(170, 196, 520, 3);
-      // amount box
+      c.fillRect(170, 196, 800, 3);
+      // words line + amount box
+      c.fillStyle = "#16162a";
+      c.font = `italic bold 30px ${SERIF}`;
+      c.fillText("Five Hundred Thousand and 00/100", 56, 250);
+      c.fillStyle = "#1a3a2a";
+      c.font = `bold 22px ${FONT}`;
+      c.fillText("DOLLARS", 545, 252);
+      c.fillRect(56, 276, 590, 3);
       c.fillStyle = "#ffffff";
-      c.fillRect(712, 120, 270, 84);
+      c.fillRect(668, 214, 314, 92);
       c.strokeStyle = "#1a3a2a";
       c.lineWidth = 4;
-      c.strokeRect(712, 120, 270, 84);
+      c.strokeRect(668, 214, 314, 92);
       c.fillStyle = "#b8141a";
       c.textAlign = "center";
-      let px = 64;
+      let px = 70;
       c.font = `bold ${px}px ${FONT}`;
-      while (c.measureText("$500,000.00").width > 250) {
+      while (c.measureText("$500,000.00").width > 292) {
         px -= 2;
         c.font = `bold ${px}px ${FONT}`;
       }
-      c.fillText("$500,000.00", 847, 164);
-      // words line
+      c.fillText("$500,000.00", 825, 262);
       c.textAlign = "left";
-      c.fillStyle = "#16162a";
-      c.font = `italic bold 34px ${SERIF}`;
-      c.fillText("Five Hundred Thousand and 00/100", 60, 252);
       c.fillStyle = "#1a3a2a";
-      c.font = `bold 24px ${FONT}`;
-      c.fillText("DOLLARS", 820, 254);
-      c.fillRect(56, 278, 750, 3);
       // memo + signature
       c.font = `bold 22px ${FONT}`;
       c.fillText("MEMO:", 56, 352);

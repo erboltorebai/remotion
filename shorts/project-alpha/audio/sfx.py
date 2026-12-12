@@ -886,7 +886,7 @@ r_f = rng(1380)
 tf = E["flashStorm"]
 k = 0
 while tf < fr(1688):
-    put(press_flash(1381 + k), tf, -12.0 - r_f.uniform(0, 4), "flash storm (14 cameras)", pan=r_f.uniform(-0.8, 0.8),
+    put(press_flash(1381 + k), tf, -12.0 - r_f.uniform(0, 4), "flash storm (13 camera flashes, f1658-f1688)", pan=r_f.uniform(-0.8, 0.8),
         fin=0.0003, fout=0.05, log=k == 0)
     tf += r_f.uniform(0.04, 0.12)
     k += 1
