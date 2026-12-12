@@ -810,12 +810,445 @@ const sparkles = (pen: Pen, x: number, y: number, frame: number, s: number) => {
   }
 };
 
+// ============================================================ The Fake Psychics
+const STEEL = "#cfd6de";
+const STEEL_SH = "#8d97a3";
+
+// Teaspoon held upright by the handle end (at = grip); bend 0..1 folds the bowl at the neck
+const spoon = (pen: Pen, x: number, y: number, rot: number, s: number, bend: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const neck = -M(0.14);
+  const hw = M(0.021);
+  const handle = new Path2D();
+  handle.moveTo(-hw * 0.65, M(0.025));
+  handle.quadraticCurveTo(-hw * 0.9, M(0.0), -hw * 0.55, neck * 0.55);
+  handle.lineTo(-hw * 0.28, neck);
+  handle.lineTo(hw * 0.28, neck);
+  handle.lineTo(hw * 0.55, neck * 0.55);
+  handle.quadraticCurveTo(hw * 0.9, M(0.0), hw * 0.65, M(0.025));
+  handle.quadraticCurveTo(0, M(0.04), -hw * 0.65, M(0.025));
+  handle.closePath();
+  pen.shape(handle, STEEL, { shade: STEEL_SH, sh: 2.5, ink: 3.6, heavy: 0.4 });
+  pen.line([[-hw * 0.15, M(0.015)], [-hw * 0.08, neck * 0.8]], 2.2, rgba("#ffffff", 0.9));
+  // bowl, rotated about the neck (bends toward screen-right / forward)
+  const a = Math.max(0, Math.min(1, bend)) * 1.25;
+  c.save();
+  c.translate(0, neck);
+  c.rotate(a);
+  const bl = M(0.075);
+  const bw = M(0.05);
+  const bowl = new Path2D();
+  bowl.moveTo(0, 0);
+  bowl.bezierCurveTo(-bw * 0.7, -bl * 0.15, -bw * 0.62, -bl * 1.05, 0, -bl * 1.05);
+  bowl.bezierCurveTo(bw * 0.62, -bl * 1.05, bw * 0.7, -bl * 0.15, 0, 0);
+  bowl.closePath();
+  pen.shape(bowl, STEEL, { shade: STEEL_SH, sh: 3, ink: 3.8, heavy: 0.4 });
+  pen.shape(ellipse(0, -bl * 0.6, bw * 0.3, bl * 0.34), "#e9eef3", { ink: 0 });
+  pen.line([[-bw * 0.18, -bl * 0.85], [-bw * 0.26, -bl * 0.45]], 2.6, "#ffffff", true);
+  c.restore();
+  if (a > 0.05) {
+    // crease at the neck
+    pen.line([[-hw * 0.5, neck + 2], [hw * 0.5, neck - 2]], 2.2, rgba(INK, 0.55));
+  }
+  c.restore();
+};
+
+// Giant presentation check (1.6 x 0.7 m). Drawn in SCREEN space so the text never mirrors.
+// mode 0: whole, centred on the anchor; 1: left half, anchor = left edge;
+// 2: right half, anchor = right edge (two holders' halves meet at the middle).
+const CHECK_W = 1.6;
+const CHECK_H = 0.7;
+const giantCheck = (pen: Pen, x: number, y: number, s: number, mode: number) => {
+  const c = pen.ctx;
+  const mir0 = pen.mir;
+  c.save();
+  c.translate(x, y);
+  c.scale(mir0, 1);
+  pen.mir = 1;
+  const W = M(CHECK_W);
+  const H = M(CHECK_H);
+  c.scale(s, s);
+  if (mode === 0) c.translate(-W / 2, 0);
+  if (mode === 2) c.translate(-W, 0);
+  if (mode !== 0) {
+    c.beginPath();
+    if (mode === 1) c.rect(-20, -H, W / 2 + 20, H * 2);
+    else c.rect(W / 2, -H, W / 2 + 20, H * 2);
+    c.clip();
+  }
+  const paperC = "#eef7e6";
+  const body = roundRect(0, -H / 2, W, H, 10);
+  pen.shape(body, paperC, { ink: 6, heavy: 0.6 });
+  // guilloche band + inner border
+  c.save();
+  c.clip(body);
+  for (let i = 0; i < 26; i++) {
+    const yy = -H / 2 + 14 + i * 1.6;
+    pen.line([[0, yy], [W, yy + 6 * Math.sin(i)]], 1.2, rgba("#5aa882", 0.16));
+  }
+  c.fillStyle = rgba("#7cc39b", 0.35);
+  c.fillRect(0, -H / 2, W, 30);
+  c.restore();
+  c.strokeStyle = rgba("#2f7d5b", 0.75);
+  c.lineWidth = 3;
+  c.setLineDash([10, 6]);
+  c.strokeRect(14, -H / 2 + 14, W - 28, H - 28);
+  c.setLineDash([]);
+  const ink = "#1f3a5a";
+  const F = (px: number, w = "bold") => `${w} ${px}px Georgia, 'Times New Roman', serif`;
+  pen.text("PSYCHIC RESEARCH FOUNDATION", 40, -H / 2 + 58, F(26), "#2f7d5b", { align: "left" });
+  pen.text("No. 0001", W - 40, -H / 2 + 58, F(24), ink, { align: "right" });
+  pen.text("DATE", W - 250, -H / 2 + 104, F(18, "normal"), ink, { align: "left" });
+  pen.text("1979", W - 120, -H / 2 + 102, F(34), ink, { align: "center" });
+  pen.line([[W - 200, -H / 2 + 120], [W - 44, -H / 2 + 120]], 2, rgba(ink, 0.7));
+  pen.text("PAY TO THE", 40, -18, F(18, "normal"), ink, { align: "left" });
+  pen.text("ORDER OF", 40, 4, F(18, "normal"), ink, { align: "left" });
+  pen.text("PSYCHIC RESEARCH", 160, -6, F(46), "#13263f", { align: "left" });
+  pen.line([[150, 22], [W - 250, 22]], 2.2, rgba(ink, 0.8));
+  // amount box
+  const ab = roundRect(W - 236, -42, 200, 64, 6);
+  pen.shape(ab, "#ffffff", { ink: 3.4, heavy: 0.3 });
+  pen.text("$500,000.00", W - 136, -9, F(36), "#13263f", { maxW: 188 });
+  pen.text("FIVE HUNDRED THOUSAND AND 00/100 ---- DOLLARS", 40, 62, F(20, "normal"), ink, { align: "left" });
+  pen.line([[40, 78], [W - 44, 78]], 1.8, rgba(ink, 0.7));
+  pen.text("FOR  research into psychic phenomena", 40, H / 2 - 44, `italic ${18}px Georgia, serif`, ink, { align: "left" });
+  pen.line([[96, H / 2 - 32], [W * 0.5, H / 2 - 32]], 1.8, rgba(ink, 0.6));
+  // signature scrawl
+  const sig: Pt[] = [];
+  for (let k = 0; k <= 40; k++) {
+    const t = k / 40;
+    sig.push([W - 380 + t * 300, H / 2 - 52 - Math.sin(t * 19) * 12 * (1 - t * 0.5) - t * 10]);
+  }
+  pen.line(sig, 3.2, "#1d3f8f", true);
+  pen.line([[W - 390, H / 2 - 30], [W - 44, H / 2 - 30]], 2, rgba(ink, 0.7));
+  c.restore();
+  pen.mir = mir0;
+};
+
+const clipboard = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number, back: boolean) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s * sq, s);
+  const w = M(0.23);
+  const h = M(0.31);
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 8), "#b98a52", { shade: "#94683a", sh: 4, ink: 4.6 });
+  if (!back) {
+    pen.shape(roundRect(-w * 0.42, -h * 0.4, w * 0.84, h * 0.84, 2), "#fbf7ee", { ink: 2.6, heavy: 0.3 });
+    for (let i = 0; i < 7; i++) {
+      const ly = -h * 0.26 + i * h * 0.095;
+      pen.line([[-w * 0.32, ly], [w * (i % 3 === 2 ? 0.05 : 0.3), ly]], 2, rgba("#2c4f9c", 0.7));
+    }
+    pen.line([[-w * 0.32, h * 0.33], [-w * 0.12, h * 0.36], [w * 0.1, h * 0.3]], 2.2, "#2c4f9c", true);
+  }
+  pen.shape(roundRect(-w * 0.22, -h / 2 - 8, w * 0.44, 26, 5), "#c9ccd2", { shade: "#8f939c", sh: 3, ink: 3.4, heavy: 0.4 });
+  pen.dot(0, -h / 2 + 2, 4, rgba(INK, 0.6));
+  c.restore();
+};
+
+// Typed sheet (letter): typewriter lines, a heading and a signature
+const typed = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s * sq, s);
+  const w = M(0.21);
+  const h = M(0.28);
+  const pth = new Path2D();
+  pth.moveTo(-w / 2, -h / 2);
+  pth.lineTo(w / 2, -h / 2 + 2);
+  pth.lineTo(w / 2 + 1, h / 2);
+  pth.lineTo(-w / 2 + 1, h / 2 - 1);
+  pth.closePath();
+  pen.shape(pth, "#fdfbf4", { shade: "#e6e0d0", sh: 4, ink: 4 });
+  pen.line([[-w / 2 + 2, -h / 6], [w / 2, -h / 6 + 2]], 1.4, rgba(INK, 0.18));
+  c.fillStyle = rgba("#262430", 0.85);
+  c.fillRect(-w * 0.36, -h * 0.4, w * 0.42, 4);
+  for (let i = 0; i < 11; i++) {
+    const ly = -h * 0.3 + i * h * 0.055;
+    const n = i === 10 ? 4 : i % 4 === 3 ? 7 : 11;
+    for (let k = 0; k < n; k++) {
+      const wd = w * (0.035 + 0.025 * ((i * 7 + k * 3) % 3));
+      const lx = -w * 0.38 + k * w * 0.07;
+      if (lx + wd < w * 0.4) c.fillRect(lx, ly, wd, 2.6);
+    }
+  }
+  pen.line([[-w * 0.36, h * 0.38], [-w * 0.24, h * 0.33], [-w * 0.12, h * 0.4], [0, h * 0.34]], 2, "#2c4f9c", true);
+  c.restore();
+};
+
+const paperBall = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const r = M(0.055) * s;
+  const pts: Pt[] = [];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2;
+    const k = 0.82 + 0.18 * (((i * 37) % 11) / 10);
+    pts.push([Math.cos(a) * r * k, Math.sin(a) * r * k]);
+  }
+  pen.shape(poly(pts), "#f7f3e8", { shade: "#d9d2c0", sh: 4, ink: 4 });
+  pen.line([[-r * 0.5, -r * 0.2], [0, r * 0.1], [r * 0.4, -r * 0.3]], 1.8, rgba(INK, 0.4));
+  pen.line([[-r * 0.2, r * 0.5], [r * 0.1, r * 0.1], [r * 0.5, r * 0.3]], 1.8, rgba(INK, 0.35));
+  pen.line([[-r * 0.6, r * 0.2], [-r * 0.3, r * 0.4]], 1.6, rgba("#2c4f9c", 0.5));
+  c.restore();
+};
+
+// small snapshot of one of the two teens (Steve: mustard tee, feathered hair; Mike: glasses, curls)
+const teenSnap = (pen: Pen, w: number, h: number, who: 0 | 1) => {
+  const c = pen.ctx;
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 2), "#fbfaf5", { ink: 3, heavy: 0.4 });
+  const iw = w * 0.86;
+  const ih = h * 0.74;
+  const top = -h / 2 + w * 0.07;
+  c.save();
+  c.beginPath();
+  c.rect(-iw / 2, top, iw, ih);
+  c.clip();
+  c.fillStyle = who === 0 ? "#9fc6e6" : "#e7c8a0";
+  c.fillRect(-iw / 2, top, iw, ih);
+  const cy = top + ih * 0.45;
+  const fr = iw * 0.2;
+  c.fillStyle = who === 0 ? "#e8ad2e" : "#4f79b6";
+  c.beginPath();
+  c.ellipse(0, top + ih * 1.02, iw * 0.42, ih * 0.36, 0, 0, Math.PI * 2);
+  c.fill();
+  if (who === 0) {
+    c.fillStyle = "#7a4220";
+    c.fillRect(-iw / 2, top + ih * 0.8, iw, ih * 0.06);
+  }
+  c.fillStyle = who === 0 ? "#8a5228" : "#2a1d1a";
+  c.beginPath();
+  if (who === 0) c.ellipse(0, cy - fr * 0.15, fr * 1.3, fr * 1.2, 0, 0, Math.PI * 2);
+  else for (let i = 0; i < 7; i++) c.arc(Math.cos(i) * fr * 0.85, cy - fr * 0.5 + Math.sin(i * 1.7) * fr * 0.35, fr * 0.55, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#f3c9a5";
+  c.beginPath();
+  c.ellipse(0, cy + fr * 0.2, fr, fr * 1.08, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = INK;
+  for (const k of [-1, 1]) {
+    c.beginPath();
+    c.arc(k * fr * 0.38, cy + fr * 0.15, fr * 0.11, 0, Math.PI * 2);
+    c.fill();
+  }
+  if (who === 1) {
+    c.strokeStyle = "#4a2e1f";
+    c.lineWidth = Math.max(1.5, fr * 0.12);
+    for (const k of [-1, 1]) c.strokeRect(k * fr * 0.38 - fr * 0.3, cy + fr * 0.15 - fr * 0.26, fr * 0.6, fr * 0.52);
+  }
+  c.strokeStyle = INK;
+  c.lineWidth = Math.max(1.2, fr * 0.1);
+  c.beginPath();
+  c.arc(0, cy + fr * 0.45, fr * 0.35, 0.2, Math.PI - 0.2);
+  c.stroke();
+  c.restore();
+  c.strokeStyle = INK;
+  c.lineWidth = 2;
+  c.strokeRect(-iw / 2, top, iw, ih);
+};
+
+const photos = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s * sq, s);
+  const w = M(0.12);
+  const h = M(0.15);
+  c.save();
+  c.translate(w * 0.28, -h * 0.08);
+  c.rotate(0.16);
+  teenSnap(pen, w, h, 1);
+  c.restore();
+  teenSnap(pen, w, h, 0);
+  c.restore();
+};
+
+const playingCard = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const w = M(0.08);
+  const h = M(0.112);
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 5), "#fffdf8", { shade: "#e5e0d6", sh: 2, ink: 3.6, heavy: 0.4 });
+  const sp = new Path2D();
+  const r = w * 0.22;
+  sp.moveTo(0, -r * 1.2);
+  sp.bezierCurveTo(r * 0.3, -r * 0.6, r * 1.3, -r * 0.1, r * 0.9, r * 0.55);
+  sp.bezierCurveTo(r * 0.6, r * 0.95, r * 0.2, r * 0.8, 0, r * 0.45);
+  sp.bezierCurveTo(-r * 0.2, r * 0.8, -r * 0.6, r * 0.95, -r * 0.9, r * 0.55);
+  sp.bezierCurveTo(-r * 1.3, -r * 0.1, -r * 0.3, -r * 0.6, 0, -r * 1.2);
+  sp.moveTo(0, r * 0.3);
+  sp.lineTo(r * 0.35, r * 1.15);
+  sp.lineTo(-r * 0.35, r * 1.15);
+  sp.closePath();
+  c.fillStyle = "#1c1a22";
+  c.fill(sp);
+  pen.text("A", -w * 0.32, -h * 0.36, `bold ${Math.round(w * 0.22)}px Georgia, serif`, "#1c1a22");
+  pen.text("A", w * 0.32, h * 0.36, `bold ${Math.round(w * 0.22)}px Georgia, serif`, "#1c1a22");
+  c.restore();
+};
+
+// 1970s press camera with a flash gun; mode 0 lens toward the viewer, 1 profile
+const pressCamera = (pen: Pen, x: number, y: number, rot: number, s: number, mode: number, flash: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const body = "#26252c";
+  const chrome = "#c9ccd4";
+  const w = M(mode === 1 ? 0.1 : 0.17);
+  const h = M(0.105);
+  // flash gun on a bar above the camera
+  const fx = mode === 1 ? -w * 0.1 : w * 0.3;
+  pen.shape(roundRect(fx - M(0.018), -h / 2 - M(0.12), M(0.036), M(0.12), 4), body, { ink: 3.4 });
+  const head = roundRect(fx - M(0.04), -h / 2 - M(0.17), M(0.08), M(0.055), 5);
+  pen.shape(head, chrome, { shade: shadeOf(chrome, 0.7), sh: 3, ink: 3.6 });
+  pen.shape(roundRect(fx - M(0.032), -h / 2 - M(0.162), M(0.064), M(0.038), 3), flash > 0 ? "#ffffff" : "#e9eef4", { ink: 2.2, heavy: 0.3 });
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 8), body, { shade: shadeOf(body, 0.6), sh: 3, ink: 4.6 });
+  pen.shape(roundRect(-w / 2, -h / 2, w, h * 0.3, 6), chrome, { ink: 3, heavy: 0.3 });
+  if (mode === 1) {
+    pen.shape(roundRect(w * 0.42, -h * 0.3, M(0.07), h * 0.62, 6), "#3a3942", { ink: 3.6 });
+    pen.shape(roundRect(w * 0.42 + M(0.06), -h * 0.36, M(0.02), h * 0.74, 3), chrome, { ink: 3 });
+  } else {
+    pen.shape(ellipse(-w * 0.05, h * 0.08, M(0.045), M(0.045)), "#3a3942", { ink: 3.6 });
+    pen.shape(ellipse(-w * 0.05, h * 0.08, M(0.03), M(0.03)), "#101015", { ink: 2.2 });
+    pen.dot(-w * 0.05 - M(0.01), h * 0.08 - M(0.012), M(0.009), rgba("#9fd4ff", 0.85));
+    pen.dot(w * 0.36, -h * 0.32, M(0.008), "#d23a30");
+  }
+  if (flash > 0) {
+    const k = Math.max(0, Math.min(1, flash));
+    const fcy = -h / 2 - M(0.143);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      const r0 = M(0.06);
+      const r1 = M(0.06 + 0.12 * k);
+      pen.line([[fx + Math.cos(a) * r0, fcy + Math.sin(a) * r0], [fx + Math.cos(a) * r1, fcy + Math.sin(a) * r1]], 5, rgba("#fffbe6", 0.95));
+    }
+    drawTwinkle(pen, fx, fcy, M(0.08 + 0.06 * k));
+    pen.recordGlow(fx, fcy, M(0.2 + 0.25 * k), M(0.2 + 0.25 * k));
+  }
+  c.restore();
+};
+
+// Reporter's spiral notepad; lines appear as the reporter writes (data = frame)
+const notepad = (pen: Pen, x: number, y: number, rot: number, s: number, sq: number, frame: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s * sq, s);
+  const w = M(0.11);
+  const h = M(0.155);
+  pen.shape(roundRect(-w / 2, -h / 2, w, h, 4), "#fbf6dc", { shade: "#e7dfb8", sh: 3, ink: 4 });
+  for (let i = 0; i < 7; i++) pen.line([[-w * 0.4, -h * 0.26 + i * h * 0.1], [w * 0.4, -h * 0.26 + i * h * 0.1]], 1.2, rgba("#6fa0d8", 0.6));
+  const n = Math.min(7, 2 + Math.floor(Math.max(0, frame) / 10));
+  for (let i = 0; i < n; i++) {
+    const ly = -h * 0.29 + i * h * 0.1;
+    const pts: Pt[] = [];
+    const len = i === n - 1 ? 0.3 + 0.5 * ((frame % 10) / 10) : 0.8 - (i % 3) * 0.15;
+    for (let k = 0; k <= 7; k++) pts.push([-w * 0.38 + (w * 0.76 * len * k) / 7, ly + Math.sin(k * 2.3 + i) * 1.6]);
+    pen.line(pts, 1.8, "#2b2a3a", true);
+  }
+  for (let i = 0; i < 6; i++) pen.shape(ellipse(-w * 0.36 + i * w * 0.145, -h / 2, 3.2, 6), "#b7bac2", { ink: 2, heavy: 0.3 });
+  c.restore();
+};
+
+const pencil = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const L = M(0.15);
+  const w = M(0.016);
+  pen.shape(poly([[-w / 2, -L * 0.45], [w / 2, -L * 0.45], [w / 2, L * 0.38], [0, L * 0.55], [-w / 2, L * 0.38]]), "#f2c230", { ink: 2.8, heavy: 0.4 });
+  pen.shape(poly([[-w / 2, L * 0.38], [w / 2, L * 0.38], [0, L * 0.55]]), "#e9c9a0", { ink: 2.2, heavy: 0.3 });
+  pen.dot(0, L * 0.52, 2.2, "#2b2a33");
+  pen.shape(roundRect(-w / 2, -L * 0.53, w, L * 0.09, 2), "#e88a9a", { ink: 2.4, heavy: 0.3 });
+  c.restore();
+};
+
+// Hand-held 1970s reporter microphone with its cord
+const microphone = (pen: Pen, x: number, y: number, rot: number, s: number) => {
+  const c = pen.ctx;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const cord: Pt[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    cord.push([Math.sin(t * 3) * M(0.05), M(0.07) + t * M(0.32)]);
+  }
+  pen.line(cord, 6, INK, true);
+  pen.line(cord, 3, "#3a3942", true);
+  pen.shape(roundRect(-M(0.016), -M(0.1), M(0.032), M(0.18), 6), "#2a2930", { shade: "#16151a", sh: 2, ink: 3.6 });
+  pen.shape(roundRect(-M(0.026), -M(0.115), M(0.052), M(0.03), 4), "#c9ccd4", { ink: 3 });
+  const g = ellipse(0, -M(0.15), M(0.04), M(0.045));
+  pen.shape(g, "#9aa0aa", { shade: "#6c717b", sh: 3, ink: 4 });
+  c.save();
+  c.clip(g);
+  for (let i = -4; i <= 4; i++) {
+    pen.line([[i * M(0.01), -M(0.2)], [i * M(0.01), -M(0.1)]], 1.2, rgba(INK, 0.35));
+    pen.line([[-M(0.05), -M(0.15) + i * M(0.01)], [M(0.05), -M(0.15) + i * M(0.01)]], 1.2, rgba(INK, 0.35));
+  }
+  c.restore();
+  pen.dot(-M(0.015), -M(0.165), M(0.009), rgba("#ffffff", 0.8));
+  c.restore();
+};
+
 export const drawProp = (pen: Pen, q: PropR, at: Pt, hh: number, ch: CharId, frame: number) => {
   const c = pen.ctx;
   const [x, y] = at;
   const s = q.s ?? 1;
   const rot = q.rot ?? 0;
   switch (q.kind) {
+    case "spoon":
+      spoon(pen, x, y, rot, s, q.data ?? 0);
+      return;
+    case "check":
+      giantCheck(pen, x, y, s, q.data ?? 0);
+      return;
+    case "clipboard":
+      clipboard(pen, x, y, rot, s, q.sq ?? 1, (q.data ?? 0) === 1);
+      return;
+    case "typed":
+      typed(pen, x, y, rot, s, q.sq ?? 1);
+      return;
+    case "paperBall":
+      paperBall(pen, x, y, rot, s);
+      return;
+    case "photos":
+      photos(pen, x, y, rot, s, q.sq ?? 1);
+      return;
+    case "card":
+      playingCard(pen, x, y, rot, s);
+      return;
+    case "pressCamera":
+      pressCamera(pen, x, y, rot, s, q.data ?? 0, q.flash ?? 0);
+      return;
+    case "notepad":
+      notepad(pen, x, y, rot, s, q.sq ?? 1, q.data ?? 0);
+      return;
+    case "pencil":
+      pencil(pen, x, y, rot, s);
+      return;
+    case "microphone":
+      microphone(pen, x, y, rot, s);
+      return;
     case "lemon":
       lemon(pen, x, y, rot, s, (q.data ?? 0) === 1);
       return;

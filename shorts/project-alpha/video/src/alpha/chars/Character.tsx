@@ -29,6 +29,9 @@ export type CharacterProps = {
   opacity?: number | null; // 0..1 whole-card opacity ("invisible" fantasy), shadow + glows fade too (default 1)
   sheen?: number | null; // 0..1 lemon-juice glisten on the face: highlights, twinkles, a drop (default 0)
   drip?: number | null; // 0..1 the juice drop runs temple -> jaw (0..0.85) then falls; null = resting drop
+  sweat?: number | null; // 0..1 sweat drops on the forehead / temples (default 0)
+  glow?: number | null; // 0..1 purple / cyan mystic aura around both hands, HDR (default 0)
+  bend?: number | null; // 0..1 spoon bend for spoon props (carry "spoon", stareSpoon, strain, handsOver, showSpoon...)
 };
 
 let glowTex: THREE.Texture | null = null;
@@ -50,6 +53,28 @@ const getGlowTex = () => {
   return t;
 };
 const MAX_GLOWS = 2;
+
+let auraTex: THREE.Texture | null = null;
+const getAuraTex = () => {
+  if (auraTex) return auraTex;
+  // soft radial halo: white-cyan core, purple rim
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, "rgba(200,255,255,0.9)");
+  g.addColorStop(0.22, "rgba(110,235,255,0.65)");
+  g.addColorStop(0.5, "rgba(170,100,255,0.4)");
+  g.addColorStop(1, "rgba(120,60,220,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  auraTex = t;
+  return t;
+};
+const MAX_AURAS = 2;
 
 let shadowTex: THREE.Texture | null = null;
 const getShadowTex = () => {
@@ -95,6 +120,9 @@ export const Character: React.FC<CharacterProps> = ({
   opacity = null,
   sheen = null,
   drip = null,
+  sweat = null,
+  glow = null,
+  bend = null,
 }) => {
   const op = Math.max(0, Math.min(1, opacity ?? 1));
   const R = res ?? RES;
@@ -129,8 +157,11 @@ export const Character: React.FC<CharacterProps> = ({
     res: R,
     sheen: sheen ?? 0,
     drip: drip ?? null,
+    sweat: sweat ?? 0,
+    glow: glow ?? 0,
+    bend: bend ?? 0,
   };
-  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${sheen}|${drip}|${animKey(params)}`;
+  const key = `${char}|${pose}|${expr}|${facing}|${talking}|${carry}|${photo}|${seatHeight}|${mirror}|${tableHeight}|${R}|${sheen}|${drip}|${sweat}|${glow}|${bend}|${animKey(params)}`;
   const lastKey = useRef("");
   const glowsRef = useRef<GlowRect[]>([]);
   if (lastKey.current !== key) {
@@ -235,7 +266,7 @@ export const Character: React.FC<CharacterProps> = ({
   );
   const gk = (phoneGlow ?? 1) * op;
   glowMat.color.setRGB(0.8 * gk, 0.95 * gk, 1.15 * gk);
-  const glows = gk > 0 ? glowsRef.current.slice(0, MAX_GLOWS) : [];
+  const glows = gk > 0 ? glowsRef.current.filter((g) => g.kind !== "aura").slice(0, MAX_GLOWS) : [];
   glows.forEach((g, i) => {
     const x = (g.cx - CENTER_X) / PPM;
     const y = (SOLE_Y - g.cy) / PPM;
@@ -247,6 +278,36 @@ export const Character: React.FC<CharacterProps> = ({
     );
   });
 
+  // HDR mystic aura quads around the hands (soft, additive: bloom makes them glow)
+  const auraLocals = useMemo(() => Array.from({ length: MAX_AURAS }, () => ({ current: new THREE.Matrix4() })), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const auraHooks = useMemo(() => auraLocals.map((l) => makeBillboard(l)), [auraLocals]);
+  const auraMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: getAuraTex(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        fog: false,
+      }),
+    [],
+  );
+  const ak = Math.max(0, Math.min(1, glow ?? 0)) * op * (0.85 + 0.15 * Math.sin(frame * 0.31));
+  auraMat.color.setRGB(2.2 * ak, 2.2 * ak, 2.2 * ak);
+  const auras = ak > 0.001 ? glowsRef.current.filter((g) => g.kind === "aura").slice(0, MAX_AURAS) : [];
+  auras.forEach((g, i) => {
+    const x = (g.cx - CENTER_X) / PPM;
+    const y = (SOLE_Y - g.cy) / PPM;
+    const sc = 1 + 0.06 * Math.sin(frame * 0.23 + i * 2);
+    auraLocals[i].current.compose(
+      new THREE.Vector3(x, y, 0.02),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), frame * 0.02 * (i ? -1 : 1)),
+      new THREE.Vector3((g.w / PPM) * sc, (g.h / PPM) * sc, 1),
+    );
+  });
+
   useEffect(
     () => () => {
       texture.dispose();
@@ -255,8 +316,9 @@ export const Character: React.FC<CharacterProps> = ({
       shadowMat.dispose();
       glowGeom.dispose();
       glowMat.dispose();
+      auraMat.dispose();
     },
-    [texture, material, geom, shadowMat, glowGeom, glowMat],
+    [texture, material, geom, shadowMat, glowGeom, glowMat, auraMat],
   );
 
   const fwd = facing === 0 ? 0 : facing;
@@ -280,6 +342,17 @@ export const Character: React.FC<CharacterProps> = ({
           userData={{ isCharacter: true }}
           frustumCulled={false}
           renderOrder={2}
+        />
+      ))}
+      {auras.map((_, i) => (
+        <mesh
+          key={`aura${i}`}
+          geometry={glowGeom}
+          material={auraMat}
+          onBeforeRender={auraHooks[i]}
+          userData={{ isCharacter: true }}
+          frustumCulled={false}
+          renderOrder={3}
         />
       ))}
       {shadow ? (

@@ -1,22 +1,30 @@
-"""Final mix for "The Invisible Robber": voice (unchanged, centre) + SFX beds/spots + ducked heist-comedy score.
+"""Final mix for "The Fake Psychics": voice (unchanged, centre) + SFX beds/spots + ducked magic-show caper score.
 
-Outputs (48 kHz, stereo, 24-bit PCM, exactly 59.500 s, -14 LUFS integrated, TP <= -1 dBTP):
+Outputs (48 kHz, stereo, 24-bit PCM, exactly 70.800 s = 3,398,400 samples, -14 LUFS integrated, TP <= -1 dBTP):
   video/public/audio/mix_music.wav
   video/public/audio/mix_nomusic.wav
 Stems at mix level: audio/stems/mix_*.wav
 """
 import os
 import subprocess
+import sys
 
 import numpy as np
 from scipy import ndimage, signal
 
-from common import (
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with python -I
+
+from common import (  # noqa: E402
     BUILD, N, PUBLIC_AUDIO, REF_LUFS, SR, STEMS, VOICE_OFFSET_S, bp, db, integrated_lufs, peak_eq, read, secs,
     undb, write,
 )
 
 TARGET_LUFS = -14.0
+SFX_TRIM_DB = 2.0  # all SFX vs the levels written in sfx.py
+FINALE_DB = 2.0  # music after the last word
+FINALE_SFX_DB = 3.0
+MUSIC_REL_LU = 2.5  # un-ducked music vs the voice
+MAX_TRIM_DB = 4.5  # applause after the last word
 TP_CEIL_DB = -1.1  # limiter ceiling (true peak, 4x oversampled) -> under -1 dBTP; the voice itself peaks here
 
 # ------------------------------------------------------------------ load
@@ -57,26 +65,27 @@ for i in range(nf):
     s = target + (s - target) * (a_att if target > s else a_rel)
     sm[i] = s
 duck_ctrl = np.interp(np.arange(N), np.arange(nf) * frame + frame / 2, sm)
-MUSIC_DUCK_DB = -9.0
+MUSIC_DUCK_DB = -12.0
 BED_DUCK_DB = -3.0
 music_duck = undb(MUSIC_DUCK_DB * duck_ctrl)
 bed_duck = undb(BED_DUCK_DB * duck_ctrl)
 
-PHRASES = [  # from video/src/robber/timing.ts (seconds, voice offset included)
-    (0.2, 3.27), (3.65, 4.79), (6.88, 8.2), (8.62, 11.13), (11.56, 13.21), (14.06, 17.19), (17.5, 18.34),
-    (18.6, 20.17), (20.62, 22.79), (23.23, 25.3), (25.63, 26.38), (26.75, 30.61), (30.96, 31.77), (32.17, 34.1),
-    (34.1, 36.73), (37.0, 38.56), (38.89, 41.82), (42.35, 44.1), (44.64, 47.09), (47.5, 51.8), (52.13, 53.94),
-    (54.2, 56.31),
+PHRASES = [  # from video/src/alpha/timing.ts (seconds, voice offset included)
+    (0.2, 4.76), (6.18, 7.72), (8.56, 9.72), (10.08, 10.84), (11.24, 11.8), (12.12, 14.08), (15.12, 18.18),
+    (19.08, 21.0), (21.32, 23.08), (23.88, 25.48), (26.02, 27.9), (28.42, 29.4), (30.08, 32.64), (33.28, 33.88),
+    (34.58, 38.2), (38.86, 39.86), (40.3, 41.88), (42.54, 44.42), (45.7, 48.32), (48.7, 50.44), (50.96, 52.38),
+    (53.1, 55.4), (56.38, 56.78), (57.36, 60.92), (61.7, 62.12), (62.82, 64.58), (65.12, 67.58),
 ]
 
 # ------------------------------------------------------------------ levels (relative to the voice)
 Lv = integrated_lufs(voice_st)
 Lm = integrated_lufs(music)
-# music: un-ducked integrated loudness 6 LU under the voice
-g_music = undb((Lv - 6.0) - Lm)
+# music: un-ducked integrated loudness 2.5 LU under the voice (it fills the pauses), ~14.5 LU under it while words
+# play (-12 dB duck), plus a per-phrase trim (below)
+g_music = undb((Lv - MUSIC_REL_LU) - Lm)
 # SFX stems were levelled in sfx.py against REF_LUFS (= "the voice"): one gain maps REF to the voice loudness.
-# Spots: featured events sit ~5-12 LU under the voice (the "juice!" hit 3 LU under); beds ~19-30 LU under.
-g_sfx = undb(Lv - REF_LUFS)
+# Spots: featured events sit ~6-12 LU under the voice (the "cheat" hit 5 LU under); beds ~22-30 LU under.
+g_sfx = undb(Lv - REF_LUFS + SFX_TRIM_DB)
 g_beds = g_sfx
 g_spots = g_sfx
 print(f"voice {Lv:.1f} LUFS, music {Lm:.1f}; gains music {db(g_music):+.1f} dB, sfx {db(g_sfx):+.1f} dB")
@@ -92,9 +101,11 @@ def ms_width(x, w):
 music_carved = peak_eq(music, 2200, -5.0, 0.7)
 dc = duck_ctrl[:, None]
 music_dyn = music * (1 - dc) + music_carved * dc
-mus = ms_width(music_dyn, 1.1) * g_music * music_duck[:, None]
+# finale: after the last word ("Banachek", ends 67.58 s) the ta-da / tag swells up by FINALE_DB
+finale = undb(FINALE_DB * np.clip((np.arange(N) / SR - 67.62) / 0.3, 0, 1))
+mus = ms_width(music_dyn, 1.1) * g_music * (music_duck * finale)[:, None]
 bed = ms_width(beds, 1.15) * g_beds * bed_duck[:, None]
-spt = spots * g_spots
+spt = spots * g_spots * undb(FINALE_SFX_DB * np.clip((np.arange(N) / SR - 67.62) / 0.3, 0, 1))[:, None]
 
 # phrase-adaptive trim: per phrase, extra music attenuation (up to 6 dB) so that the score's voice band sits
 # >= 14 dB under the words on average and >= 6 dB under them in 80 % of the 100 ms windows.
@@ -112,7 +123,7 @@ for a, b in PHRASES:
         if ve > -40:
             win.append(ve - db(np.sqrt(np.mean(vb_m[j:j + w100] ** 2))))
     p20 = np.percentile(win, 20) if win else 99
-    need = float(np.clip(max(14.0 - mean_snr, 6.0 - p20), 0, 6))
+    need = float(np.clip(max(14.0 - mean_snr, 6.0 - p20), 0, MAX_TRIM_DB))
     if need > 0:
         ramp = np.clip(np.minimum(tt - (a - 0.35), (b + 0.35) - tt) / 0.3, 0, 1)
         trim_db = np.minimum(trim_db, -need * (0.5 - 0.5 * np.cos(np.pi * ramp)))
@@ -170,7 +181,7 @@ def master(v, x, name):
     gain_db = TARGET_LUFS - integrated_lufs(v + x)
     vtp = db(np.abs(signal.resample_poly(v, 4, 1, axis=0)).max())
     tmp = os.path.join(BUILD, f"{name}_tmp.wav")
-    for it in range(6):
+    for it in range(4):
         g = undb(gain_db)
         y, gr = true_peak_limit(v * g, x * g, TP_CEIL_DB)
         y[:secs(0.002)] *= np.linspace(0, 1, secs(0.002))[:, None]
@@ -179,7 +190,7 @@ def master(v, x, name):
         li, tp = ffmpeg_loudness(tmp)
         print(f"  {name} iter {it}: gain {gain_db:+.2f} dB (voice TP {vtp + gain_db:.2f} dBTP), background limiter "
               f"max GR {gr:.1f} dB -> {li:.2f} LUFS, TP {tp:.2f}")
-        if abs(li - TARGET_LUFS) < 0.04 and tp <= -1.0:
+        if abs(li - TARGET_LUFS) < 0.03:
             break
         gain_db += TARGET_LUFS - li
     out = os.path.join(PUBLIC_AUDIO, f"{name}.wav")

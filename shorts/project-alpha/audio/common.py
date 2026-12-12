@@ -1,4 +1,4 @@
-"""Shared DSP helpers for the sound design of "The Invisible Robber".
+"""Shared DSP helpers for the sound design of "The Fake Psychics" (Project Alpha).
 
 Everything is synthesized from scratch (noise, sines, filters). 48 kHz float.
 """
@@ -9,8 +9,8 @@ import soundfile as sf
 from scipy import signal
 
 SR = 48000
-TOTAL_S = 59.5
-N = int(round(TOTAL_S * SR))  # 2_856_000 samples
+TOTAL_S = 70.8
+N = int(round(TOTAL_S * SR))  # 3_398_400 samples
 FPS = 30
 # SFX stems are levelled against this reference: "0 rel" = the voice's integrated loudness.
 # mix.py applies a single gain (voice LUFS - REF_LUFS) to both SFX stems.

@@ -11,7 +11,7 @@ export {
   LETTER_PARAGRAPHS,
   LETTER_SIGNATURE,
 } from "./inserts";
-export { drawCharacter, SPECS, PPM, DESIGN_W, DESIGN_H, SOLE_Y, isBlinking, headsOf } from "./toon";
+export { drawCharacter, SPECS, ALPHA_CAST, PPM, DESIGN_W, DESIGN_H, SOLE_Y, isBlinking, headsOf } from "./toon";
 export {
   WALK_CYCLE,
   WALK_SPEED,
@@ -32,4 +32,27 @@ export {
   SELFIE_EJECT,
   JAW_DROP_END,
   REMOTE_CLICK,
+  COOL_CYCLE,
+  COOL_HALF_STRIDE_M,
+  COOL_SPEED,
+  STEP_OUT_END,
+  WINK_FRAMES,
+  LEAN_MIC_END,
+  STUNNED_END,
+  TOSS_RELEASE,
+  DOME_END,
+  CARD_APPEAR,
+  TYPE_CYCLE,
+  ASK_END,
+  FLASH_AT,
+  BOW_FRAMES,
+  SPOON_RUB_CYCLE,
+  SPOON_HANDLE_M,
+  SPOON_LEN_M,
+  CHECK_W,
+  CHECK_H,
+  CHECK_Y,
+  CHECK_GRIP_M,
+  CHECK_PAIR_SPACING,
+  PODIUM_H,
 } from "./poses";

@@ -11,6 +11,9 @@ export type ArmR = {
   open?: boolean; // open palm (slightly bigger hand)
   mitt?: { rot: number; s?: number } | null; // flat hand shape (fingers toward local -y, rotated clockwise)
   thumb?: boolean; // fist with the thumb up
+  spread?: { rot: number; s?: number } | null; // open hand, fingers spread (rot: finger direction, clockwise from up)
+  point?: number | null; // fist with the index finger out (direction, clockwise from up)
+  pocket?: boolean; // hand hidden in a pocket (no hand drawn)
 };
 export type LegR = {
   foot: Pt; // sole point under the ankle
@@ -44,13 +47,25 @@ export type PropKind =
   | "remote" // flash = IR click
   | "cash"
   | "drops" // falling juice drops: data = frame in the squeeze cycle, len = fall (HH)
-  | "sparkle"; // twinkles around a point: data = frame
+  | "sparkle" // twinkles around a point: data = frame
+  // ---- "The Fake Psychics"
+  | "spoon" // at = handle end (hold point), bowl toward local -y; data = bend 0..1
+  | "check" // novelty check: data 0 = whole (centre), 1 = left half (at = left edge, mid-height), 2 = right half (at = right edge)
+  | "clipboard" // data 0 = paper side, 1 = board back
+  | "typed" // typed letter sheet
+  | "paperBall" // crumpled letter
+  | "photos" // two small photos of the boys, fanned
+  | "card" // playing card (ace), s = pop scale
+  | "pressCamera" // 35 mm camera + flash gun: data 0 front (lens to viewer), 1 profile (lens toward +x); flash 0..1
+  | "notepad" // spiral pad: data = frame (scribbles grow); sqy < 1 tilts
+  | "pencil"
+  | "microphone"; // handheld mic, head toward local -y
 export type PropR = {
   kind: PropKind;
   at: Pt;
   rot?: number; // radians, clockwise on screen (unmirrored)
   s?: number;
-  layer?: "back" | "mid" | "front";
+  layer?: "back" | "body" | "mid" | "front"; // body = over the torso, under the arms
   data?: number;
   sq?: number; // horizontal squash in prop space (3/4 views), default 1
   sqy?: number; // vertical squash (tilted toward the viewer), default 1
@@ -70,6 +85,9 @@ export type FaceOv = {
   glow?: number; // 0..1 cool screen light on the face from below
   jaw?: number; // 0..1+ jaw drop (stretches the chin and the "drop" mouth)
   lift?: number; // face features shifted up (H units): looking up in front view
+  eyes2?: EyeT | null; // screen-right eye only (wink)
+  brows2?: Brow | null; // screen-right brow only
+  vein?: boolean; // strain "vein" mark on the forehead
 };
 export type Rig = {
   turn: number; // 0 front .. 1 profile
@@ -101,6 +119,8 @@ export type PoseCtx = {
   hk: number; // head scale (1 adults, bigger for the kid)
   tableH: number; // table height in metres (side/front table poses)
   flexSeat: boolean; // a seatHeight was given: flex poses (outraged, jawDrop) sit
+  mir: number; // 1, or -1 when the canvas is mirrored (facing -1 or mirror)
+  bend: number; // spoon bend 0..1 (Character `bend`)
 };
 
 export const WALK_CYCLE = 24;
@@ -130,6 +150,32 @@ export const SELFIE_FLASH = 50; // flash frames 50-54 (s10 starts at 560 -> EVEN
 export const SELFIE_EJECT = 56; // photo slides out 56-66 (EVENTS.photoEject 616)
 export const JAW_DROP_END = 8; // jaw fully open (one-shot 0-8, then holds)
 export const REMOTE_CLICK = 10; // remote LED + IR arcs 10-14
+// ---- "The Fake Psychics"
+export const COOL_CYCLE = 32;
+export const COOL_HALF_STRIDE_M = 0.26;
+export const COOL_SPEED = (2 * COOL_HALF_STRIDE_M) / (COOL_CYCLE / 2 / 30); // 0.975 m/s
+export const STEP_OUT_END = 15; // stepOut: standing by 15, small wave 18-44
+export const WINK_FRAMES: [number, number] = [2, 10]; // eye closed 2..9
+export const LEAN_MIC_END = 20;
+export const STUNNED_END = 8;
+export const TOSS_RELEASE = 9; // tossLetter: crumple 4-9, released at 9, ball off the card by ~19
+export const DOME_END = 25;
+export const CARD_APPEAR = 10; // cardFlick: card pops in 10-14 (+ sparkle to 24)
+export const TYPE_CYCLE = 8;
+export const ASK_END = 12;
+export const FLASH_AT = 12; // flashPhoto: flash 12-16
+export const BOW_FRAMES: [number, number, number] = [10, 24, 34]; // down by 10, hold, up by 34
+export const SPOON_RUB_CYCLE = 12;
+export const SPOON_HANDLE_M = 0.14; // spoon: handle end -> neck
+export const SPOON_LEN_M = 0.21;
+// Giant check (metres): 1.6 x 0.7, centre CHECK_Y above the ground. checkLeft / checkRight
+// holders stand CHECK_PAIR_SPACING apart (same z, facing 0) and their halves meet in the middle.
+export const CHECK_W = 1.6;
+export const CHECK_H = 0.7;
+export const CHECK_Y = 0.74;
+export const CHECK_GRIP_M = 0.26; // the held end sits this far to the holder's outer side
+export const CHECK_PAIR_SPACING = CHECK_W - 2 * CHECK_GRIP_M; // 1.08 m
+export const PODIUM_H = 1.05; // podiumAsk default hand height (tableHeight overrides)
 
 const TAU = Math.PI * 2;
 export const cyc = (f: number, n: number) => (((f % n) + n) % n) / n;
@@ -210,6 +256,43 @@ const base = (c: PoseCtx, hipY = HIP_Y, lean = 0): Rig => {
 
 const S_ = (r: Rig) => shoulderOf(r.hip, r.lean, r.turn > 0);
 
+// Spoon bend for a pose: bentSpoon carry = 1, else the Character `bend`
+const spoonBend = (c: PoseCtx, dflt = 0) =>
+  c.carry === "bentSpoon" ? 1 : c.carry === "spoon" ? c.bend : Math.max(dflt, c.bend);
+
+// Giant check held toward the camera. checkLeft / checkRight: both hands on one end
+// (the half is drawn in screen space so two holders line up); else the whole 1.2 m check.
+const holdCheck = (r: Rig, c: PoseCtx, carry: Carry, lift: number) => {
+  const H = (mm: number) => mm / c.m;
+  const bob = 0.008 * Math.sin((TAU * c.f) / 50);
+  if (carry === "checkLeft" || carry === "checkRight") {
+    const half = carry === "checkLeft" ? 1 : 2;
+    const dir = (half === 1 ? 1 : -1) * c.mir; // local x direction the check extends
+    const cy = H(CHECK_Y + lift + bob);
+    const edge = -dir * H(CHECK_GRIP_M);
+    const outer: ArmR = { hand: [edge + dir * H(0.04), cy + H(0.12)], pref: [-dir, -0.5] };
+    const inner: ArmR = { hand: [edge + dir * H(0.3), cy + H(CHECK_H / 2 - 0.02)], pref: [dir, -0.6] };
+    if (c.side) {
+      r.armN = { ...outer, pref: [-0.4, -1] };
+      r.armF = { ...inner, behind: false };
+    } else if (dir > 0) {
+      r.armN = outer;
+      r.armF = inner;
+    } else {
+      r.armF = outer;
+      r.armN = inner;
+    }
+    r.props.push({ kind: "check", at: [edge, cy], data: half, layer: "mid" });
+  } else {
+    const cy = H(0.84 + lift + bob);
+    const w = H(0.6);
+    r.armN = { hand: [-w + H(0.04), cy + H(0.08)], pref: [-1, -0.5] };
+    r.armF = { hand: [w - H(0.04), cy + H(0.08)], pref: [1, -0.5] };
+    r.props.push({ kind: "check", at: [0, cy], data: 0, s: 0.75, layer: "mid" });
+  }
+  r.caneArm = null;
+};
+
 // Hold props in front of the body (carry overlay)
 const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
   if (!carry) return;
@@ -230,10 +313,31 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
     const C: Pt = c.side ? add(S, [0.38, -0.62]) : add(S, [-0.12, -0.6]);
     r.armN = { hand: add(C, [-0.06, -0.08]) };
     r.props.push({
-      kind: carry === "envelope" ? "envelope" : "letter",
+      kind: carry === "envelope" ? "envelope" : "typed",
       at: C,
       rot: c.side ? -0.25 : -0.15,
+      s: carry === "letter" ? 0.85 : 1,
     });
+  } else if (carry === "giantCheck" || carry === "checkLeft" || carry === "checkRight") {
+    holdCheck(r, c, carry, 0);
+  } else if (carry === "clipboard" || carry === "notepad") {
+    const C: Pt = c.side ? add(S, [0.34, -0.6]) : add(S, [-0.3, -0.64]);
+    r.armN = { hand: add(C, c.side ? [-0.02, -0.1] : [-0.1, -0.14]), pref: c.side ? [-0.4, -1] : [-1, -0.5] };
+    r.props.push({ kind: carry, at: C, rot: c.side ? 0.1 : -0.2, data: 0, sq: c.side ? 0.6 : 1, layer: "mid" });
+  } else if (carry === "pressCamera") {
+    const C: Pt = c.side ? add(S, [0.42, -0.58]) : [0, S[1] - 0.62];
+    if (c.side) {
+      r.armN = { hand: add(C, [-0.06, -0.12]), pref: [-0.4, -1] };
+      r.armF = { hand: add(C, [0.1, -0.1]), behind: true };
+    } else {
+      r.armN = { hand: add(C, [-0.24, -0.04]), pref: [-1, -0.5] };
+      r.armF = { hand: add(C, [0.24, -0.04]), pref: [1, -0.5] };
+    }
+    r.props.push({ kind: "pressCamera", at: C, data: c.side ? 1 : 0, layer: "mid" });
+  } else if (carry === "photos") {
+    const C: Pt = c.side ? add(S, [0.42, -0.5]) : add(S, [-0.36, -0.6]);
+    r.armN = { hand: C, pref: c.side ? [-0.4, -1] : [-1, -0.5] };
+    r.props.push({ kind: "photos", at: add(C, [0.03, 0.16]), rot: c.side ? 0.1 : -0.1, sq: c.side ? 0.7 : 1 });
   } else if (carry === "phone") {
     // held in the near hand, lit screen toward the character
     const C: Pt = c.side ? add(S, [0.4, -0.5]) : add(S, [-0.16, -0.56]);
@@ -284,6 +388,10 @@ const applyCarry = (r: Rig, c: PoseCtx, carry: Carry) => {
     else if (carry === "chalk") r.props.push({ kind: "chalk", at: add(C, [0.06, 0.04]), rot: -0.8 });
     else if (carry === "coffee") r.props.push({ kind: "coffee", at: add(C, [0.0, 0.1]) });
     else if (carry === "remote") r.props.push({ kind: "remote", at: add(C, [0.07, 0.02]), rot: -0.35 });
+    else if (carry === "spoon" || carry === "bentSpoon")
+      r.props.push({ kind: "spoon", at: add(C, [0.0, 0.02]), rot: c.side ? 0.25 : -0.1, data: spoonBend(c), layer: "mid" });
+    else if (carry === "playingCard") r.props.push({ kind: "card", at: add(C, [0.04, 0.15]), rot: -0.2 });
+    else if (carry === "microphone") r.props.push({ kind: "microphone", at: add(C, [0.0, 0.05]), rot: c.side ? 0.35 : -0.1, layer: "mid" });
   }
 };
 
@@ -1673,6 +1781,692 @@ const P: Record<Pose, PoseFn> = {
     }
     return r;
   },
+
+  // ------------------------------------------------------------ The Fake Psychics
+  presentCheck: (c) => {
+    // both hands on one end of the giant check (lifted 0-8 with overshoot), big proud bob
+    const lift = 0.04 * easeBack(c.f / 8);
+    const r = base(c, HIP_Y, -0.03);
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.012;
+    const carry: Carry = c.carry === "checkLeft" || c.carry === "checkRight" ? c.carry : "giantCheck";
+    holdCheck(r, c, carry, lift);
+    r.head.tilt = c.side ? -0.04 : carry === "checkLeft" ? 0.07 * c.mir : carry === "checkRight" ? -0.07 * c.mir : 0.03;
+    return r;
+  },
+
+  stepOut: (c) => {
+    // one-shot: crouched in the car door -> standing by STEP_OUT_END, then a small wave 18-44
+    const f = c.f;
+    const k = ease(f / STEP_OUT_END);
+    const hipY = lerp(HIP_Y - 0.5, HIP_Y, k);
+    const r = base(c, hipY, lerp(0.55, 0, k));
+    r.breath = f > STEP_OUT_END ? Math.sin((TAU * f) / 96) * 0.012 : 0;
+    const S = S_(r);
+    const wave = ease((f - 18) / 6) * (1 - ease((f - 38) / 6));
+    const wv = 0.07 * Math.sin((TAU * (f - 18)) / 10);
+    if (c.side) {
+      r.legN = { foot: [lerp(0.52, 0.12, k), lerp(0.06, 0, k)] };
+      r.legF = { foot: [lerp(-0.34, -0.1, k), 0.34 * (1 - ease(f / 10))], toe: 0.3 * (1 - k) };
+      r.armN = { hand: lerpP(add(S, [0.52, 0.22]), add(S, [-0.12, -0.95]), ease((f - 4) / 12)), pref: [-0.4, -1] };
+      r.armF =
+        wave > 0.01
+          ? { hand: lerpP(add(S, [0.12, -0.98]), add(S, [0.4 + wv, 0.44]), wave), pref: [0.3, -1], open: true }
+          : { hand: add(S, [0.12, -0.98]), behind: true };
+      r.head.tilt = lerp(-0.2, 0, k);
+    } else {
+      const kn = 1 - k;
+      const ky = (hipY + 0.085) * 0.5;
+      r.legN = { foot: [-0.22, 0], knee: [-0.18 - 0.26 * kn, ky], front: true };
+      r.legF = { foot: [0.22, 0], knee: [0.18 + 0.26 * kn, ky], front: true };
+      r.armN = { hand: lerpP(add(S, [-0.72, 0.08]), add(S, [-0.46, -1.0]), ease((f - 4) / 12)), pref: [-1, -0.5] };
+      r.armF =
+        wave > 0.01
+          ? { hand: lerpP(add(S, [0.46, -1.0]), add(S, [0.6 + wv, 0.42]), wave), pref: [1, -0.6], open: true }
+          : { hand: add(S, [0.46, -1.0]) };
+      r.head.off = add(r.head.off, [0, -0.06 * kn]);
+    }
+    return r;
+  },
+
+  coolWalk: (c) => {
+    // slow swagger: lean back, rolling shoulders, nod; mike keeps his hands in his pockets
+    const p = cyc(c.f, COOL_CYCLE);
+    const L = COOL_HALF_STRIDE_M / c.m;
+    const bob = 0.045 * Math.cos(TAU * 2 * (p - 0.25));
+    const r = base(c, HIP_Y - 0.04 + bob, -0.07);
+    Object.assign(r, walkLegs(c, p, L, 0.75));
+    const pocket = c.ch === "mike";
+    if (c.side) {
+      const S = S_(r);
+      const sw = Math.cos(TAU * p);
+      if (pocket) {
+        r.armN = { hand: [0.2, HIP_Y + 0.04], elbow: add(S, [-0.2, -0.5]), pocket: true };
+        r.armF = { hand: [0.14, HIP_Y + 0.06], elbow: add(S, [-0.12, -0.52]), pocket: true, behind: true };
+      } else {
+        r.armN = swingArm(S, -0.45 * sw, 0.3 + 0.25 * Math.max(0, -sw), false);
+        r.armF = swingArm(S, 0.45 * sw, 0.3 + 0.25 * Math.max(0, sw), true);
+      }
+      r.head.tilt = -0.06 + 0.04 * Math.sin(TAU * 2 * p);
+    } else {
+      const sw = Math.sin(TAU * p);
+      r.hip = [0.06 * sw, r.hip[1]];
+      const S = S_(r);
+      if (pocket) {
+        r.armN = { hand: [-0.3 + 0.06 * sw, HIP_Y + 0.02], elbow: [-0.62 + 0.06 * sw, HIP_Y + 0.46], pocket: true };
+        r.armF = { hand: [0.3 + 0.06 * sw, HIP_Y + 0.02], elbow: [0.62 + 0.06 * sw, HIP_Y + 0.46], pocket: true };
+      } else {
+        r.armN = { hand: add(S, [-0.5 - 0.04 * sw, -0.95 + 0.08 * sw]), pref: [-1, -0.4] };
+        r.armF = { hand: add(S, [0.5 - 0.04 * sw, -0.95 - 0.08 * sw]), pref: [1, -0.4] };
+      }
+      r.head.off = add(r.head.off, [0.04 * sw, 0.01 * Math.cos(TAU * 2 * p)]);
+      r.head.tilt = 0.07 * sw;
+    }
+    applyCarry(r, c, c.carry);
+    return r;
+  },
+
+  mystic: (c) => {
+    // hands raised forward, fingers spread (raise 0-10), narrowed eyes, hover + sway
+    const f = c.f;
+    const up = easeBack(f / 10);
+    const hov = 0.05 + 0.035 * Math.sin((TAU * f) / 48);
+    const sway = Math.sin((TAU * f) / 72);
+    const r = base(c, HIP_Y + hov, -0.03);
+    r.breath = Math.sin((TAU * f) / 60) * 0.015;
+    r.legN = { ...r.legN, foot: [r.legN.foot[0], hov] };
+    r.legF = { ...r.legF, foot: [r.legF.foot[0], hov + 0.02] };
+    if (!c.side) r.hip = [0.03 * sway, r.hip[1]];
+    const S = S_(r);
+    const wig = 0.1 * Math.sin((TAU * f) / 16);
+    if (c.side) {
+      r.armN = { hand: lerpP(add(S, [0.1, -0.95]), add(S, [0.7, 0.0 + 0.03 * sway]), up), pref: [-0.2, -1], spread: { rot: 1.2 + wig } };
+      r.armF = { hand: lerpP(add(S, [0.12, -0.98]), add(S, [0.62, 0.16 - 0.03 * sway]), up), pref: [-0.2, -1], spread: { rot: 1.0 - wig, s: 0.9 } };
+      r.head.tilt = -0.04;
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(S, [sgn * 0.74, -0.16 + 0.03 * sway * sgn]), up),
+          pref: [sgn, -0.9],
+          spread: { rot: sgn * (0.3 + wig) },
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+      r.head.tilt = 0.04 * sway;
+    }
+    r.face = { eyes: "narrow" };
+    return r;
+  },
+
+  stareSpoon: (c) => {
+    // seated at the table: spoon upright, held by the handle end; the other finger rubs the neck
+    const r = seatedBase(c, 0.24);
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.01;
+    const ty = tableY(c);
+    const rub = Math.sin((TAU * c.f) / SPOON_RUB_CYCLE);
+    const hl = SPOON_HANDLE_M / c.m;
+    const bend = spoonBend(c);
+    if (c.side) {
+      const hold: Pt = [tableX(c) + 0.06, ty + 0.2];
+      const neck: Pt = add(hold, [0, hl]);
+      r.armN = { hand: hold, pref: [-0.4, -1] };
+      r.armF = { hand: add(neck, [0.1 + 0.02 * rub, -0.02 + 0.025 * rub]), pref: [-0.4, -1], point: -Math.PI / 2 - 0.2 };
+      r.props.push({ kind: "spoon", at: hold, rot: 0, data: bend, layer: "mid" });
+      r.head.off = add(r.head.off, [0.06, -0.06]);
+      r.head.tilt = 0.12;
+      r.head.gaze = [0.03, 0.035];
+    } else {
+      const hold: Pt = [-0.1, ty + 0.2];
+      const neck: Pt = add(hold, [0, hl]);
+      r.armN = { hand: hold, pref: [-1, -0.4] };
+      r.armF = { hand: add(neck, [0.13 + 0.02 * rub, 0.012 * rub]), pref: [1, -0.4], point: -Math.PI / 2 - 0.25 };
+      r.props.push({ kind: "spoon", at: hold, rot: 0, data: bend, layer: "mid" });
+      r.head.off = add(r.head.off, [0, -0.08]);
+      r.head.tilt = 0.06;
+      r.head.gaze = [-0.02, 0.045];
+    }
+    r.face = { eyes: "stare" };
+    return r;
+  },
+
+  handsOver: (c) => {
+    // both hands hovering palms-down over a box on the table, small circles + tremble
+    const r = c.flexSeat ? seatedBase(c, 0.2) : base(c, HIP_Y, 0.12);
+    r.breath = Math.sin((TAU * c.f) / 70) * 0.012;
+    const hy = (c.tableH + 0.36) / c.m;
+    const a = (TAU * c.f) / 40;
+    const jit = tremble(c.f, 0.008);
+    const circ: Pt = [0.03 * Math.cos(a), 0.02 * Math.sin(a)];
+    if (c.side) {
+      const hx = (0.42 + 0.2) / c.m;
+      r.armN = { hand: add(add([hx - 0.06, hy], circ), jit), pref: [-0.3, -1], spread: { rot: 2.2 } };
+      r.armF = { hand: add([hx + 0.1, hy + 0.04], [-circ[0], -circ[1]]), pref: [-0.3, -1], spread: { rot: 2.0, s: 0.9 } };
+      r.head.tilt = 0.1;
+      r.head.gaze = [0.03, 0.04];
+    } else {
+      r.armN = { hand: add(add([-0.28, hy], circ), jit), pref: [-1, -0.4], spread: { rot: Math.PI + 0.3 } };
+      r.armF = { hand: add([0.28, hy], [-circ[0], circ[1]]), pref: [1, -0.4], spread: { rot: Math.PI - 0.3 } };
+      r.head.off = add(r.head.off, [0, -0.05]);
+      r.head.gaze = [0, 0.05];
+    }
+    r.face = { eyes: "stare" };
+    return r;
+  },
+
+  wink: (c) => {
+    // looks to camera, eye closed WINK_FRAMES, sly grin; steve adds a finger-gun, mike keeps hands in pockets
+    const f = c.f;
+    const [w0, w1] = WINK_FRAMES;
+    const pop = easeBack(f / 6);
+    const r = base(c, HIP_Y, -0.03);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    r.head.tilt = (c.side ? -0.05 : 0.09) * pop;
+    if (c.side) r.head.turnAdd = -0.55 * pop;
+    if (c.ch === "mike") {
+      if (c.side) {
+        r.armN = { hand: [0.2, HIP_Y + 0.04], elbow: add(S, [-0.2, -0.5]), pocket: true };
+        r.armF = { hand: [0.14, HIP_Y + 0.06], elbow: add(S, [-0.12, -0.52]), pocket: true, behind: true };
+      } else {
+        r.armN = { hand: [-0.3, HIP_Y + 0.02], elbow: [-0.62, HIP_Y + 0.46], pocket: true };
+        r.armF = { hand: [0.3, HIP_Y + 0.02], elbow: [0.62, HIP_Y + 0.46], pocket: true };
+      }
+    } else {
+      const recoil = f >= 4 && f < 8 ? Math.sin(((f - 4) / 4) * Math.PI) * 0.06 : 0;
+      if (c.side) {
+        r.armN = { hand: lerpP(add(S, [0.1, -0.95]), add(S, [0.62, -0.3 + recoil]), pop), pref: [-0.2, -1], point: 1.2 - recoil * 3 };
+        r.armF = fistOnHip(c, 1, true);
+      } else {
+        r.armF = { hand: lerpP(add(S, [0.46, -1.0]), add(S, [0.56, -0.46 + recoil]), pop), pref: [1, -0.6], point: 0.55 - recoil * 3 };
+        r.armN = fistOnHip(c, -1);
+      }
+    }
+    const shut = f >= w0 && f < w1;
+    r.face = shut ? { eyes2: "wink", brows: [-0.06, -0.06, 0.04], brows2: [0.035, 0.02, 0.0], mouth: "smugGrin" } : { mouth: "smugGrin" };
+    return r;
+  },
+
+  strain: (c) => {
+    // seated, fingertips at the temples, head trembling, scrunched face (+ Character sweat)
+    const r = seatedBase(c, 0.1);
+    const k = c.hk;
+    r.head.off = add(r.head.off, tremble(c.f, 0.012, 0.7));
+    r.breath = Math.sin((TAU * c.f) / 14) * 0.01;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    if (c.side) {
+      r.armN = { hand: add(Hc, [-0.06 * k, 0.0]), elbow: add(S, [0.42, -0.3]), mitt: { rot: -0.3, s: 0.9 } };
+      r.armF = { hand: add(Hc, [0.14 * k, 0.04 * k]), elbow: add(S, [0.52, -0.22]), mitt: { rot: 0.2, s: 0.85 } };
+    } else {
+      r.armN = { hand: add(Hc, [-0.5 * k, -0.04 * k]), elbow: add(S, [-0.64, -0.44]), mitt: { rot: 0.25, s: 0.95 } };
+      r.armF = { hand: add(Hc, [0.5 * k, -0.04 * k]), elbow: add(S, [0.64, -0.44]), mitt: { rot: -0.25, s: 0.95 } };
+    }
+    r.face = { eyes: "squeeze", mouth: "grit", brows: [0.07, -0.03, -0.01], vein: true };
+    return r;
+  },
+
+  leanMic: (c) => {
+    // seated at the table, forearms on it, leaning toward the table mic (ramps 0-LEAN_MIC_END, holds)
+    const k = ease(c.f / LEAN_MIC_END);
+    const r = seatedBase(c, lerp(0.06, 0.4, k));
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.01;
+    const ty = tableY(c);
+    if (c.side) {
+      const tx = tableX(c);
+      r.armN = { hand: [tx + 0.22, ty + 0.06], elbow: [tx - 0.2, ty + 0.06] };
+      r.armF = { hand: [tx + 0.28, ty + 0.07], elbow: [tx - 0.14, ty + 0.07], behind: true };
+      r.head.off = add(r.head.off, [0.08 * k, -0.03 * k]);
+      r.head.tilt = -0.04 * k;
+    } else {
+      r.armN = { hand: [-0.14, ty + 0.07], elbow: [-0.56, ty + 0.05] };
+      r.armF = { hand: [0.14, ty + 0.08], elbow: [0.56, ty + 0.06] };
+      r.head.off = add(r.head.off, [0, -0.1 * k]);
+    }
+    r.head.gaze = [0, 0.012 * k];
+    return r;
+  },
+
+  deadpan: (c) => {
+    // seated at the mic, flat lids, one tiny shrug 0-14 (palms flip up), then still
+    const f = c.f;
+    const sh = f < 14 ? Math.sin((Math.PI * f) / 14) : 0;
+    const r = seatedBase(c, 0.12);
+    const ty = tableY(c);
+    r.head.off = add(r.head.off, [0, -0.05 * sh]);
+    r.breath = 0.03 * sh + Math.sin((TAU * f) / 96) * 0.01;
+    if (c.side) {
+      r.armN = { hand: [tableX(c) + 0.12, ty + 0.06 + 0.1 * sh], pref: [-0.4, -1], mitt: sh > 0.3 ? { rot: 1.5, s: 0.9 } : null };
+      r.armF = { hand: [tableX(c) + 0.2, ty + 0.06], behind: true };
+    } else {
+      r.armN = { hand: [-0.26 - 0.06 * sh, ty + 0.07 + 0.12 * sh], pref: [-1, -0.3], mitt: sh > 0.3 ? { rot: -1.3, s: 0.9 } : null };
+      r.armF = { hand: [0.26 + 0.06 * sh, ty + 0.07 + 0.12 * sh], pref: [1, -0.3], mitt: sh > 0.3 ? { rot: 1.3, s: 0.9 } : null };
+    }
+    r.face = { eyes: "flat" };
+    return r;
+  },
+
+  stunned: (c) => {
+    // one-shot 0-STUNNED_END: jaw drops, eyes huge, clipboard / notepad hugged to the chest
+    const j = easeBack(c.f / STUNNED_END);
+    const r = c.flexSeat ? seatedBase(c, 0.06 - 0.12 * j) : base(c, HIP_Y, -0.08 * j);
+    const S = S_(r);
+    r.head.off = add(r.head.off, [c.side ? -0.03 * j : 0, 0.04 * j]);
+    const item: "clipboard" | "notepad" | null =
+      c.carry === "notepad" || c.carry === "clipboard"
+        ? c.carry
+        : c.ch === "professor" || c.ch === "scientist"
+          ? "clipboard"
+          : c.ch === "reporter" || c.ch === "reporter2"
+            ? "notepad"
+            : null;
+    if (item) {
+      const C: Pt = c.side ? add(S, [0.22, -0.5]) : add(S, [0.02, -0.52]);
+      r.props.push({ kind: item, at: C, rot: c.side ? 0.05 : -0.08, data: 1, sq: c.side ? 0.45 : 1, s: item === "notepad" ? 1.1 : 1, layer: "body" });
+      if (c.side) {
+        r.armN = { hand: add(C, [0.04, 0.16]), elbow: add(S, [0.12, -0.52]) };
+        r.armF = { hand: add(C, [0.06, -0.06]), behind: true };
+      } else {
+        r.armN = { hand: add(C, [0.18, 0.15]), elbow: add(S, [-0.46, -0.54]) };
+        r.armF = { hand: add(C, [-0.16, -0.08]), elbow: add(S, [0.48, -0.58]) };
+      }
+    } else if (c.flexSeat) {
+      r.armN = c.side ? { hand: [0.56, c.seatY + 0.12], pref: [-0.4, -1], open: true } : { hand: [-0.26, c.seatY + 0.1], pref: [-1, -0.3], open: true };
+      r.armF = c.side ? { hand: [0.62, c.seatY + 0.14], behind: true } : { hand: [0.26, c.seatY + 0.1], pref: [1, -0.3], open: true };
+    } else if (c.side) {
+      r.armN = { hand: add(S, [0.3, -0.6]), pref: [-0.3, -1], open: true };
+    } else {
+      r.armN = { hand: add(S, [-0.56, -0.82]), open: true };
+      r.armF = { hand: add(S, [0.56, -0.82]), open: true };
+    }
+    r.face = { eyes: "huge", mouth: "drop", jaw: Math.max(0, j), brows: [-0.15, -0.12, 0.07] };
+    return r;
+  },
+
+  leanIn: (c) => {
+    // leaning in with hands on the knees, peering (slow drift)
+    const sway = Math.sin((TAU * c.f) / 80);
+    if (c.side) {
+      const r = base(c, HIP_Y - 0.24, 0.66 + 0.03 * sway);
+      r.hip = [-0.2, r.hip[1]];
+      r.legN = { foot: [-0.02, 0], knee: [0.24, 0.68] };
+      r.legF = { foot: [0.14, 0], knee: [0.36, 0.7] };
+      r.armN = { hand: [0.3, 0.86], pref: [0, -1] };
+      r.armF = { hand: [0.42, 0.88], behind: true };
+      r.head.off = add(r.head.off, [0.02, 0.05]);
+      r.head.tilt = -0.24;
+      r.head.gaze = [0.03, 0.0];
+      return r;
+    }
+    const r = base(c, HIP_Y - 0.22, 0.6 + 0.03 * sway);
+    r.legN = { foot: [-0.24, 0], knee: [-0.36, 0.64], front: true };
+    r.legF = { foot: [0.24, 0], knee: [0.36, 0.64], front: true };
+    r.armN = { hand: [-0.34, 0.8], pref: [-1, -0.2] };
+    r.armF = { hand: [0.34, 0.8], pref: [1, -0.2] };
+    r.head.off = add(r.head.off, [0.02 * sway, -0.06]);
+    r.head.gaze = [0, 0.02];
+    return r;
+  },
+
+  proudArms: (c) => {
+    // one-shot 0-8: arms thrown wide (palms up) showing off the lab, chest out; then holds
+    const f = c.f;
+    const out = easeBack(f / 8);
+    const br = Math.sin((TAU * f) / 90);
+    const r = base(c, HIP_Y, -0.06 * out);
+    r.breath = 0.02 * br;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: lerpP(add(S, [-0.1, -0.95]), add(S, [0.64, 0.34 + 0.02 * br]), out), pref: [-0.2, -1], mitt: out > 0.5 ? { rot: 1.0 } : null };
+      r.armF = { hand: lerpP(add(S, [0.1, -0.98]), add(S, [-0.5, 0.3]), out), pref: [0.3, -1], mitt: out > 0.5 ? { rot: -0.6 } : null, behind: true };
+      r.head.tilt = -0.08 * out;
+    } else {
+      for (const sgn of [-1, 1]) {
+        const arm: ArmR = {
+          hand: lerpP(add(S, [sgn * 0.46, -1.0]), add(S, [sgn * 0.94, 0.3 + 0.02 * br]), out),
+          elbow: lerpP(add(S, [sgn * 0.5, -0.5]), add(S, [sgn * 0.7, -0.1]), out),
+          mitt: out > 0.5 ? { rot: sgn * 0.75 } : null,
+        };
+        if (sgn < 0) r.armN = arm;
+        else r.armF = arm;
+      }
+      r.face = { lift: 0.025 * out };
+    }
+    return r;
+  },
+
+  readLetter: (c) => {
+    // typed letter in both hands, reading (seated if seatHeight)
+    const sway = Math.sin((TAU * c.f) / 70);
+    const r = c.flexSeat ? seatedBase(c, 0.1) : base(c, HIP_Y, 0.03);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const S = S_(r);
+    if (c.side) {
+      const C = add(S, [0.52, -0.18 + 0.01 * sway]);
+      r.armN = { hand: add(C, [-0.08, -0.13]), pref: [-0.3, -1] };
+      r.armF = { hand: add(C, [0.06, -0.11]), behind: true };
+      r.props.push({ kind: "typed", at: C, rot: 0.08, sq: 0.6 });
+      r.head.tilt = 0.12;
+      r.head.gaze = [0.02, 0.03];
+    } else {
+      const C: Pt = [0.02, S[1] - 0.3 + 0.01 * sway];
+      r.armN = { hand: add(C, [-0.18, -0.12]), pref: [-1, -0.6] };
+      r.armF = { hand: add(C, [0.18, -0.12]), pref: [1, -0.6] };
+      r.props.push({ kind: "typed", at: C, rot: 0.03 * sway });
+      r.head.tilt = 0.04 * sway;
+      r.head.gaze = [0, 0.04];
+    }
+    return r;
+  },
+
+  tossLetter: (c) => {
+    // one-shot: shrug 0-5, crumples the letter 4-9, flicks it over the shoulder (TOSS_RELEASE), ball flies off
+    const f = c.f;
+    const shrug = easeBack(f / 5) * (1 - 0.6 * ease((f - 16) / 8));
+    const crumple = clamp01((f - 4) / 5);
+    const flick = ease((f - 6) / 3);
+    const back = ease((f - 11) / 6);
+    const r = c.flexSeat ? seatedBase(c, 0.06) : base(c, HIP_Y, -0.02);
+    r.head.off = add(r.head.off, [0, -0.06 * shrug]);
+    r.head.tilt = (c.side ? -0.05 : 0.1) * shrug;
+    r.breath = 0.02 * shrug;
+    const S = S_(r);
+    const C: Pt = c.side ? add(S, [0.4, -0.32]) : [0.24, S[1] - 0.42];
+    const over: Pt = c.side ? add(S, [-0.12, 0.62]) : add(S, [0.4, 0.62]);
+    const rest: Pt = c.side ? add(S, [0.1, -0.95]) : add(S, [0.5, -0.92]);
+    const hand = f < TOSS_RELEASE ? lerpP(C, over, flick) : lerpP(over, rest, back);
+    if (c.side) {
+      r.armN = { hand, pref: [-0.2, -1] };
+      r.armF = { hand: lerpP(add(S, [0.12, -0.98]), add(S, [0.4, -0.36]), shrug), mitt: shrug > 0.5 ? { rot: 1.4 } : null, behind: true };
+    } else {
+      r.armF = { hand, pref: [1, -0.4] };
+      r.armN = {
+        hand: lerpP(add(S, [-0.46, -1.0]), add(S, [-0.8, -0.4]), shrug),
+        elbow: lerpP(add(S, [-0.5, -0.5]), add(S, [-0.5, -0.5]), shrug),
+        mitt: shrug > 0.5 ? { rot: -1.25 } : null,
+      };
+    }
+    if (f < TOSS_RELEASE) {
+      if (crumple < 0.6) r.props.push({ kind: "typed", at: add(hand, [0.02, 0.17 * (1 - crumple)]), rot: -0.1 + crumple, s: 1 - 0.8 * crumple, layer: "mid" });
+      else r.props.push({ kind: "paperBall", at: add(hand, [0.0, 0.06]), rot: f * 0.6, layer: "front" });
+    } else {
+      const t = (f - TOSS_RELEASE) / 10;
+      if (t < 1.2) {
+        const dir = c.side ? -1 : 1;
+        r.props.push({ kind: "paperBall", at: add(over, [dir * 1.4 * t, 0.12 + 0.9 * t - 1.5 * t * t]), rot: f * 0.7, s: 1 - 0.25 * t, layer: "front" });
+      }
+    }
+    return r;
+  },
+
+  lowerDome: (c) => {
+    // both hands lower a bell jar over the table 0-DOME_END (the jar is the set's)
+    const k = ease(c.f / DOME_END);
+    const r = base(c, HIP_Y, 0.04 + 0.22 * k);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.01;
+    const hy = lerp((c.tableH + 0.62) / c.m, (c.tableH + 0.3) / c.m, k);
+    const hw = 0.18 / c.m;
+    if (c.side) {
+      const hx = (0.42 + 0.18) / c.m;
+      r.armN = { hand: [hx - 0.1, hy], pref: [-0.3, -1], mitt: { rot: 0.15, s: 0.9 } };
+      r.armF = { hand: [hx + 0.14, hy + 0.02], pref: [-0.3, -1], mitt: { rot: 0.3, s: 0.85 }, behind: true };
+      r.head.tilt = 0.12 * k;
+      r.head.gaze = [0.02, 0.02 + 0.02 * k];
+    } else {
+      r.armN = { hand: [-hw, hy], pref: [-1, -0.5], mitt: { rot: 0.2, s: 0.95 } };
+      r.armF = { hand: [hw, hy], pref: [1, -0.5], mitt: { rot: -0.2, s: 0.95 } };
+      r.head.off = add(r.head.off, [0, -0.04 * k]);
+      r.head.gaze = [0, 0.02 + 0.03 * k];
+    }
+    return r;
+  },
+
+  sternArms: (c) => {
+    // arms crossed, chin up, stern brows + tight mouth
+    const r = P.armsCrossed(c);
+    r.head.tilt = c.side ? -0.05 : 0.0;
+    r.face = { brows: [0.06, -0.03, -0.005], mouth: "tight" };
+    return r;
+  },
+
+  thinkSpoon: (c) => {
+    // bent spoon held up at eye level (carry spoon = straight), other hand on the chin
+    const sway = Math.sin((TAU * c.f) / 80);
+    const r = base(c, HIP_Y, 0.03);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    r.head.tilt = (c.side ? -0.04 : 0.08) + 0.02 * sway;
+    const Hc = headOf(r, k);
+    const bend = c.carry === "spoon" ? c.bend : 1;
+    if (c.side) {
+      const hand = add(Hc, [0.56 * k, -0.44 * k + 0.01 * sway]);
+      r.armN = { hand, pref: [-0.2, -1] };
+      r.armF = { hand: add(Hc, [0.24 * k, -0.47 * k]), elbow: add(S, [0.34, -0.6]) };
+      r.props.push({ kind: "spoon", at: hand, rot: -0.12, data: bend, layer: "mid" });
+      r.head.gaze = [0.03, 0.0];
+    } else {
+      const hand: Pt = [-0.6, Hc[1] - 0.3 + 0.01 * sway];
+      r.armN = { hand, pref: [-1, -0.6] };
+      r.armF = { hand: add(Hc, [0.1 * k, -0.5 * k]), elbow: add(S, [0.3, -0.66]) };
+      r.props.push({ kind: "spoon", at: hand, rot: -0.1, data: bend, layer: "mid" });
+      r.head.turnAdd = -0.22;
+      r.head.gaze = [-0.035, 0.0];
+    }
+    return r;
+  },
+
+  sitSmirk: (c) => {
+    // seated (high-back chair), fingers steepled with a slow tap; carry photos: shows two photos
+    const r = seatedBase(c, -0.02);
+    r.breath = Math.sin((TAU * c.f) / 100) * 0.012;
+    const S = S_(r);
+    const tap = Math.max(0, Math.sin((TAU * c.f) / 30)) * 0.025;
+    r.head.tilt = c.side ? -0.03 : 0.05;
+    if (c.carry === "photos") {
+      if (c.side) {
+        const h = add(S, [0.6, -0.22]);
+        r.armN = { hand: h, pref: [-0.4, -1] };
+        r.armF = { hand: [0.5, c.seatY + 0.24], behind: true };
+        r.props.push({ kind: "photos", at: add(h, [0.04, 0.15]), rot: 0.1, sq: 0.72 });
+      } else {
+        const h = add(S, [-0.62, -0.2]);
+        r.armN = { hand: h, pref: [-1, -0.6] };
+        r.armF = { hand: [0.46, c.seatY + 0.28], elbow: [0.64, c.seatY + 0.56] };
+        r.props.push({ kind: "photos", at: add(h, [0.03, 0.17]), rot: -0.12 });
+      }
+      return r;
+    }
+    if (c.side) {
+      const C = add(S, [0.44, -0.5]);
+      r.armN = { hand: add(C, [-0.02, tap]), elbow: [0.32, c.seatY + 0.3], mitt: { rot: 0.85, s: 0.85 } };
+      r.armF = { hand: add(C, [0.06, 0]), elbow: [0.38, c.seatY + 0.32], mitt: { rot: 0.6, s: 0.8 }, behind: true };
+    } else {
+      const y = S[1] - 0.52;
+      r.armN = { hand: [-0.085, y + tap], elbow: [-0.62, c.seatY + 0.44], mitt: { rot: 0.42, s: 0.85 } };
+      r.armF = { hand: [0.085, y], elbow: [0.62, c.seatY + 0.44], mitt: { rot: -0.42, s: 0.85 } };
+    }
+    return r;
+  },
+
+  cardFlick: (c) => {
+    // hand up beside the face 0-8, a playing card pops between the fingers at CARD_APPEAR (+ sparkle)
+    const f = c.f;
+    const up = easeBack(f / 8);
+    const pop = easeBack((f - CARD_APPEAR) / 4);
+    const r = c.flexSeat ? seatedBase(c, 0.0) : base(c, HIP_Y, -0.02);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    let hand: Pt;
+    if (c.side) {
+      hand = lerpP(add(S, [0.12, -0.9]), add(Hc, [0.44 * k, -0.24 * k]), up);
+      r.armN = { hand, pref: [0.2, -1] };
+      if (!c.flexSeat) r.armF = fistOnHip(c, 1, true);
+    } else {
+      hand = lerpP(add(S, [0.46, -1.0]), add(Hc, [0.66 * k, -0.26 * k]), up);
+      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = c.flexSeat ? { hand: [-0.34, c.seatY + 0.26], elbow: [-0.62, c.seatY + 0.56] } : fistOnHip(c, -1);
+    }
+    if (f >= CARD_APPEAR) {
+      const at = add(hand, [0.05, 0.18]);
+      r.props.push({ kind: "card", at, rot: 0.28, s: Math.max(0.05, pop), layer: "mid" });
+      if (f < CARD_APPEAR + 16) r.props.push({ kind: "sparkle", at, data: f, layer: "front" });
+    }
+    r.head.tilt = 0.05 * up;
+    r.head.gaze = [0.02, 0];
+    return r;
+  },
+
+  typing: (c) => {
+    // seated at the typewriter, hands bouncing on the keys (TYPE_CYCLE)
+    const r = seatedBase(c, 0.16);
+    r.breath = Math.sin((TAU * c.f) / 90) * 0.01;
+    const ty = tableY(c);
+    const ph = (TAU * c.f) / TYPE_CYCLE;
+    const tapN = Math.max(0, Math.sin(ph)) * 0.05;
+    const tapF = Math.max(0, Math.sin(ph + Math.PI)) * 0.05;
+    const ky = ty + 0.12 / c.m;
+    const drift = 0.03 * Math.sin((TAU * c.f) / 37);
+    if (c.side) {
+      const kx = tableX(c) + 0.16 / c.m;
+      r.armN = { hand: [kx + drift, ky + tapN], pref: [-0.3, -1] };
+      r.armF = { hand: [kx + 0.1 - drift, ky + tapF], behind: true };
+      r.head.tilt = 0.1;
+      r.head.gaze = [0.02, 0.03];
+    } else {
+      r.armN = { hand: [-0.17 + drift, ky + tapN], pref: [-1, -0.3] };
+      r.armF = { hand: [0.17 + drift, ky + tapF], pref: [1, -0.3] };
+      r.head.off = add(r.head.off, [0, -0.04]);
+      r.head.gaze = [0, 0.04];
+    }
+    return r;
+  },
+
+  podiumAsk: (c) => {
+    // at the podium (hands on the top), turns + open hand toward screen-right 0-ASK_END (mirror = left)
+    const f = c.f;
+    const g = easeBack(f / ASK_END);
+    const r = base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * f) / 96) * 0.012;
+    const S = S_(r);
+    const py = c.tableH / c.m + 0.04;
+    if (c.side) {
+      r.armN = { hand: lerpP([0.5, py], add(S, [0.84, -0.1]), g), pref: [-0.2, -1], mitt: g > 0.5 ? { rot: 1.45 } : null };
+      r.armF = { hand: [0.56, py], behind: true };
+    } else {
+      r.armF = { hand: lerpP([0.26, py], add(S, [0.98, -0.16]), g), pref: [1, -0.4], mitt: g > 0.5 ? { rot: 1.35 } : null };
+      r.armN = { hand: [-0.26, py], pref: [-1, -0.4] };
+      r.head.turnAdd = 0.45 * g;
+      r.head.gaze = [0.04 * g, 0];
+    }
+    r.head.tilt = 0.04 * g;
+    return r;
+  },
+
+  flashPhoto: (c) => {
+    // press camera raised to the eye 0-8, flash FLASH_AT..+4 (HDR glow), small kick
+    const f = c.f;
+    const up = ease(f / 8);
+    const flash = f >= FLASH_AT && f < FLASH_AT + 5 ? 1 - (f - FLASH_AT) / 5 : 0;
+    const kick = f >= FLASH_AT && f < FLASH_AT + 4 ? Math.sin(((f - FLASH_AT) / 4) * Math.PI) * 0.03 : 0;
+    const r = c.flexSeat ? seatedBase(c, 0.06) : base(c, HIP_Y, 0.02);
+    r.breath = Math.sin((TAU * f) / 96) * 0.01;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    if (c.side) {
+      const cam = lerpP(add(S, [0.42, -0.55]), add(Hc, [0.44 * k, -0.04 * k + kick]), up);
+      r.armN = { hand: add(cam, [-0.08, -0.13]), pref: [-0.4, -1] };
+      r.armF = { hand: add(cam, [0.1, -0.11]), behind: true };
+      r.props.push({ kind: "pressCamera", at: cam, data: 1, flash, layer: "mid" });
+    } else {
+      const cam = lerpP([0, S[1] - 0.62], add(Hc, [0.04, -0.1 * k + kick]), up);
+      r.armN = { hand: add(cam, [-0.25, -0.06]), pref: [-1, -0.6] };
+      r.armF = { hand: add(cam, [0.25, -0.04]), pref: [1, -0.6] };
+      r.props.push({ kind: "pressCamera", at: cam, data: 0, flash, layer: "mid" });
+    }
+    return r;
+  },
+
+  takeNotes: (c) => {
+    // scribbling on a spiral notepad (pencil zigzags, new line every 40 f); seated if seatHeight
+    const f = c.f;
+    const r = c.flexSeat ? seatedBase(c, 0.12) : base(c, HIP_Y, 0.04);
+    r.breath = Math.sin((TAU * f) / 96) * 0.01;
+    const S = S_(r);
+    const scrib = Math.sin((TAU * f) / 5) * 0.035;
+    const line = cyc(f, 40);
+    if (c.side) {
+      const pad = add(S, [0.44, -0.52]);
+      r.armN = { hand: add(pad, [-0.06, -0.13]), pref: [-0.4, -1] };
+      const ph = add(pad, [-0.05 + 0.12 * line + scrib * 0.5, 0.06 + 0.02 * scrib]);
+      r.armF = { hand: ph, pref: [-0.4, -1] };
+      r.props.push({ kind: "notepad", at: pad, rot: 0.15, data: f, sq: 0.6, layer: "mid" });
+      r.props.push({ kind: "pencil", at: ph, rot: -0.5, layer: "front" });
+      r.head.tilt = 0.14;
+      r.head.gaze = [0.02, 0.04];
+    } else {
+      const pad: Pt = [-0.12, S[1] - 0.6];
+      r.armN = { hand: add(pad, [-0.13, -0.13]), pref: [-1, -0.5] };
+      const ph = add(pad, [-0.06 + 0.16 * line + scrib, 0.05 + 0.025 * Math.cos((TAU * f) / 5) - 0.1 * line]);
+      r.armF = { hand: ph, pref: [1, -0.5] };
+      r.props.push({ kind: "notepad", at: pad, rot: -0.1, data: f, layer: "mid" });
+      r.props.push({ kind: "pencil", at: ph, rot: -0.6, layer: "front" });
+      r.head.tilt = 0.08;
+      r.head.gaze = [-0.01, 0.045];
+    }
+    return r;
+  },
+
+  showSpoon: (c) => {
+    // spoon held up at eye level (Character bend / carry bentSpoon), other palm presenting
+    const sway = Math.sin((TAU * c.f) / 70);
+    const r = base(c, HIP_Y, -0.03);
+    r.breath = Math.sin((TAU * c.f) / 96) * 0.012;
+    const k = c.hk;
+    const S = S_(r);
+    const Hc = headOf(r, k);
+    const bend = spoonBend(c);
+    let hand: Pt;
+    if (c.side) {
+      hand = add(Hc, [0.56 * k, -0.44 * k + 0.01 * sway]);
+      r.armN = { hand, pref: [0, -1] };
+      r.armF = { hand: add(S, [0.26, -0.62]), elbow: add(S, [-0.04, -0.55]), behind: true };
+      r.head.gaze = [0.03, 0];
+    } else {
+      hand = [0.62, Hc[1] - 0.42 + 0.01 * sway];
+      r.armF = { hand, pref: [1, -0.6] };
+      r.armN = { hand: add(S, [-0.64, -0.52]), pref: [-1, -0.4], mitt: { rot: -1.15 } };
+      r.head.turnAdd = 0.16;
+      r.head.gaze = [0.03, -0.005];
+    }
+    r.props.push({ kind: "spoon", at: hand, rot: 0, data: bend, layer: "mid" });
+    if (bend > 0.97) r.props.push({ kind: "sparkle", at: add(hand, [0.12, SPOON_LEN_M / c.m - 0.08]), data: c.f, layer: "front" });
+    return r;
+  },
+
+  bow: (c) => {
+    // showman bow: down 0-10, hold, up 24-34 while the other arm sweeps out "ta-da", then holds
+    const f = c.f;
+    const [b0, b1, b2] = BOW_FRAMES;
+    const d = f < b1 ? ease(f / b0) : 1 - ease((f - b1) / (b2 - b1));
+    const ta = ease((f - b1) / (b2 - b1));
+    const r = base(c, HIP_Y - 0.04 * d, 0.85 * d);
+    r.breath = f > b2 ? Math.sin((TAU * f) / 90) * 0.014 : 0;
+    const S = S_(r);
+    if (c.side) {
+      r.armN = { hand: add(S, [0.12 + 0.2 * d, -0.62]), elbow: add(S, [0.02, -0.5]), mitt: { rot: 1.4, s: 0.9 } };
+      r.armF = { hand: add(S, [-0.5 - 0.1 * d, 0.1 + 0.3 * ta]), pref: [0.3, -1], open: true, behind: true };
+      r.head.tilt = 0.25 * d;
+    } else {
+      r.armN = { hand: [0.12, HIP_Y + 0.44 - 0.1 * d], elbow: [-0.52, HIP_Y + 0.72 - 0.1 * d], mitt: { rot: 1.25, s: 0.9 } };
+      r.armF = { hand: add(S, [0.98, -0.34 + 0.6 * ta]), pref: [1, -0.3], mitt: { rot: 1.25 - 0.55 * ta } };
+      r.head.off = add(r.head.off, [0, -0.32 * d]);
+    }
+    if (d > 0.5) r.face = { eyes: "soft" };
+    return r;
+  },
 };
 
 export const poseRig = (pose: Pose, c: PoseCtx): Rig => P[pose](c);
@@ -1725,4 +2519,30 @@ export const POSE_CYCLES: Partial<Record<Pose, number>> = {
   think: 80,
   pointBoard: 30,
   proud: 90,
+  presentCheck: 90,
+  stepOut: 0,
+  coolWalk: COOL_CYCLE,
+  mystic: 144,
+  stareSpoon: SPOON_RUB_CYCLE,
+  handsOver: 40,
+  wink: 0,
+  strain: 0,
+  leanMic: 0,
+  deadpan: 0,
+  stunned: 0,
+  leanIn: 80,
+  proudArms: 0,
+  readLetter: 70,
+  tossLetter: 0,
+  lowerDome: 0,
+  sternArms: 96,
+  thinkSpoon: 80,
+  sitSmirk: 30,
+  cardFlick: 0,
+  typing: TYPE_CYCLE,
+  podiumAsk: 0,
+  flashPhoto: 0,
+  takeNotes: 40,
+  showSpoon: 70,
+  bow: 0,
 };

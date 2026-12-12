@@ -2,127 +2,122 @@
 // "faces" = which way a character standing there looks (cards are billboards; use `facing` to match).
 export type Anchors = Record<string, [number, number, number]>;
 
+// ================================================================ CAMPUS
 /**
- * APT = Apartment (floor y=0, ceiling 2.6, back wall z=-2.6 with the front door + blinds window,
- * left wall x=-3.6 with sink + mirror, right wall x=3.6 with the couch; open toward +Z).
- * - counter:     centre of the kitchen ISLAND top (y=0.92): cutting board, lemon halves, juicer, bowl of lemons.
- * - cookStand:   floor point behind the island; Wheeler faces +Z (camera), island + lemons in the foreground.
- * - mirrorStand: floor point in front of the sink; faces -X toward the mirror on the left wall.
- * - mirror:      centre of the mirror glass (0.64 x 0.82 m, faces +X). Use `mirrorCam` to hide it for a mirror-POV camera.
- * - couchSit:    floor point under the middle seat of the couch (faces -X). Seat height 0.44 (saggy).
- * - tv:          centre of the CRT screen (turned 0.55 rad from +Z toward +X, i.e. toward the couch).
- * - tvBase:      floor point of the TV stand (info).
- * - door:        floor point just inside the front door (door in the back wall, x -0.1..0.8, 2.05 high).
- * - doorOutside: floor point on the outside walkway in front of the door (faces -Z = away from the door).
- * - ceilingLamp: centre of the glowing glass bowl of the hero ceiling lamp (bottom finial at y~2.05).
- * - selfieStand: floor point under/beside the lamp for the selfie (face +X; the lamp is ~0.55 m ahead, above).
- * - window:      centre of the blinds window (info). policeCar: centre of the lot police car (y = lot -0.15).
+ * CAMPUS = 1979 university quad, sunny autumn afternoon (sun from the front-right).
+ * Main building facade at z=-7 facing +Z: central collegiate-Gothic tower (x -3.2..3.2, 19 m, pointed stone
+ * arch entrance at x=0, carved "UNIVERSITY" band, clock) and red-brick wings to x=+-17.
+ * Stone steps: landing y=1.0 (z -7..-5.9), five 0.2 m risers / four 0.42 m treads down to the plaza (y=0) at z=-4.22.
+ * Plaza z -4.22..-0.6, granite curb at z=-0.6, drive (road y=-0.12) z -0.6..4.6 running along X, lawn beyond.
+ * - steps:    top-step centre (landing front edge), y=1.0.
+ * - giver:    millionaire for the check (screen left), on the landing, faces +Z.
+ * - receiver: professor for the check (screen right), on the landing, faces +Z.
+ * - limoFrom: limo centre (road level) where it enters from screen right (+X, out of shot for the s01 cams).
+ * - limoTo:   limo centre when parked in front of the steps. The limo heads -X (nose screen left).
+ * - limoDoor: floor point (road) beside the opened rear door on the camera (+Z) side; he steps out facing +Z.
+ * - sign:     the stone "UNIVERSITY" monument sign on the lawn left of the plaza (front face centre, faces +Z).
+ * - arch:     centre of the arch entrance opening (info, y=2.9). checkMid: midpoint between giver/receiver hands (info).
+ * - plaza:    plaza centre at the foot of the steps (info). archDoors: floor point inside the arch (info).
  */
-export const APT: Anchors = {
-  counter: [-1.65, 0.92, -0.45],
-  cookStand: [-1.65, 0, -1.3],
-  mirrorStand: [-2.6, 0, -1.15],
-  mirror: [-3.5, 1.6, -1.15],
-  couchSit: [2.95, 0, -1.0],
-  tv: [1.82, 0.85, -1.86],
-  tvBase: [1.75, 0, -2.1],
-  door: [0.35, 0, -2.2],
-  doorOutside: [0.35, 0, -3.7],
-  ceilingLamp: [0.9, 2.25, -0.4],
-  selfieStand: [0.35, 0, -0.4],
-  window: [2.9, 1.5, -2.6],
-  policeCar: [0.6, -0.15, -7.6],
+export const CAMPUS: Anchors = {
+  steps: [0, 1.0, -6.0],
+  giver: [-0.72, 1.0, -6.35],
+  receiver: [0.72, 1.0, -6.35],
+  limoFrom: [17, -0.12, 1.3],
+  limoTo: [0.8, -0.12, 1.3],
+  limoDoor: [1.95, -0.12, 2.65],
+  sign: [-5.2, 0.55, -2.0],
+  arch: [0, 2.9, -7.0],
+  archDoors: [0, 1.0, -7.4],
+  checkMid: [0, 2.1, -6.2],
+  plaza: [0, 0, -2.4],
 };
 
-// Security camera geometry (shared by Bank.tsx and the anchors below).
-export const CCTV_PLATE: [number, number, number] = [-5.2, 3.6, -2.6]; // wall plate on the left wall
-export const CCTV_NORMAL: [number, number, number] = [1, 0, 0];
-export const CCTV_AIM: [number, number, number] = [-3.33, 1.3, -0.51]; // where the housing points
-const cctvLens = (): [number, number, number] => {
-  const head = [CCTV_PLATE[0] + 0.5, CCTV_PLATE[1] - 0.06, CCTV_PLATE[2]];
-  const d = [CCTV_AIM[0] - head[0], CCTV_AIM[1] - head[1], CCTV_AIM[2] - head[2]];
-  const l = Math.hypot(d[0], d[1], d[2]);
-  const k = 0.42 / l;
-  return [
-    +(head[0] + d[0] * k).toFixed(3),
-    +(head[1] + d[1] * k - 0.03).toFixed(3),
-    +(head[2] + d[2] * k).toFixed(3),
-  ];
+/** CAMPUS geometry constants used by Campus.tsx (and handy for cameras). */
+export const CAMPUS_DIMS = {
+  FACADE_Z: -7.0,
+  LANDING_Y: 1.0,
+  LANDING_Z0: -5.9, // landing front edge
+  STEP_H: 0.2,
+  STEP_D: 0.42,
+  STEPS: 4, // treads (5 risers)
+  PLAZA_Z1: -0.6, // curb line
+  ROAD_Y: -0.12,
+  ROAD_Z1: 4.6,
 };
 
-/**
- * BANK = Bank lobby (both variants share the layout). Floor y=0, ceiling 4.6, left wall x=-5.2,
- * right wall x=5.2, front wall z=4.6 (glass doors at x -0.95..0.95), teller counter front z=-3.2
- * (counter top y=1.12, glass partition up to 2.55), back wall z=-5.4 behind the tellers.
- * - entrance:   floor point just inside the front doors (faces -Z into the lobby).
- * - lobbyStand: floor point where he stops below the security camera (2.5 m away horizontally, 3.5 m up,
- *               toward the left-back corner; CCTV pitch ~38 deg so the POV does not squash the card).
- * - cctv:       the security camera LENS (POV camera position). cctvMount: wall plate. cctvAim: where it points.
- * - teller:     floor point of the teller behind window 2 (faces +Z).
- * - tellerFront: customer floor point in front of window 2 (faces -Z).
- * - counterTop: deal-tray point on the counter at window 2 (y=1.12).
- * - clock:      centre of the big wall clock (back wall, r=0.55).
- * - doorsOutside: floor point just outside the doors (info).
- */
-export const BANK: Anchors = {
-  entrance: [0, 0, 3.9],
-  lobbyStand: [-3.33, 0, -0.51],
-  cctv: cctvLens(),
-  cctvMount: CCTV_PLATE,
-  cctvAim: CCTV_AIM,
-  teller: [-0.4, 0, -4.25],
-  tellerFront: [-0.4, 0, -2.7],
-  counterTop: [-0.4, 1.12, -3.55],
-  clock: [-0.4, 3.75, -5.35],
-  doorsOutside: [0, 0, 5.4],
+// ================================================================ LAB
+/** LAB geometry constants used by Lab.tsx. */
+export const LAB_DIMS = {
+  X0: -3.6,
+  X1: 3.6,
+  BACK: -3.5,
+  FRONT: 4.6,
+  H: 3.0,
+  HALL_Z: -6.0, // far wall of the hallway
+  HALL_X0: -8.0,
+  HALL_X1: 3.6,
+  HALL_H: 2.75,
+  DOOR_X: -2.6,
+  DOOR_W: 1.0,
+  DOOR_H: 2.15,
+  TABLE_Y: 0.78,
+  SEAT: 0.46, // subject chair seat height
 };
 
 /**
- * BANKST = BankStreet (Pittsburgh, sunny). Bank facade at z=0 facing +Z, x -5.6..5.6. Steps from the
- * sidewalk (y=0) up to a landing (y=0.45) at z 0..0.9; doors in the facade at x=0. Sidewalk z 0..5.2,
- * road z 5.4..12.4 (y=-0.14). East of the bank (x>7) the street opens to the riverfront: river,
- * the yellow arch bridge and green hills (look toward +X/-Z).
- * - door:     landing floor point right in front of the doors (y=0.45). Faces +Z when coming out.
- * - walkFrom: sidewalk point EAST of the bank (riverfront side) where the strut starts; he walks toward -X,
- *             i.e. toward a camera that looks east, with the bridge behind him.
- * - walkTo:   sidewalk point at the foot of the steps (then up to `door`).
- * - steps:    foot of the steps (y=0, centre). stepTop: top step edge (y=0.45).
- * - bridge:   apex of the bridge arch (far away, world position, for look-at).
- * - newsBox / lamp: props (info).
+ * LAB = "PSYCHICAL RESEARCH LAB". Floor y=0, ceiling 3.0, back wall z=-3.5 (door left, equipment bench +
+ * neon sign centre, mainframe right), left wall x=-3.6 (window, desk, bin, filing cabinet, bookshelf),
+ * right wall x=3.6 (blackboard "ESP? PK?", clock), open toward +Z. Hallway behind the back wall (z -3.62..-6,
+ * lockers both sides, notice board opposite the door).
+ * - door:         floor point just inside the door (x=-2.6). Faces +Z when entering.
+ * - doorInside:   where the teens stop after entering (Steve; put Mike ~0.75 m to his right, +X). Faces +Z.
+ * - doorOutside:  floor point in the hallway right outside the door (info).
+ * - table:        hero table-top centre (y=0.78). Table 1.9 x 0.85 m.
+ * - spoon:        hero spoon (its neck/bend point) lying on the table, front centre. Handle toward -X.
+ * - fuseBox:      base centre of the sealed glass fuse box on the table (box 0.32 x 0.24 x 0.26; meter to its right).
+ * - polaroid:     foot of the little Polaroid tripod on the table (left end).
+ * - subjectSeat:  floor under the orange subject chair behind the table, faces +Z. Seat height LAB_DIMS.SEAT = 0.46.
+ * - subjectStand: standing spot behind the table right behind the fuse box (Mike, handsOver), faces +Z.
+ * - scientist1:   stands behind-left of the table, watching (faces +Z / slightly right).
+ * - scientist2:   stands behind-right of the table, watching (faces +Z / slightly left).
+ * - profStand:    professor in front of the table for "proudArms" (s04), faces +Z.
+ * - teen1/teen2:  Steve / Mike side by side in front of the table (s08 "powers"), face +Z.
+ * - domeStand:    professor beside the table (left end) when lowering the bell jar, faces +X/+Z.
+ * - desk:         professor's desk top centre (y=0.76) against the left wall.
+ * - deskStand:    professor standing beside the desk (s20 letter toss / s28 lesson), faces +Z. The bin is behind him.
+ * - bin:          waste-paper bin floor centre (rim y=0.41, radius 0.16).
+ * - sign:         centre of the neon "PSYCHICAL RESEARCH LAB" sign (2.75 x 0.82 m) on the back wall.
+ * - hallStand1/2: Steve / Mike in the hallway right outside the door (s15), face +Z... the hallway camera looks -Z... see README.
+ * - videoCam:     floor point of the 70s video camera tripod (info). deskLamp: lamp bulb (info).
+ * - window/blackboard: centres (info). tapeLine: strict floor tape line (z). noTouchSign: easel sign floor point.
  */
-export const BANKST: Anchors = {
-  door: [0, 0.45, 0.45],
-  walkFrom: [8.5, 0, 3.4],
-  walkTo: [0.6, 0, 2.6],
-  steps: [0, 0, 2.15],
-  stepTop: [0, 0.45, 0.95],
-  bridge: [128, 33, -25],
-  newsBox: [-3.3, 0, 4.4],
-  lamp: [3.6, 0, 4.7],
+export const LAB: Anchors = {
+  door: [-2.6, 0, -3.2],
+  doorInside: [-2.35, 0, -1.75],
+  doorOutside: [-2.6, 0, -4.3],
+  table: [0.3, 0.78, 0],
+  spoon: [0.32, 0.78, 0.2],
+  fuseBox: [0.78, 0.78, -0.06],
+  polaroid: [-0.72, 0.78, 0.2],
+  subjectSeat: [0.3, 0, -0.66],
+  subjectStand: [0.82, 0, -0.66],
+  scientist1: [-0.85, 0, -1.05],
+  scientist2: [1.55, 0, -1.05],
+  profStand: [0.3, 0, 1.35],
+  teen1: [-0.25, 0, 1.25],
+  teen2: [0.85, 0, 1.25],
+  domeStand: [-0.75, 0, 0.55],
+  desk: [-3.2, 0.76, 1.1],
+  deskStand: [-2.3, 0, 1.15],
+  bin: [-3.1, 0, -0.25],
+  sign: [0.62, 2.48, -3.45],
+  hallStand1: [-2.95, 0, -4.6],
+  hallStand2: [-2.2, 0, -4.65],
+  videoCam: [1.75, 0, 1.15],
+  deskLamp: [-3.1, 1.17, 1.52],
+  window: [-3.6, 1.65, 1.1],
+  blackboard: [3.6, 1.55, 0.3],
+  tapeLine: [0.3, 0, 0.92],
+  noTouchSign: [-1.35, 0, 0.75],
 };
-
-// ---------------------------------------------------------------- World B sets (values owned by World B,
-// re-exported from its files so they never drift; docs copied from B_EXPORTS.md).
-/**
- * POLICE (floor y=0, back wall z=-2 with the one-way mirror, steel table centred on the origin, open toward +Z)
- * - tableTop:       centre of the steel table top (y=0.76). Put the hero Lemon here.
- * - suspectSeat:    floor under Wheeler's chair behind the table, facing +Z. Seat height 0.47.
- * - detectiveStand: detective at the table's left end (screen left); the TV is screen right.
- * - tv:             centre of the TV screen on the AV cart (screen right). It faces Wheeler and is angled toward +Z.
- * - lamp:           bottom rim of the hanging lamp shade (info).
- * - mirror:         centre of the one-way mirror (info).
- */
-export { POLICE_ANCHORS as POLICE } from "./PoliceRoom";
-
-/**
- * OFFICE (floor y=0, back wall z=-2.2, open toward +Z). Back wall, left to right: bookcase, chalkboard,
- * diploma/poster/clock, window + desk, filing cabinet.
- * - board:       centre of the chalkboard surface (board 1.75 x 1.45 m, y 0.895..2.345).
- * - boardStand1: just left of the board (screen left); points at the peak (facing 1).
- * - boardStand2: just right of the board (screen right); keeps the curve's tail clear (facing -1 or 0).
- * - deskSeat:    floor under the desk chair, behind the desk, facing +Z. Seat 0.5. The desk hides the legs (frontOffset 0).
- * - readStand:   standing at the desk's left end, reading the newspaper.
- * - desk:        desk top centre (y=0.76).
- * - window:      centre of the window glass (info).
- */
-export { OFFICE_ANCHORS as OFFICE } from "./Office";

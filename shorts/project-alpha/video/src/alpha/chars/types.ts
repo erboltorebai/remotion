@@ -13,7 +13,18 @@ export type CharId =
   | "cop2"
   | "detective"
   | "dunning"
-  | "kruger";
+  | "kruger"
+  // ---- "The Fake Psychics"
+  | "steve"
+  | "mike"
+  | "millionaire"
+  | "professor"
+  | "scientist"
+  | "randi"
+  | "reporter"
+  | "reporter2"
+  | "reporter3"
+  | "banachek";
 
 export type Pose =
   | "stand"
@@ -71,7 +82,34 @@ export type Pose =
   | "laugh" // standing laugh, hand on the belly
   | "think" // hand on the chin
   | "pointBoard" // points at a board with chalk
-  | "proud"; // hands on hips, chest out
+  | "proud" // hands on hips, chest out
+  // ---- "The Fake Psychics"
+  | "presentCheck" // both hands on one end of the giant check (carry checkLeft / checkRight / giantCheck)
+  | "stepOut" // one-shot 0-15: rises out of a car, then stands (small wave 18-44)
+  | "coolWalk" // slow swagger walk cycle (COOL_CYCLE / COOL_SPEED)
+  | "mystic" // hands raised forward, fingers spread, narrowed eyes, hover (pair with glow)
+  | "stareSpoon" // seated at a table: spoon held by the handle end, other hand rubs the neck
+  | "handsOver" // hands hovering palms-down over a box on the table (seated if seatHeight)
+  | "wink" // one-shot wink 2-10 to camera, sly grin
+  | "strain" // seated, fingertips at the temples, scrunched face (pair with sweat)
+  | "leanMic" // seated, leans toward a table mic 0-20, holds
+  | "deadpan" // seated at the mic, flat face, tiny shrug 0-12
+  | "stunned" // one-shot 0-8 jaw drop, clipboard / notepad pressed to the chest (seated if seatHeight)
+  | "leanIn" // hands on knees, leaning in, peering
+  | "proudArms" // one-shot 0-8 arms spread wide, then holds
+  | "readLetter" // reads a typed sheet in both hands
+  | "tossLetter" // one-shot: shrug 0-5, crumple 4-9, flick over the shoulder (release 9), ball flies 9-19
+  | "lowerDome" // both hands lower a bell jar 0-25 (jar itself is the set's)
+  | "sternArms" // arms crossed, stern face
+  | "thinkSpoon" // holds a bent spoon up, hand on the chin
+  | "sitSmirk" // seated, fingers steepled (carry photos: shows two photos)
+  | "cardFlick" // hand up 0-8, a playing card pops between the fingers at 10 (seated if seatHeight)
+  | "typing" // seated typing cycle (TYPE_CYCLE)
+  | "podiumAsk" // at a podium, turns + open-hand gesture to screen-right 0-12 (mirror = left)
+  | "flashPhoto" // raises the press camera 0-8, flash 12-16
+  | "takeNotes" // scribbling on a notepad (seated if seatHeight)
+  | "showSpoon" // spoon held up at eye level (bend prop / carry bentSpoon)
+  | "bow"; // showman bow: down 0-10, hold, up 24-34, then arm out
 
 export type Expr =
   | "neutral"
@@ -92,7 +130,16 @@ export type Expr =
   | "amazed"
   | "outraged"
   | "squint"
-  | "confused";
+  | "confused"
+  // ---- "The Fake Psychics"
+  | "mysterious"
+  | "smirk"
+  | "stunned"
+  | "strain"
+  | "wink"
+  | "deadpan"
+  | "stern"
+  | "showman";
 
 export type Carry =
   | "box"
@@ -110,6 +157,18 @@ export type Carry =
   | "chalk"
   | "coffee"
   | "remote"
+  // ---- "The Fake Psychics"
+  | "spoon"
+  | "bentSpoon"
+  | "giantCheck" // whole novelty check (1.2 m) held by one person
+  | "checkLeft" // holds the LEFT end of the 1.6 m check (draws the left half); partner checkRight CHECK_PAIR_SPACING to the right
+  | "checkRight"
+  | "clipboard"
+  | "photos"
+  | "playingCard"
+  | "pressCamera"
+  | "notepad"
+  | "microphone"
   | null;
 export type PhotoKind = "margaret" | "war";
 
@@ -130,7 +189,11 @@ export type EyeT =
   | "huge" // giant whites, tiny pupils (jaw drop)
   | "wide" // wide whites + pupils (outrage)
   | "smug" // heavy lids, cheeks pushed up
-  | "spark"; // big eyes with a star catchlight (genius)
+  | "spark" // big eyes with a star catchlight (genius)
+  | "narrow" // narrowed slit, lid sloping to the nose (mysterious)
+  | "wink" // closed happy arc with a lash (winking eye)
+  | "flat" // heavy flat lids (deadpan)
+  | "stare"; // intense whites + pupils, lids pressed (staring hard)
 export type MouthT =
   | "line"
   | "smile"
@@ -152,7 +215,10 @@ export type MouthT =
   | "openGrin" // open delighted smile with top teeth
   | "yell" // wide open shout
   | "drop" // jaw-drop oval (stretched by FaceOv.jaw)
-  | "skew"; // small crooked line (confused)
+  | "skew" // small crooked line (confused)
+  | "grit" // clenched teeth (strain)
+  | "flat" // dead straight line (deadpan)
+  | "tight"; // short down-turned pressed line (stern)
 
 export const ALL_POSES: Pose[] = [
   "stand",
@@ -209,6 +275,32 @@ export const ALL_POSES: Pose[] = [
   "think",
   "pointBoard",
   "proud",
+  "presentCheck",
+  "stepOut",
+  "coolWalk",
+  "mystic",
+  "stareSpoon",
+  "handsOver",
+  "wink",
+  "strain",
+  "leanMic",
+  "deadpan",
+  "stunned",
+  "leanIn",
+  "proudArms",
+  "readLetter",
+  "tossLetter",
+  "lowerDome",
+  "sternArms",
+  "thinkSpoon",
+  "sitSmirk",
+  "cardFlick",
+  "typing",
+  "podiumAsk",
+  "flashPhoto",
+  "takeNotes",
+  "showSpoon",
+  "bow",
 ];
 
 export const ALL_EXPRS: Expr[] = [
@@ -231,6 +323,14 @@ export const ALL_EXPRS: Expr[] = [
   "outraged",
   "squint",
   "confused",
+  "mysterious",
+  "smirk",
+  "stunned",
+  "strain",
+  "wink",
+  "deadpan",
+  "stern",
+  "showman",
 ];
 
 export const SEATED_POSES: Pose[] = [
@@ -253,10 +353,26 @@ export const SEATED_POSES: Pose[] = [
   "blowCandles",
   "sitTender",
   "sitWatch",
+  "stareSpoon",
+  "strain",
+  "leanMic",
+  "deadpan",
+  "sitSmirk",
+  "typing",
 ];
 
 // Poses that are seated only when a seatHeight is given (else standing)
-export const FLEX_SEATED_POSES: Pose[] = ["outraged", "jawDrop"];
+export const FLEX_SEATED_POSES: Pose[] = [
+  "outraged",
+  "jawDrop",
+  "handsOver",
+  "stunned",
+  "cardFlick",
+  "takeNotes",
+  "flashPhoto",
+  "readLetter",
+  "tossLetter",
+];
 export const isSeatedPose = (pose: Pose, seatHeight: number | null | undefined) =>
   SEATED_POSES.includes(pose) || (FLEX_SEATED_POSES.includes(pose) && seatHeight != null);
 

@@ -1,5 +1,5 @@
-// CharsPreview: review sheet for "The Invisible Robber" cast, poses, carries,
-// sheen / opacity and close-ups. Frame map: CARDS (40 f unless `len`), then
+// CharsPreview: review sheet for "The Fake Psychics" cast, poses, carries,
+// sweat / glow / spoon bend and close-ups (older casts still compile and draw). Frame map: CARDS (40 f unless `len`), then
 // one expression sheet per SHEETS entry (20 f each). The card label shows
 // "index: label (f<frame in card>)".
 import React, { useLayoutEffect, useRef } from "react";
@@ -37,9 +37,15 @@ type C = {
   talking?: boolean;
   carry?: Carry;
   seat?: number | null; // chair seat height (draws a chair)
+  table?: boolean; // table in front (side: ahead of the character)
+  mic?: boolean; // table mic on the table
+  podium?: boolean;
   res?: number;
   mirror?: boolean;
   sheen?: number;
+  sweat?: number;
+  glow?: number;
+  bend?: number | "anim"; // "anim" = 0..1 over the card
   drip?: number | "anim"; // "anim" = 0..1 over 60 f
   opacity?: number | "anim"; // "anim" = fades 1 -> 0.25 over 0-20
 };
@@ -52,276 +58,287 @@ type Card = {
   night?: boolean;
 };
 
-const W7 = { pos: [0, 1.0, 13] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
+const W10 = { pos: [0, 1.0, 15] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
+const W9 = { pos: [0, 1.0, 9.6] as V3, look: [0, 0.95, 0] as V3, fov: 36 };
 const WIDE = { pos: [0, 1.0, 7.4] as V3, look: [0, 0.9, 0] as V3, fov: 36 };
 const PAIR = { pos: [0, 1.05, 5.2] as V3, look: [0, 0.88, 0] as V3, fov: 36 };
-// wheeler head centre is ~1.46 m (head 0.55 m tall)
-const CU = { pos: [0, 1.5, 1.65] as V3, look: [0, 1.45, 0] as V3, fov: 40 };
-
-const CAST: CharId[] = ["wheeler", "teller", "cop", "cop2", "detective", "dunning", "kruger"];
-const CAST_EXPR: Expr[] = ["smug", "nervous", "neutral", "smile", "talk", "smile", "laugh"];
+const CU2 = { pos: [0, 1.52, 2.4] as V3, look: [0, 1.48, 0] as V3, fov: 40 };
+const CU3 = { pos: [0, 1.48, 3.1] as V3, look: [0, 1.44, 0] as V3, fov: 40 };
+const CUSEAT = { pos: [0, 1.22, 2.3] as V3, look: [0, 1.15, 0.26] as V3, fov: 40 };
 
 const CARDS: Card[] = [
   {
-    label: "cast front: wheeler teller cop cop2 detective dunning kruger",
-    cam: W7,
-    chars: CAST.map((char, i) => ({ char, pose: "stand", expr: CAST_EXPR[i], facing: 0, x: -1.68 + i * 0.56 })),
+    label: "cast A: steve mike randi banachek millionaire",
+    cam: W9,
+    chars: [
+      { char: "steve", pose: "stand", expr: "smirk", facing: 0, x: -1.2 },
+      { char: "mike", pose: "stand", expr: "deadpan", facing: 0, x: -0.6 },
+      { char: "randi", pose: "stand", expr: "smile", facing: 0, x: 0 },
+      { char: "banachek", pose: "stand", expr: "showman", facing: 0, x: 0.6 },
+      { char: "millionaire", pose: "stand", expr: "smile", facing: 0, x: 1.2 },
+    ],
+  },
+  {
+    label: "cast B: professor scientist(clipboard) reporter(notepad) reporter2(mic) reporter3(camera)",
+    cam: W9,
+    chars: [
+      { char: "professor", pose: "stand", expr: "smile", facing: 0, x: -1.2 },
+      { char: "scientist", pose: "stand", expr: "neutral", facing: 0, x: -0.6, carry: "clipboard" },
+      { char: "reporter", pose: "stand", expr: "neutral", facing: 0, x: 0, carry: "notepad" },
+      { char: "reporter2", pose: "stand", expr: "smile", facing: 0, x: 0.6, carry: "microphone" },
+      { char: "reporter3", pose: "stand", expr: "neutral", facing: 0, x: 1.2, carry: "pressCamera" },
+    ],
   },
   {
     label: "cast side (3/4)",
-    cam: W7,
-    chars: CAST.map((char, i) => ({ char, pose: "stand", expr: "neutral", facing: i % 2 ? -1 : 1, x: -1.68 + i * 0.56 })),
+    cam: W10,
+    chars: (["steve", "mike", "randi", "banachek", "millionaire", "professor", "scientist", "reporter", "reporter2", "reporter3"] as CharId[]).map(
+      (char, i) => ({ char, pose: "stand" as Pose, expr: "neutral" as Expr, facing: (i % 2 ? -1 : 1) as 1 | -1, x: -2.25 + i * 0.5 }),
+    ),
   },
   {
-    label: "strut front / side, walk side",
+    label: "CU steve smirk / mike deadpan",
+    cam: CU2,
+    chars: [
+      { char: "steve", pose: "stand", expr: "smirk", facing: 0, x: -0.32, res: 3 },
+      { char: "mike", pose: "stand", expr: "deadpan", facing: 0, x: 0.32, res: 3 },
+    ],
+  },
+  {
+    label: "CU randi front smile / side showman",
+    cam: CU2,
+    chars: [
+      { char: "randi", pose: "stand", expr: "smile", facing: 0, x: -0.3, res: 3 },
+      { char: "randi", pose: "stand", expr: "showman", facing: -1, x: 0.3, res: 3 },
+    ],
+  },
+  {
+    label: "CU banachek / millionaire / professor",
+    cam: CU3,
+    chars: [
+      { char: "banachek", pose: "stand", expr: "showman", facing: 0, x: -0.5, res: 3 },
+      { char: "millionaire", pose: "stand", expr: "smile", facing: 0, x: 0, res: 3 },
+      { char: "professor", pose: "stand", expr: "smile", facing: 0, x: 0.5, res: 3 },
+    ],
+  },
+  {
+    label: "presentCheck pair: checkLeft + checkRight 1.08 m apart (lift 0-8)",
+    cam: { pos: [0, 1.1, 4.6], look: [0, 1.0, 0], fov: 36 },
+    chars: [
+      { char: "millionaire", pose: "presentCheck", expr: "smile", facing: 0, x: -0.54, carry: "checkLeft" },
+      { char: "professor", pose: "presentCheck", expr: "smile", facing: 0, x: 0.54, carry: "checkRight" },
+    ],
+  },
+  {
+    label: "presentCheck giantCheck front / side + stepOut (0-15, wave 18-44)",
+    cam: W9,
+    chars: [
+      { char: "millionaire", pose: "presentCheck", expr: "smile", facing: 0, x: -1.0, carry: "giantCheck" },
+      { char: "professor", pose: "presentCheck", expr: "smile", facing: 1, x: 0.25, carry: "giantCheck" },
+      { char: "millionaire", pose: "stepOut", expr: "smile", facing: 0, x: 1.2 },
+    ],
+  },
+  {
+    label: "coolWalk (32 f) steve front / side, mike side",
     cam: WIDE,
     chars: [
-      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: -0.95 },
-      { char: "wheeler", pose: "strut", expr: "smug", facing: 1, x: 0.1 },
-      { char: "wheeler", pose: "walk", expr: "smile", facing: -1, x: 1.05 },
+      { char: "steve", pose: "coolWalk", expr: "smirk", facing: 0, x: -0.95 },
+      { char: "steve", pose: "coolWalk", expr: "smirk", facing: 1, x: 0.1 },
+      { char: "mike", pose: "coolWalk", expr: "deadpan", facing: -1, x: 1.05 },
     ],
   },
   {
-    label: "squeezeLemon (24 f, wince 8-19)",
-    len: 48,
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "squeezeLemon", expr: "smug", facing: 0, x: -0.5, sheen: 0.6 },
-      { char: "wheeler", pose: "squeezeLemon", expr: "smug", facing: 1, x: 0.45, sheen: 0.6 },
-    ],
-  },
-  {
-    label: "rubFace (20 f) sheen 1",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 0, x: -0.5, sheen: 1 },
-      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 1, x: 0.45, sheen: 1 },
-    ],
-  },
-  {
-    label: "holdUpLemon (up 0-8, brows 10-28)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 0, x: -0.5 },
-      { char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 1, x: 0.4 },
-    ],
-  },
-  {
-    label: "selfie: lens UP, flash 50, eject 56",
-    len: 72,
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "selfie", expr: "genius", facing: 0, x: -0.55 },
-      { char: "wheeler", pose: "selfie", expr: "smug", facing: 1, x: 0.3 },
-    ],
-  },
-  {
-    label: "admirePhoto (giddy 24 f)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 0, x: -0.55 },
-      { char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 1, x: 0.35 },
-    ],
-  },
-  {
-    label: "shrug (0-6) / lookUpCam / thumbsUp (0-6)",
-    cam: W7,
-    chars: [
-      { char: "wheeler", pose: "shrug", expr: "smile", facing: 0, x: -1.6 },
-      { char: "wheeler", pose: "shrug", expr: "smug", facing: 1, x: -0.95 },
-      { char: "wheeler", pose: "lookUpCam", expr: "genius", facing: 0, x: -0.25 },
-      { char: "wheeler", pose: "lookUpCam", expr: "genius", facing: 1, x: 0.35 },
-      { char: "wheeler", pose: "thumbsUp", expr: "genius", facing: 0, x: 1.0 },
-      { char: "wheeler", pose: "thumbsUp", expr: "smug", facing: 1, x: 1.55 },
-    ],
-  },
-  {
-    label: "skipBag (18 f)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "skipBag", expr: "genius", facing: 0, x: -0.55 },
-      { char: "wheeler", pose: "skipBag", expr: "smile", facing: 1, x: 0.4 },
-    ],
-  },
-  {
-    label: "escort (cop) + escorted side",
-    cam: PAIR,
+    label: "mystic + glow 1 (night)",
     night: true,
+    cam: PAIR,
     chars: [
-      { char: "cop", pose: "escort", expr: "neutral", facing: 1, x: -0.62, z: -0.15 },
-      { char: "wheeler", pose: "escorted", expr: "confused", facing: 1, x: 0.0 },
+      { char: "steve", pose: "mystic", expr: "mysterious", facing: 0, x: -0.5, glow: 1 },
+      { char: "mike", pose: "mystic", expr: "mysterious", facing: 1, x: 0.4, glow: 0.7 },
     ],
   },
   {
-    label: "escorted front + cop2 escort (mirror) + cop armsCrossed",
+    label: "stareSpoon (bend 0..1 over card)",
+    cam: PAIR,
+    chars: [
+      { char: "steve", pose: "stareSpoon", expr: "strain", facing: 0, x: -0.5, seat: 0.47, table: true, bend: "anim" },
+      { char: "steve", pose: "stareSpoon", expr: "mysterious", facing: 1, x: 0.05, seat: 0.47, table: true, bend: "anim" },
+    ],
+  },
+  {
+    label: "strain + sweat 1 / 0.5",
+    cam: PAIR,
+    chars: [
+      { char: "steve", pose: "strain", expr: "strain", facing: 0, x: -0.5, seat: 0.47, table: true, sweat: 1 },
+      { char: "steve", pose: "strain", expr: "strain", facing: 1, x: 0.05, seat: 0.47, table: true, sweat: 0.5 },
+    ],
+  },
+  {
+    label: "handsOver seated front / standing side",
+    cam: PAIR,
+    chars: [
+      { char: "mike", pose: "handsOver", expr: "mysterious", facing: 0, x: -0.5, seat: 0.47, table: true },
+      { char: "mike", pose: "handsOver", expr: "mysterious", facing: 1, x: -0.05, table: true },
+    ],
+  },
+  {
+    label: "wink (0-10) steve front / mike front / steve side",
     cam: WIDE,
+    chars: [
+      { char: "steve", pose: "wink", expr: "smirk", facing: 0, x: -0.9 },
+      { char: "mike", pose: "wink", expr: "deadpan", facing: 0, x: 0 },
+      { char: "steve", pose: "wink", expr: "smirk", facing: 1, x: 0.85 },
+    ],
+  },
+  {
+    label: "leanMic (0-20) front / side + deadpan front / side",
+    cam: W9,
+    chars: [
+      { char: "mike", pose: "leanMic", expr: "deadpan", facing: 0, x: -1.25, seat: 0.47, table: true, mic: true, talking: true },
+      { char: "mike", pose: "leanMic", expr: "deadpan", facing: 1, x: -0.75, seat: 0.47, table: true, mic: true },
+      { char: "mike", pose: "deadpan", expr: "deadpan", facing: 0, x: 0.45, seat: 0.47, table: true, mic: true },
+      { char: "steve", pose: "deadpan", expr: "smirk", facing: -1, x: 1.4, seat: 0.47, table: true, mic: true },
+    ],
+  },
+  {
+    label: "stunned (0-8): professor scientist reporter reporter2(side)",
+    cam: W9,
+    chars: [
+      { char: "professor", pose: "stunned", expr: "stunned", facing: 0, x: -1.2 },
+      { char: "scientist", pose: "stunned", expr: "stunned", facing: 0, x: -0.4, carry: "clipboard" },
+      { char: "reporter", pose: "stunned", expr: "stunned", facing: 0, x: 0.4, carry: "notepad" },
+      { char: "reporter2", pose: "stunned", expr: "stunned", facing: -1, x: 1.2 },
+    ],
+  },
+  {
+    label: "leanIn professor front / scientist side + proudArms",
+    cam: WIDE,
+    chars: [
+      { char: "professor", pose: "leanIn", expr: "amazed", facing: 0, x: -1.0 },
+      { char: "scientist", pose: "leanIn", expr: "amazed", facing: 1, x: -0.15 },
+      { char: "professor", pose: "proudArms", expr: "smile", facing: 0, x: 0.9, talking: true },
+    ],
+  },
+  {
+    label: "readLetter / tossLetter (release 9) front + side",
+    cam: WIDE,
+    chars: [
+      { char: "professor", pose: "readLetter", expr: "confused", facing: 0, x: -1.0 },
+      { char: "professor", pose: "tossLetter", expr: "smile", facing: 0, x: 0 },
+      { char: "professor", pose: "tossLetter", expr: "smile", facing: 1, x: 0.8 },
+    ],
+  },
+  {
+    label: "lowerDome (0-25) front / side, sternArms, thinkSpoon",
+    cam: W9,
+    chars: [
+      { char: "professor", pose: "lowerDome", expr: "stern", facing: 0, x: -1.3, table: true },
+      { char: "professor", pose: "lowerDome", expr: "stern", facing: 1, x: -0.85, table: true },
+      { char: "professor", pose: "sternArms", expr: "stern", facing: 0, x: 0.45 },
+      { char: "professor", pose: "thinkSpoon", expr: "confused", facing: 1, x: 1.1 },
+    ],
+  },
+  {
+    label: "randi sitSmirk (photos) front / side + cardFlick (10-14)",
+    cam: WIDE,
+    chars: [
+      { char: "randi", pose: "sitSmirk", expr: "smirk", facing: 0, x: -0.95, seat: 0.47, carry: "photos" },
+      { char: "randi", pose: "sitSmirk", expr: "smirk", facing: 1, x: -0.1, seat: 0.47 },
+      { char: "randi", pose: "cardFlick", expr: "smirk", facing: 0, x: 0.95 },
+    ],
+  },
+  {
+    label: "randi typing (8 f) side / front + podiumAsk (0-12)",
+    cam: WIDE,
+    chars: [
+      { char: "randi", pose: "typing", expr: "smile", facing: 1, x: -1.25, seat: 0.47, table: true },
+      { char: "randi", pose: "typing", expr: "neutral", facing: 0, x: -0.1, seat: 0.47, table: true },
+      { char: "randi", pose: "podiumAsk", expr: "smile", facing: 0, x: 0.95, podium: true, talking: true },
+    ],
+  },
+  {
+    label: "flashPhoto (flash 12-16) front / side + takeNotes",
+    cam: W9,
+    chars: [
+      { char: "reporter3", pose: "flashPhoto", expr: "neutral", facing: 0, x: -1.2 },
+      { char: "reporter3", pose: "flashPhoto", expr: "neutral", facing: 1, x: -0.5 },
+      { char: "reporter", pose: "takeNotes", expr: "neutral", facing: 0, x: 0.45 },
+      { char: "reporter2", pose: "takeNotes", expr: "smile", facing: -1, x: 1.15, talking: true },
+    ],
+  },
+  {
+    label: "banachek showSpoon (bend anim, sparkle >0.97) / side bentSpoon / bow (down 10, up 24-34)",
+    cam: WIDE,
+    chars: [
+      { char: "banachek", pose: "showSpoon", expr: "showman", facing: 0, x: -1.0, carry: "spoon", bend: "anim" },
+      { char: "banachek", pose: "showSpoon", expr: "showman", facing: 1, x: -0.1, carry: "bentSpoon" },
+      { char: "banachek", pose: "bow", expr: "showman", facing: 0, x: 0.9 },
+    ],
+  },
+  {
+    label: "carries: spoon bentSpoon photos playingCard letter giantCheck",
+    cam: W10,
+    chars: [
+      { char: "steve", pose: "stand", expr: "smirk", facing: 0, x: -2.0, carry: "spoon" },
+      { char: "steve", pose: "stand", expr: "smirk", facing: 0, x: -1.4, carry: "bentSpoon" },
+      { char: "mike", pose: "stand", expr: "deadpan", facing: 0, x: -0.8, carry: "photos" },
+      { char: "randi", pose: "stand", expr: "smile", facing: 0, x: -0.2, carry: "playingCard" },
+      { char: "professor", pose: "stand", expr: "neutral", facing: 0, x: 0.4, carry: "letter" },
+      { char: "millionaire", pose: "stand", expr: "smile", facing: 0, x: 1.4, carry: "giantCheck" },
+    ],
+  },
+  {
+    label: "carries side: spoon photos card letter clipboard notepad mic camera",
+    cam: W10,
+    chars: [
+      { char: "steve", pose: "walk", expr: "smirk", facing: 1, x: -2.2, carry: "spoon" },
+      { char: "mike", pose: "stand", expr: "deadpan", facing: 1, x: -1.6, carry: "photos" },
+      { char: "randi", pose: "stand", expr: "smile", facing: -1, x: -1.0, carry: "playingCard" },
+      { char: "professor", pose: "stand", expr: "neutral", facing: 1, x: -0.4, carry: "letter" },
+      { char: "scientist", pose: "walk", expr: "neutral", facing: 1, x: 0.2, carry: "clipboard" },
+      { char: "reporter", pose: "stand", expr: "neutral", facing: -1, x: 0.8, carry: "notepad" },
+      { char: "reporter2", pose: "stand", expr: "talk", facing: 1, x: 1.4, carry: "microphone", talking: true },
+      { char: "reporter3", pose: "walk", expr: "neutral", facing: -1, x: 2.0, carry: "pressCamera" },
+    ],
+  },
+  {
+    label: "old poses: walk stand sitTalk shrug armsCrossed think proud laugh",
+    cam: W10,
+    chars: [
+      { char: "steve", pose: "walk", expr: "smile", facing: 1, x: -2.2 },
+      { char: "mike", pose: "sitTalk", expr: "talk", facing: 0, x: -1.6, seat: 0.47, talking: true },
+      { char: "randi", pose: "shrug", expr: "smile", facing: 0, x: -0.95 },
+      { char: "banachek", pose: "armsCrossed", expr: "smirk", facing: 0, x: -0.3 },
+      { char: "professor", pose: "think", expr: "confused", facing: 0, x: 0.35 },
+      { char: "millionaire", pose: "proud", expr: "smile", facing: 0, x: 1.0 },
+      { char: "reporter2", pose: "laugh", expr: "laugh", facing: 0, x: 1.6 },
+      { char: "scientist", pose: "walk", expr: "neutral", facing: -1, x: 2.2 },
+    ],
+  },
+  {
+    label: "CU stunned professor / scientist (0-8)",
+    cam: CU2,
+    chars: [
+      { char: "professor", pose: "stunned", expr: "stunned", facing: 0, x: -0.32, res: 3 },
+      { char: "scientist", pose: "stunned", expr: "stunned", facing: 0, x: 0.3, res: 3, carry: "clipboard" },
+    ],
+  },
+  {
+    label: "CU strain + sweat 1 (seated)",
+    cam: CUSEAT,
+    chars: [{ char: "steve", pose: "strain", expr: "strain", facing: 0, x: 0, seat: 0.47, res: 3, sweat: 1 }],
+  },
+  {
+    label: "CU mystic + glow 1 (night)",
     night: true,
+    cam: { pos: [0, 1.4, 2.6], look: [0, 1.32, 0], fov: 40 },
+    chars: [{ char: "steve", pose: "mystic", expr: "mysterious", facing: 0, x: 0, res: 3, glow: 1 }],
+  },
+  {
+    label: "CU wink (0-10) steve / mike",
+    cam: CU2,
     chars: [
-      { char: "wheeler", pose: "escorted", expr: "confused", facing: 0, x: -0.6 },
-      { char: "cop2", pose: "escort", expr: "neutral", facing: 0, x: 0.05, mirror: true },
-      { char: "cop", pose: "armsCrossed", expr: "neutral", facing: 0, x: 0.8 },
-      { char: "cop2", pose: "armsCrossed", expr: "smile", facing: -1, x: 1.4 },
-    ],
-  },
-  {
-    label: "sitWatch (seat 0.47)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "sitWatch", expr: "neutral", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "wheeler", pose: "sitWatch", expr: "smile", facing: 1, x: 0.4, seat: 0.47 },
-    ],
-  },
-  {
-    label: "outraged seated front / standing side (0-5, pumps 8 f)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "outraged", expr: "outraged", facing: 0, x: -0.5, seat: 0.47, talking: true },
-      { char: "wheeler", pose: "outraged", expr: "outraged", facing: 1, x: 0.45 },
-    ],
-  },
-  {
-    label: "jawDrop seated front / standing side (0-8)",
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "jawDrop", expr: "neutral", facing: 0, x: -0.5, seat: 0.47 },
-      { char: "wheeler", pose: "jawDrop", expr: "neutral", facing: -1, x: 0.5 },
-    ],
-  },
-  {
-    label: "teller handsUpScared",
-    cam: PAIR,
-    chars: [
-      { char: "teller", pose: "handsUpScared", expr: "nervous", facing: 0, x: -0.5 },
-      { char: "teller", pose: "handsUpScared", expr: "shock", facing: 1, x: 0.45 },
-    ],
-  },
-  {
-    label: "detective pointRemote (click 10)",
-    cam: PAIR,
-    night: true,
-    chars: [
-      { char: "detective", pose: "pointRemote", expr: "neutral", facing: 0, x: -0.65 },
-      { char: "detective", pose: "pointRemote", expr: "sly", facing: 1, x: 0.25 },
-    ],
-  },
-  {
-    label: "readPaper dunning / kruger",
-    cam: PAIR,
-    chars: [
-      { char: "dunning", pose: "readPaper", expr: "talk", facing: 0, x: -0.5, talking: true },
-      { char: "kruger", pose: "readPaper", expr: "smile", facing: 1, x: 0.45 },
-    ],
-  },
-  {
-    label: "laugh / think",
-    cam: WIDE,
-    chars: [
-      { char: "dunning", pose: "laugh", expr: "laugh", facing: 0, x: -1.05 },
-      { char: "kruger", pose: "laugh", expr: "laugh", facing: 1, x: -0.35 },
-      { char: "dunning", pose: "think", expr: "neutral", facing: 0, x: 0.4 },
-      { char: "kruger", pose: "think", expr: "confused", facing: -1, x: 1.1 },
-    ],
-  },
-  {
-    label: "pointBoard (tap 30 f) / proud",
-    cam: WIDE,
-    chars: [
-      { char: "dunning", pose: "pointBoard", expr: "talk", facing: 1, x: -1.15, talking: true },
-      { char: "kruger", pose: "pointBoard", expr: "smile", facing: 0, x: -0.45 },
-      { char: "dunning", pose: "proud", expr: "smile", facing: 0, x: 0.55 },
-      { char: "kruger", pose: "proud", expr: "smug", facing: 1, x: 1.2 },
-    ],
-  },
-  {
-    label: "carries: lemon lemonHalves polaroidCam polaroidPhoto moneyBag",
-    cam: { pos: [0, 1.0, 9.6], look: [0, 0.95, 0], fov: 36 },
-    chars: [
-      { char: "wheeler", pose: "stand", expr: "genius", facing: 0, x: -1.2, carry: "lemon" },
-      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.6, carry: "lemonHalves" },
-      { char: "wheeler", pose: "stand", expr: "smile", facing: 0, x: 0.0, carry: "polaroidCam" },
-      { char: "wheeler", pose: "stand", expr: "amazed", facing: 0, x: 0.6, carry: "polaroidPhoto" },
-      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: 1.2, carry: "moneyBag" },
-    ],
-  },
-  {
-    label: "carries side: newspaper chalk coffee remote / lemonHalves polaroidCam moneyBag",
-    cam: W7,
-    chars: [
-      { char: "dunning", pose: "walk", expr: "smile", facing: 1, x: -1.7, carry: "newspaper" },
-      { char: "kruger", pose: "stand", expr: "neutral", facing: 1, x: -1.15, carry: "chalk" },
-      { char: "detective", pose: "stand", expr: "neutral", facing: 1, x: -0.6, carry: "coffee" },
-      { char: "detective", pose: "stand", expr: "sly", facing: -1, x: 0.0, carry: "remote" },
-      { char: "wheeler", pose: "stand", expr: "smug", facing: 1, x: 0.55, carry: "lemonHalves" },
-      { char: "wheeler", pose: "walk", expr: "smile", facing: 1, x: 1.1, carry: "polaroidCam" },
-      { char: "wheeler", pose: "strut", expr: "genius", facing: 1, x: 1.65, carry: "moneyBag" },
-    ],
-  },
-  {
-    label: "sheen 0 / 0.5 / 1 (drip anim) + opacity 0.25",
-    len: 60,
-    backdrop: true,
-    cam: { pos: [0, 1.4, 4.4], look: [0, 1.3, 0], fov: 36 },
-    chars: [
-      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.72, sheen: 0 },
-      { char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: -0.24, sheen: 0.5 },
-      { char: "wheeler", pose: "stand", expr: "squint", facing: 0, x: 0.24, sheen: 1, drip: "anim" },
-      { char: "wheeler", pose: "strut", expr: "smug", facing: 0, x: 0.72, opacity: 0.25, sheen: 1 },
-    ],
-  },
-  {
-    label: "invisible fantasy: opacity 1 -> 0.25 (0-20)",
-    backdrop: true,
-    cam: PAIR,
-    chars: [
-      { char: "wheeler", pose: "rubFace", expr: "smug", facing: 0, x: -0.45, opacity: "anim", sheen: 1 },
-      { char: "wheeler", pose: "strut", expr: "genius", facing: 1, x: 0.45, opacity: "anim" },
-    ],
-  },
-  // ---- close-ups (res 3)
-  {
-    label: "CU smug, sheen 1, drip 0..1 over 60 f",
-    len: 60,
-    cam: CU,
-    chars: [{ char: "wheeler", pose: "stand", expr: "smug", facing: 0, x: 0, res: 3, sheen: 1, drip: "anim" }],
-  },
-  {
-    label: "CU squint (stinging juice), sheen 1, drip",
-    len: 60,
-    cam: CU,
-    chars: [{ char: "wheeler", pose: "stand", expr: "squint", facing: 0, x: 0, res: 3, sheen: 1, drip: "anim" }],
-  },
-  {
-    label: "CU jawDrop seated (0-8)",
-    cam: { pos: [0, 1.08, 1.45], look: [0, 1.02, 0.26], fov: 40 },
-    chars: [{ char: "wheeler", pose: "jawDrop", expr: "neutral", facing: 0, x: 0, seat: 0.47, res: 3 }],
-  },
-  {
-    label: "CU outraged 'But I wore the juice!' (talking)",
-    cam: { pos: [0, 1.38, 1.9], look: [0, 1.32, 0], fov: 40 },
-    chars: [{ char: "wheeler", pose: "outraged", expr: "outraged", facing: 0, x: 0, res: 3, talking: true }],
-  },
-  {
-    label: "CU holdUpLemon genius",
-    cam: { pos: [0.15, 1.55, 1.9], look: [0.12, 1.5, 0], fov: 40 },
-    chars: [{ char: "wheeler", pose: "holdUpLemon", expr: "genius", facing: 0, x: 0, res: 3 }],
-  },
-  {
-    label: "CU selfie side (lens up; flash 50)",
-    len: 72,
-    cam: { pos: [0.35, 1.55, 2.0], look: [0.3, 1.55, 0], fov: 40 },
-    chars: [{ char: "wheeler", pose: "selfie", expr: "genius", facing: 1, x: 0, res: 3 }],
-  },
-  {
-    label: "CU admirePhoto amazed",
-    cam: { pos: [0.12, 1.4, 1.6], look: [0.1, 1.35, 0], fov: 40 },
-    chars: [{ char: "wheeler", pose: "admirePhoto", expr: "amazed", facing: 0, x: 0, res: 3 }],
-  },
-  {
-    label: "CU confused / side smug",
-    cam: { pos: [0, 1.48, 2.0], look: [0, 1.42, 0], fov: 40 },
-    chars: [
-      { char: "wheeler", pose: "stand", expr: "confused", facing: 0, x: -0.2, res: 3 },
-      { char: "wheeler", pose: "lookUpCam", expr: "smug", facing: 1, x: 0.25, res: 3, sheen: 1 },
+      { char: "steve", pose: "wink", expr: "smirk", facing: 0, x: -0.32, res: 3 },
+      { char: "mike", pose: "wink", expr: "deadpan", facing: 0, x: 0.32, res: 3 },
     ],
   },
 ];
@@ -389,6 +406,46 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
       {card.chars.map((c, i) =>
         c.seat ? <Chair key={`ch${i}`} x={c.x} z={c.z ?? 0} facing={c.facing} seat={c.seat} /> : null,
       )}
+      {card.chars.map((c, i) => {
+        if (!c.table && !c.podium) return null;
+        const h = c.podium ? 1.05 : 0.76;
+        const tx = c.podium ? c.x : c.facing === 0 ? c.x : c.x + c.facing * 0.72;
+        const tz = (c.z ?? 0) + (c.facing === 0 ? (c.podium ? 0.42 : 0.72) : 0);
+        const w: V3 = c.podium ? [0.62, h, 0.4] : c.facing === 0 ? [0.9, 0.05, 0.6] : [0.6, 0.05, 0.8];
+        return (
+          <group key={`tb${i}`} position={[tx, 0, tz]}>
+            {c.podium ? (
+              <mesh position={[0, h / 2, 0]}>
+                <boxGeometry args={w} />
+                <meshStandardMaterial color="#6b4630" />
+              </mesh>
+            ) : (
+              <>
+                <mesh position={[0, h - 0.025, 0]}>
+                  <boxGeometry args={w} />
+                  <meshStandardMaterial color="#9b6b45" />
+                </mesh>
+                <mesh position={[0, (h - 0.05) / 2, 0]}>
+                  <boxGeometry args={[0.08, h - 0.05, 0.08]} />
+                  <meshStandardMaterial color="#6d4429" />
+                </mesh>
+              </>
+            )}
+            {c.mic ? (
+              <group position={[c.facing === 0 ? 0 : -c.facing * 0.1, h, c.facing === 0 ? -0.1 : 0]}>
+                <mesh position={[0, 0.12, 0]}>
+                  <cylinderGeometry args={[0.008, 0.008, 0.24]} />
+                  <meshStandardMaterial color="#222" />
+                </mesh>
+                <mesh position={[0, 0.26, 0]}>
+                  <sphereGeometry args={[0.035]} />
+                  <meshStandardMaterial color="#555" />
+                </mesh>
+              </group>
+            ) : null}
+          </group>
+        );
+      })}
       {card.chars.map((c, i) => (
         <Character
           key={`${i}-${c.char}-${c.res ?? 2}`}
@@ -404,6 +461,9 @@ const Scene3D: React.FC<{ card: Card; f: number }> = ({ card, f }) => {
           res={c.res ?? null}
           mirror={c.mirror}
           sheen={c.sheen ?? null}
+          sweat={c.sweat ?? null}
+          glow={c.glow ?? null}
+          bend={c.bend === "anim" ? Math.min(1, f / ((card.len ?? CARD_LEN) - 8)) : (c.bend ?? null)}
           drip={c.drip === "anim" ? (f % 60) / 60 : (c.drip ?? null)}
           opacity={c.opacity === "anim" ? 1 - 0.75 * Math.min(1, f / 20) : (c.opacity ?? null)}
           tint={night ? "#c9cbe8" : "#fff4e6"}
@@ -445,21 +505,21 @@ const offscreen = (() => {
   };
 })();
 
-// Expression sheet: head crops of one character (4 columns)
+// Expression sheet: head crops of one character (5 columns)
 const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1; sheen: number }> = ({ char, facing, sheen }) => {
-  const cell = 270;
+  const cell = 216;
   const sp = SPECS[char];
   const headPx = ((sp.height * PPM) / headsOf(sp)) * sp.headScale;
   return (
     <AbsoluteFill
-      style={{ backgroundColor: "#efe6d6", flexWrap: "wrap", flexDirection: "row", alignContent: "flex-start", paddingTop: 230 }}
+      style={{ backgroundColor: "#efe6d6", flexWrap: "wrap", flexDirection: "row", alignContent: "flex-start", paddingTop: 200 }}
     >
-      <div style={{ position: "absolute", top: 110, left: 40, fontFamily: "Inter", fontSize: 50, color: "#3a2a30" }}>
+      <div style={{ position: "absolute", top: 90, left: 40, fontFamily: "Inter", fontSize: 50, color: "#3a2a30" }}>
         {char} {facing === 0 ? "front" : "side"}
         {sheen > 0 ? " sheen" : ""}
       </div>
       {ALL_EXPRS.map((e) => (
-        <div key={e} style={{ width: cell, height: cell + 44, position: "relative" }}>
+        <div key={e} style={{ width: cell, height: cell + 34, position: "relative" }}>
           <Canvas2D
             w={cell}
             h={cell}
@@ -482,6 +542,9 @@ const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1; sheen: number }> =
                 res: RES,
                 sheen,
                 drip: null,
+                sweat: 0,
+                glow: 0,
+                bend: 0,
               });
               ctx.setTransform(1, 0, 0, 1, 0, 0);
               const box = headPx * 1.8;
@@ -489,7 +552,7 @@ const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1; sheen: number }> =
               ctx.drawImage(off, (CENTER_X - box / 2) * RES, top * RES, box * RES, box * RES, 0, 0, cell, cell);
             }}
           />
-          <div style={{ fontFamily: "Inter", fontSize: 28, textAlign: "center", color: "#3a2a30" }}>{e}</div>
+          <div style={{ fontFamily: "Inter", fontSize: 26, textAlign: "center", color: "#3a2a30" }}>{e}</div>
         </div>
       ))}
     </AbsoluteFill>
@@ -497,16 +560,19 @@ const ExprSheet: React.FC<{ char: CharId; facing: 1 | 0 | -1; sheen: number }> =
 };
 
 const SHEETS: { char: CharId; facing: 1 | 0 | -1; sheen: number }[] = [
-  { char: "wheeler", facing: 0, sheen: 0 },
-  { char: "wheeler", facing: 1, sheen: 0 },
-  { char: "wheeler", facing: 0, sheen: 1 },
-  { char: "teller", facing: 0, sheen: 0 },
-  { char: "cop", facing: 0, sheen: 0 },
-  { char: "cop2", facing: 0, sheen: 0 },
-  { char: "detective", facing: 0, sheen: 0 },
-  { char: "dunning", facing: 0, sheen: 0 },
-  { char: "kruger", facing: 0, sheen: 0 },
-  { char: "cop", facing: -1, sheen: 0 },
+  { char: "steve", facing: 0, sheen: 0 },
+  { char: "mike", facing: 0, sheen: 0 },
+  { char: "randi", facing: 0, sheen: 0 },
+  { char: "randi", facing: 1, sheen: 0 },
+  { char: "banachek", facing: 0, sheen: 0 },
+  { char: "millionaire", facing: 0, sheen: 0 },
+  { char: "professor", facing: 0, sheen: 0 },
+  { char: "scientist", facing: 0, sheen: 0 },
+  { char: "reporter", facing: 0, sheen: 0 },
+  { char: "reporter2", facing: 0, sheen: 0 },
+  { char: "reporter3", facing: 0, sheen: 0 },
+  { char: "steve", facing: 1, sheen: 0 },
+  { char: "mike", facing: -1, sheen: 0 },
 ];
 
 export const CHARS_PREVIEW_LEN = CARDS_END + SHEETS.length * SHEET_LEN;
